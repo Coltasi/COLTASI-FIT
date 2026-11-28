@@ -128,14 +128,14 @@ export function AddFood({ day, back, saved }: { day: string; back: string; saved
       ) : null}
       <h2 className="sec">{added.length ? "Add another" : "Something new"}</h2>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 10 }}>
-        <button type="button" className="card" disabled={!!busy} onClick={() => cameraRef.current?.click()} style={tile}>
-          <IconCamera /><span style={{ fontWeight: 700 }}>Camera</span><span className="cap">Take a photo</span>
+        <button type="button" className="card" disabled={!!busy} onClick={() => cameraRef.current?.click()} style={{ ...tile, background: "var(--rust)", borderColor: "var(--rust)" }}>
+          <IconCamera size={26} /><span style={tileTitle}>Camera</span><span style={tileCap}>Take a photo</span>
         </button>
-        <button type="button" className="card" disabled={!!busy} onClick={() => galleryRef.current?.click()} style={tile}>
-          <IconImage /><span style={{ fontWeight: 700 }}>Gallery</span><span className="cap">Pick a photo</span>
+        <button type="button" className="card" disabled={!!busy} onClick={() => galleryRef.current?.click()} style={{ ...tile, background: "var(--navy)", borderColor: "var(--navy)" }}>
+          <IconImage size={26} /><span style={tileTitle}>Gallery</span><span style={tileCap}>Pick a photo</span>
         </button>
-        <Link prefetch={false} href={`/food/add/drink${day ? `?day=${day}` : ""}`} className="card" style={{ ...tile, textDecoration: "none" }}>
-          <IconGlass /><span style={{ fontWeight: 700 }}>Drink</span><span className="cap">Beer, wine…</span>
+        <Link prefetch={false} href={`/food/add/drink${day ? `?day=${day}` : ""}`} className="card" style={{ ...tile, textDecoration: "none", background: "var(--jade)", borderColor: "var(--jade)" }}>
+          <IconGlass size={26} /><span style={tileTitle}>Drink</span><span style={tileCap}>Beer, wine…</span>
         </Link>
       </div>
       <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { onPhoto(e.target.files?.[0]); e.target.value = ""; }} />
@@ -216,4 +216,6 @@ export function AddFood({ day, back, saved }: { day: string; back: string; saved
   );
 }
 
-const tile = { padding: "14px 10px", display: "flex", flexDirection: "column", alignItems: "center", gap: 4, cursor: "pointer", font: "inherit", color: "var(--navy)" } as const;
+const tile = { padding: "16px 8px", display: "flex", flexDirection: "column", alignItems: "center", gap: 4, cursor: "pointer", font: "inherit", color: "#fff" } as const;
+const tileTitle = { fontWeight: 700, fontSize: 17 } as const;
+const tileCap = { fontSize: 15, color: "rgba(255,255,255,0.88)", textAlign: "center" } as const;
