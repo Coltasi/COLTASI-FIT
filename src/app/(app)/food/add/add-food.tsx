@@ -4,7 +4,7 @@ import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { CoachMark } from "@/components/ui";
-import { IconGlass, IconCamera, IconPen } from "@/components/icons";
+import { IconGlass, IconCamera, IconImage, IconPen } from "@/components/icons";
 import { deleteSaved, estimateFood, logFood, logSaved } from "../actions";
 import { Portion, type Draft, draftLabel, draftAmount } from "./portion";
 import { macroLine, portionText, scale, type Label } from "@/lib/portion";
@@ -34,7 +34,8 @@ export function AddFood({ day, back, saved }: { day: string; back: string; saved
   const [saveIt, setSaveIt] = useState(false);
   const [manage, setManage] = useState(false);
   const [, startTransition] = useTransition();
-  const photoRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
+  const galleryRef = useRef<HTMLInputElement>(null);
   // Everything logged while on this screen. You stay here to add more; Done goes back to Food.
   const [added, setAdded] = useState<{ name: string; kcal: number; protein: number }[]>([]);
 
@@ -126,15 +127,19 @@ export function AddFood({ day, back, saved }: { day: string; back: string; saved
         </section>
       ) : null}
       <h2 className="sec">{added.length ? "Add another" : "Something new"}</h2>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 10 }}>
-        <button type="button" className="card" disabled={!!busy} onClick={() => photoRef.current?.click()} style={tile}>
-          <IconCamera /><span style={{ fontWeight: 700 }}>Photo</span><span className="cap">Camera or gallery</span>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 10 }}>
+        <button type="button" className="card" disabled={!!busy} onClick={() => cameraRef.current?.click()} style={tile}>
+          <IconCamera /><span style={{ fontWeight: 700 }}>Camera</span><span className="cap">Take a photo</span>
+        </button>
+        <button type="button" className="card" disabled={!!busy} onClick={() => galleryRef.current?.click()} style={tile}>
+          <IconImage /><span style={{ fontWeight: 700 }}>Gallery</span><span className="cap">Pick a photo</span>
         </button>
         <Link prefetch={false} href={`/food/add/drink${day ? `?day=${day}` : ""}`} className="card" style={{ ...tile, textDecoration: "none" }}>
           <IconGlass /><span style={{ fontWeight: 700 }}>Drink</span><span className="cap">Beer, wine…</span>
         </Link>
       </div>
-      <input ref={photoRef} type="file" accept="image/*" hidden onChange={(e) => { onPhoto(e.target.files?.[0]); e.target.value = ""; }} />
+      <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { onPhoto(e.target.files?.[0]); e.target.value = ""; }} />
+      <input ref={galleryRef} type="file" accept="image/*" hidden onChange={(e) => { onPhoto(e.target.files?.[0]); e.target.value = ""; }} />
 
       <div style={{ display: "grid", gap: 8 }}>
         <div style={{ display: "flex", gap: 8 }}>
