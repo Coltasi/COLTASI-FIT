@@ -128,13 +128,13 @@ export function AddFood({ day, back, saved }: { day: string; back: string; saved
       <h2 className="sec">{added.length ? "Add another" : "Something new"}</h2>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 10 }}>
         <button type="button" className="card" disabled={!!busy} onClick={() => photoRef.current?.click()} style={tile}>
-          <IconCamera /><span style={{ fontWeight: 700 }}>Photo</span><span className="cap">Coach estimates it</span>
+          <IconCamera /><span style={{ fontWeight: 700 }}>Photo</span><span className="cap">Camera or gallery</span>
         </button>
         <Link prefetch={false} href={`/food/add/drink${day ? `?day=${day}` : ""}`} className="card" style={{ ...tile, textDecoration: "none" }}>
           <IconGlass /><span style={{ fontWeight: 700 }}>Drink</span><span className="cap">Beer, wine…</span>
         </Link>
       </div>
-      <input ref={photoRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { onPhoto(e.target.files?.[0]); e.target.value = ""; }} />
+      <input ref={photoRef} type="file" accept="image/*" hidden onChange={(e) => { onPhoto(e.target.files?.[0]); e.target.value = ""; }} />
 
       <div style={{ display: "grid", gap: 8 }}>
         <div style={{ display: "flex", gap: 8 }}>

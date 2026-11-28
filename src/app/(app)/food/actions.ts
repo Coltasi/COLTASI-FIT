@@ -140,6 +140,7 @@ export async function applySuggestedTarget(fd: FormData) {
 const ESTIMATE_PROMPT =
   "Estimate the calories, protein, carbohydrates and fat of this food as eaten, for the whole portion shown or described. " +
   "Use typical Spanish and US portion sizes when unclear, and round to sensible numbers. " +
+  "If the photo shows a nutrition label or packaging, read the label's numbers for one pack or serving instead of guessing, and say which in the note. " +
   'Reply with ONLY JSON: {"name": short name (max 5 words), "kcal": number, "protein_g": number, "carbs_g": number, "fat_g": number, "note": one short sentence on the main assumption, or null}.';
 
 function parseEstimate(text: string | null): Estimate | null {
