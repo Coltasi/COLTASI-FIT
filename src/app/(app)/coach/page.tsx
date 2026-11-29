@@ -80,7 +80,7 @@ export default async function CoachPage() {
   );
 
   return (
-    <main className="screen" style={{ paddingBottom: 280, gap: 26 }}>
+    <main className="screen" style={{ paddingBottom: 220, gap: 26 }}>
       <PageHeader title="Coach" sub="What to change, and why" />
 
       <section className="feature" aria-label="Weekly briefing">

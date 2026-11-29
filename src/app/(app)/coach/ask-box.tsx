@@ -5,8 +5,6 @@ import { IconSend } from "@/components/icons";
 import { CoachMark } from "@/components/ui";
 import { ask } from "./actions";
 
-const SUGGESTIONS = ["Why is my cut progressing slowly?", "Am I maintaining muscle?", "What should I prioritise tomorrow?", "Why did you reduce my weights?", "How has my strength changed this month?"];
-
 export function AskBox() {
   const [state, action, pending] = useActionState(ask, null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -31,11 +29,6 @@ export function AskBox() {
       ) : null}
       <form ref={formRef} action={action} style={{ position: "fixed", left: 0, right: 0, bottom: "calc(80px + env(safe-area-inset-bottom))", padding: "10px 20px 12px", background: "var(--bg)", borderTop: "1px solid var(--line)", zIndex: 20 }}>
         <div style={{ maxWidth: 444, margin: "0 auto", display: "flex", flexDirection: "column", gap: 10 }}>
-          <div className="chips">
-            {SUGGESTIONS.map((s) => (
-              <button key={s} type="button" className="chip" onClick={() => { if (inputRef.current) inputRef.current.value = s; formRef.current?.requestSubmit(); }}>{s}</button>
-            ))}
-          </div>
           <div style={{ display: "flex", gap: 8 }}>
             <label style={{ flexGrow: 1 }}>
               <span className="sr-only">Ask Coach</span>
