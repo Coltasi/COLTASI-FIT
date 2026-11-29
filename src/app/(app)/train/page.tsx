@@ -2,10 +2,12 @@ import Link from "next/link";
 import { CoachMark, PageHeader } from "@/components/ui";
 import { liftChange } from "@/components/coach-plan";
 import type { LiftSignal } from "@/lib/coach-signals";
-import { IconBook, IconCheck, IconClock } from "@/components/icons";
+import { IconBook, IconClock } from "@/components/icons";
 import { getContext, getFinishers, getLastTimes, getProgram, getWeekState } from "@/lib/data";
 import { daysBetween, fmtDow, mondayOf as week0 } from "@/lib/dates";
 import { StartForm } from "./start-form";
+import { WeekPlan } from "./week-plan";
+import { dayColor } from "@/lib/day-colors";
 
 export default async function TrainPage({ searchParams }: PageProps<"/train">) {
   const sp = await searchParams;
@@ -100,50 +102,27 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
       ) : null}
 
 
-      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-          <h2 className="sec">This week</h2>
-          <p className="cap"><span className="num" style={{ color: "var(--navy)" }}>{week.doneThisWeek}</span> {week.doneThisWeek === 1 ? "workout" : "workouts"}</p>
-        </div>
-        <div style={{ display: "grid", gridTemplateColumns: `repeat(${Math.max(WEEK, weekDone.length + todoTiles.length)}, minmax(0, 1fr))`, gap: 6 }}>
-          {weekDone.map((x) => (
-            <Link prefetch={false} key={x.id} href={`/train/session/${x.id}`} className="card flat" style={{ ...tileBase, background: "var(--navy)", borderColor: "var(--navy)", color: "#fff" }}>
-              <span style={{ fontSize: 15, fontWeight: 600, opacity: 0.8 }}>{x.session_date === today ? "Today" : fmtDow(x.session_date)}</span>
-              <span style={{ fontSize: 15, fontWeight: 700 }}>{x.kind === "custom" ? "Custom" : x.kind === "kettlebell" ? "KB" : x.title}</span>
-              <IconCheck size={14} />
-            </Link>
-          ))}
-          {todoTiles.map((d) => {
-            const isNext = day?.id === d.id;
-            return (
-              <Link prefetch={false} key={d.id} href={`/train?day=${d.id}`} className="card flat"
-                style={{ ...tileBase, ...(isNext ? { border: "2px solid var(--ember)", color: "var(--rust)", background: "var(--tint-ember-soft)" } : {}) }}>
-                <span style={{ fontSize: 15, fontWeight: 600, opacity: 0.8 }}>{isNext ? (week.doneToday.length ? "Next" : "Today") : "To do"}</span>
-                <span style={{ fontSize: 15, fontWeight: 700 }}>{d.program === "kettlebell" ? "KB" : d.program === "holiday" ? (d.day_order === 1 ? "Hol A" : "Hol B") : d.name}</span>
-                <span style={{ width: 6, height: 6, borderRadius: "50%", margin: "4px 0", background: isNext ? "var(--ember)" : "var(--line-strong)" }} />
-              </Link>
-            );
-          })}
-        </div>
-      </div>
-
-      {nextWeek.length ? (
-        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
-            <h2 className="sec">Next week</h2>
-            <p className="cap">Picks up where you leave off</p>
-          </div>
-          <div style={{ display: "grid", gridTemplateColumns: `repeat(${nextWeek.length}, minmax(0, 1fr))`, gap: 6 }}>
-            {nextWeek.map((d, i) => (
-              <Link prefetch={false} key={`${d.id}-${i}`} href={`/train?day=${d.id}`} className="card flat"
-                style={{ ...tileBase, background: "var(--cream)", borderColor: "#ead8cb", borderStyle: "dashed" }}>
-                <span style={{ fontSize: 15, fontWeight: 600, opacity: 0.8 }}>{i + 1}</span>
-                <span style={{ fontSize: 15, fontWeight: 700 }}>{d.name}</span>
-              </Link>
-            ))}
-          </div>
-        </div>
-      ) : null}
+      <WeekPlan
+        count={week.doneThisWeek}
+        cap={WEEK}
+        done={weekDone.map((x) => ({
+          id: x.id,
+          dow: x.session_date === today ? "Today" : fmtDow(x.session_date),
+          label: x.kind === "custom" ? "Custom" : x.kind === "kettlebell" ? "KB" : x.title,
+          color: dayColor(x.title, x.kind === "split" ? null : x.kind),
+        }))}
+        todo={todoTiles.map((d) => ({
+          id: d.id,
+          label: d.program === "kettlebell" ? "KB" : d.program === "holiday" ? (d.day_order === 1 ? "Hol A" : "Hol B") : d.name,
+          color: dayColor(d.name, d.program === "split" ? null : d.program),
+          isNext: day?.id === d.id,
+          nextLabel: week.doneToday.length ? "Next" : "Today",
+        }))}
+        nextWeek={nextWeek.map((d) => ({
+          id: d.id, name: d.name, color: dayColor(d.name),
+          lifts: d.exercises.map((e) => ({ name: e.name, plan: `${e.target_sets} × ${e.rep_range}` })),
+        }))}
+      />
 
       {day ? (
         <StartForm
@@ -175,4 +154,3 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
 
 const ago = (n: number) => (n <= 0 ? "today" : n === 1 ? "yesterday" : `${n} days ago`);
 
-const tileBase = { borderRadius: 12, padding: "9px 2px", display: "flex", flexDirection: "column" as const, alignItems: "center", gap: 2, color: "var(--navy)" };
