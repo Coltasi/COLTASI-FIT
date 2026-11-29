@@ -87,3 +87,31 @@ export const IconGlass = ({ size = 22, ...p }: P) => (
 export const IconMind = ({ size, ...p }: P) => (
   <svg {...base(size)} {...p}><circle cx="12" cy="12" r="8.5" /><path d="M8.5 13.5s1.3 2 3.5 2 3.5-2 3.5-2" /><path d="M9 9.5h.01M15 9.5h.01" /></svg>
 );
+/* Mind stack: one icon per kind of med or supplement. */
+export const IconPill = ({ size = 22, ...p }: P) => (
+  <svg {...base(size)} strokeWidth={2} {...p}><rect x="3.5" y="8.5" width="17" height="7" rx="3.5" transform="rotate(-35 12 12)" /><path d="m9.2 8 5.6 8" /></svg>
+);
+export const IconCapsule = ({ size = 22, ...p }: P) => (
+  <svg {...base(size)} strokeWidth={2} {...p}><rect x="8.5" y="3" width="7" height="18" rx="3.5" /><path d="M8.5 12h7" /></svg>
+);
+export const IconScoop = ({ size = 22, ...p }: P) => (
+  <svg {...base(size)} strokeWidth={2} {...p}><path d="M4 10h11a5.5 5.5 0 0 1-11 0Z" /><path d="M15 11.5 20.5 6" /><path d="M7 7.5c1-1 3-1 4 0" /></svg>
+);
+export const IconDrop = ({ size = 22, ...p }: P) => (
+  <svg {...base(size)} strokeWidth={2} {...p}><path d="M12 3.5s6 6.4 6 10.5a6 6 0 0 1-12 0c0-4.1 6-10.5 6-10.5Z" /><path d="m12.5 10-2 3.5h3l-2 3.5" /></svg>
+);
+export const IconLeaf = ({ size = 22, ...p }: P) => (
+  <svg {...base(size)} strokeWidth={2} {...p}><path d="M5 19c0-8 5-13 14-14 0 9-5 14-13 14" /><path d="M5 19 13 11" /></svg>
+);
+export const IconFish = ({ size = 22, ...p }: P) => (
+  <svg {...base(size)} strokeWidth={2} {...p}><path d="M3 12c3-4.5 8-5.5 12.5-3L20 6v12l-4.5-3C11 17.5 6 16.5 3 12Z" /><path d="M8 11.5h.01" /></svg>
+);
+export const IconBolt = ({ size = 22, ...p }: P) => (
+  <svg {...base(size)} strokeWidth={2} {...p}><path d="M13 3 5 13.5h6L10 21l8-10.5h-6L13 3Z" /></svg>
+);
+export const IconShaker = ({ size = 22, ...p }: P) => (
+  <svg {...base(size)} strokeWidth={2} {...p}><path d="M8 4h8l-1 3H9L8 4Z" /><path d="M9 7h6l1 13H8L9 7Z" /><path d="M8.6 12h6.8" /></svg>
+);
+export const IconMoon = ({ size = 22, ...p }: P) => (
+  <svg {...base(size)} strokeWidth={2} {...p}><path d="M19 14.5A7.5 7.5 0 0 1 9.5 5 7.5 7.5 0 1 0 19 14.5Z" /></svg>
+);

@@ -1,17 +1,23 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { IconBack } from "./icons";
+import { IconBack, IconGear } from "./icons";
 
-/** Compact brand line: small bird + wordmark. Prominent branding is kept for login and onboarding. */
+/**
+ * Compact brand line: small bird + wordmark, with the Settings gear on the right of every tab.
+ * Tapping the logo also opens Settings. Page actions (`right`) sit to the left of the gear.
+ */
 export function BrandRow({ right }: { right?: ReactNode }) {
   return (
-    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", minHeight: 44 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", minHeight: 44, gap: 8 }}>
+      <Link prefetch={false} href="/settings" aria-label="Coltasi Fit settings" style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--navy)", minHeight: 44 }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/brand/coltasi-bird.svg" alt="" width={30} height={30} />
         <span className="disp" style={{ fontSize: 15, letterSpacing: "0.06em", textTransform: "uppercase", fontWeight: 800 }}>Coltasi Fit</span>
+      </Link>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+        {right}
+        <Link prefetch={false} href="/settings" className="iconbtn" aria-label="Settings"><IconGear /></Link>
       </div>
-      {right}
     </div>
   );
 }

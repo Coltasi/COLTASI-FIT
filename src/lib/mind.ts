@@ -3,14 +3,28 @@ import { addDays } from "@/lib/dates";
 
 /** The six 1–10 scales on the daily check-in, with the words at each end. `goodHigh` says which end is good. */
 export const SCALES = [
-  { k: "mood", l: "Mood", lo: "Low", hi: "Great", goodHigh: true },
-  { k: "energy", l: "Energy", lo: "Drained", hi: "Wired", goodHigh: true },
-  { k: "anxiety", l: "Anxiety", lo: "Calm", hi: "Very anxious", goodHigh: false },
-  { k: "depression", l: "Low mood / depression", lo: "None", hi: "Severe", goodHigh: false },
-  { k: "appetite", l: "Appetite", lo: "None", hi: "Ravenous", goodHigh: true },
-  { k: "sex_drive", l: "Sex drive", lo: "None", hi: "High", goodHigh: true },
+  { k: "mood", l: "Mood", lo: "Low", hi: "Great", goodHigh: true, line: 6 },
+  { k: "energy", l: "Energy", lo: "Drained", hi: "Wired", goodHigh: true, line: 6 },
+  { k: "anxiety", l: "Anxiety", lo: "Calm", hi: "Very anxious", goodHigh: false, line: 4 },
+  { k: "depression", l: "Low mood / depression", lo: "None", hi: "Severe", goodHigh: false, line: 4 },
+  { k: "appetite", l: "Appetite", lo: "None", hi: "Ravenous", goodHigh: true, line: 5 },
+  { k: "sex_drive", l: "Sex drive", lo: "None", hi: "High", goodHigh: true, line: 5 },
 ] as const;
 export type ScaleKey = (typeof SCALES)[number]["k"];
+
+/**
+ * Green or red, same rule everywhere in Mind: mood and energy 6+, appetite and sex drive 5+,
+ * anxiety and low mood 4 or under count as good.
+ */
+export function isGood(k: ScaleKey, v: number): boolean {
+  const s = SCALES.find((x) => x.k === k)!;
+  return s.goodHigh ? v >= s.line : v <= s.line;
+}
+export const TONE = {
+  good: { fg: "var(--jade)", bg: "var(--tint-jade)", onNavy: "#7fd6b8" },
+  bad: { fg: "var(--crimson)", bg: "var(--tint-crimson)", onNavy: "#f5a08f" },
+} as const;
+export const tone = (k: ScaleKey, v: number) => (isGood(k, v) ? TONE.good : TONE.bad);
 
 export const SIDE_EFFECTS = ["Insomnia", "Irritability", "Decreased appetite", "Headache", "Constipation", "Dry mouth", "Sweating", "Racing heart", "Nausea"];
 

@@ -1,20 +1,21 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { SCALES, SIDE_EFFECTS, type CheckInRow, type ScaleKey } from "@/lib/mind";
+import { SCALES, SIDE_EFFECTS, tone, type CheckInRow, type ScaleKey } from "@/lib/mind";
 import { saveCheckIn } from "../actions";
 
 /** One 1–10 scale: big number on the right, a thick slider, the meaning of each end underneath. */
-function Scale({ k, label, lo, hi, value, onChange }: { k: string; label: string; lo: string; hi: string; value: number | null; onChange: (v: number) => void }) {
+function Scale({ k, label, lo, hi, value, onChange }: { k: ScaleKey; label: string; lo: string; hi: string; value: number | null; onChange: (v: number) => void }) {
+  const t = value == null ? null : tone(k, value);
   return (
     <label style={{ display: "grid", gap: 8, padding: "6px 0" }}>
       <span style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
         <span style={{ fontSize: 17, fontWeight: 700 }}>{label}</span>
-        <b className="disp" style={{ fontSize: 26, color: value == null ? "var(--mist)" : "var(--rust)" }}>{value ?? "–"}</b>
+        <b className="disp" style={{ fontSize: 22, minWidth: 44, textAlign: "center", padding: "2px 10px", borderRadius: 10, color: t ? t.fg : "var(--mist)", background: t ? t.bg : "transparent" }}>{value ?? "–"}</b>
       </span>
       <input type="range" name={k} min={1} max={10} step={1} value={value ?? 5} onChange={(e) => onChange(Number(e.target.value))}
         onPointerDown={() => value == null && onChange(5)} className="mind-range" aria-valuetext={value == null ? "Not set" : `${value} of 10`}
-        style={{ ["--p" as string]: `${(((value ?? 5) - 1) / 9) * 100}%`, opacity: value == null ? 0.45 : 1 }} />
+        style={{ ["--p" as string]: `${(((value ?? 5) - 1) / 9) * 100}%`, ["--c" as string]: t ? t.fg : "var(--mist)", opacity: value == null ? 0.45 : 1 }} />
       <span style={{ display: "flex", justifyContent: "space-between", fontSize: 15, color: "var(--muted)" }}><span>{lo}</span><span>{hi}</span></span>
     </label>
   );
@@ -41,7 +42,7 @@ export function CheckInForm({ day, initial }: { day: string; initial: CheckInRow
       {showOther ? other.split(",").map((o, i) => <input key={i} type="hidden" name="side_effect_other" value={o.trim()} />) : null}
 
       <section className="card" style={{ padding: "12px 16px", display: "grid", gap: 6 }}>
-        <p className="cap">Drag each slider. Sex drive is optional.</p>
+        <p className="cap">Drag each slider. Green is a good reading, red is a rough one. Sex drive is optional.</p>
         {SCALES.map((s) => (
           <Scale key={s.k} k={s.k} label={s.l} lo={s.lo} hi={s.hi} value={vals[s.k]} onChange={(v) => setVals((x) => ({ ...x, [s.k]: v }))} />
         ))}

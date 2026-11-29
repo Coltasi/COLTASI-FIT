@@ -2,9 +2,10 @@
 
 import { useOptimistic, useTransition } from "react";
 import { IconCheck } from "@/components/icons";
+import { StackBadge } from "@/components/stack-badge";
 import { toggleTick } from "./actions";
 
-export type TickItem = { id: string; name: string; sub: string; kind: "medication" | "supplement"; done: boolean };
+export type TickItem = { id: string; name: string; sub: string; kind: "medication" | "supplement"; done: boolean; timing?: string | null };
 
 /** Today's meds and supplements: tap the box to tick one off. */
 export function StackTicks({ items, day }: { items: TickItem[]; day: string }) {
@@ -13,16 +14,16 @@ export function StackTicks({ items, day }: { items: TickItem[]; day: string }) {
   return (
     <div style={{ display: "flex", flexDirection: "column" }}>
       {opt.map((i) => (
-        <div key={i.id} style={{ display: "flex", alignItems: "center", gap: 14, padding: "10px 0" }}>
+        <div key={i.id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 0", opacity: i.done ? 0.7 : 1 }}>
           <button type="button" className={`chk${i.done ? " on" : ""}`} aria-pressed={i.done} aria-label={`${i.name} taken`}
             onClick={() => start(async () => { setOpt({ id: i.id, on: !i.done }); await toggleTick(i.id, day, !i.done); })}>
             {i.done ? <IconCheck size={20} /> : null}
           </button>
+          <StackBadge name={i.name} kind={i.kind} />
           <div style={{ flex: 1, minWidth: 0 }}>
             <p style={{ fontSize: 17, fontWeight: 700 }}>{i.name}</p>
             {i.sub ? <p className="cap">{i.sub}</p> : null}
           </div>
-          <span className={`tag ${i.kind === "medication" ? "blue" : "ember"}`}>{i.kind === "medication" ? "Med" : "Supp"}</span>
         </div>
       ))}
     </div>

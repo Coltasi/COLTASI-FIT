@@ -4,11 +4,13 @@ import { getContext } from "@/lib/data";
 import { fmtShort } from "@/lib/dates";
 import { TIMING_LABEL, doseText, type StackItem } from "@/lib/mind";
 import { stopItem } from "../actions";
+import { StackBadge } from "@/components/stack-badge";
 
 function Row({ i }: { i: StackItem }) {
   const bits = [doseText(i), i.timing ? TIMING_LABEL[i.timing]?.toLowerCase() : null, i.stopped_on ? `stopped ${fmtShort(i.stopped_on)}` : `since ${fmtShort(i.started_on)}`].filter(Boolean);
   return (
-    <div className="row" style={{ padding: "14px 16px" }}>
+    <div className="row" style={{ padding: "14px 16px", opacity: i.stopped_on ? 0.6 : 1 }}>
+      <StackBadge name={i.name} kind={i.kind} />
       <div style={{ flex: 1, minWidth: 0 }}>
         <p style={{ fontSize: 17, fontWeight: 700 }}>{i.name}</p>
         <p className="cap">{bits.join(" · ")}</p>

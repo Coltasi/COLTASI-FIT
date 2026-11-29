@@ -2,7 +2,7 @@ import Link from "next/link";
 import { PageHeader } from "@/components/ui";
 import { getContext } from "@/lib/data";
 import { addDays, fmtLong } from "@/lib/dates";
-import { TIMING_LABEL, doseText, needsSupport, lowDay, type CheckInRow, type StackItem } from "@/lib/mind";
+import { TIMING_LABEL, doseText, needsSupport, lowDay, tone, type CheckInRow, type ScaleKey, type StackItem } from "@/lib/mind";
 import { MindChart, type MindDay } from "./mind-chart";
 import { StackTicks } from "./stack-ticks";
 import { SupportCard } from "./support-card";
@@ -22,7 +22,7 @@ export default async function MindPage({ searchParams }: { searchParams: Promise
   const journal = last7.filter((c) => c.journaling).length;
   const done = new Set(((ticks ?? []) as { item_id: string }[]).map((t) => t.item_id));
   const stack = ((items ?? []) as StackItem[]).map((i) => ({
-    id: i.id, name: i.name, kind: i.kind, done: done.has(i.id),
+    id: i.id, name: i.name, kind: i.kind, done: done.has(i.id), timing: i.timing,
     sub: [doseText(i), i.timing ? TIMING_LABEL[i.timing]?.toLowerCase() : null].filter(Boolean).join(" · "),
   }));
   const support = sp.support === "1" || needsSupport(todays);
@@ -39,12 +39,15 @@ export default async function MindPage({ searchParams }: { searchParams: Promise
           <p className="eyebrow">Today&apos;s check-in</p>
           <p className="feature-title">{sp.saved === "1" ? "Checked in. Nice one." : "You've checked in today"}</p>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 8 }}>
-            {([["Mood", todays.mood], ["Energy", todays.energy], ["Anxiety", todays.anxiety]] as const).map(([l, v]) => (
-              <div key={l} style={{ background: "var(--navy-2)", borderRadius: 12, padding: "10px 12px" }}>
-                <p className="cap">{l}</p>
-                <p className="disp" style={{ fontSize: 28 }}>{v}</p>
-              </div>
-            ))}
+            {([["Mood", "mood", todays.mood], ["Energy", "energy", todays.energy], ["Anxiety", "anxiety", todays.anxiety]] as [string, ScaleKey, number][]).map(([l, k, v]) => {
+              const t = tone(k, v);
+              return (
+                <div key={l} style={{ background: t.bg, borderRadius: 12, padding: "10px 12px" }}>
+                  <p style={{ fontSize: 15, fontWeight: 700, color: t.fg }}>{l}</p>
+                  <p className="disp" style={{ fontSize: 28, color: t.fg }}>{v}</p>
+                </div>
+              );
+            })}
           </div>
           {!support && lowDay(todays) ? <p style={{ fontSize: 16 }}>Rough one. Go easy on yourself today: a lighter session still counts.</p> : null}
           <Link prefetch={false} href="/mind/checkin" className="btn2" style={{ width: "100%" }}>Edit today&apos;s check-in</Link>

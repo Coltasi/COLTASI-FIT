@@ -3,11 +3,13 @@
 import { useActionState, useState } from "react";
 import { TIMINGS, type StackItem } from "@/lib/mind";
 import { saveItem } from "../../actions";
+import { StackBadge, stackLook } from "@/components/stack-badge";
 
 export function ItemForm({ item }: { item: StackItem | null }) {
   const [state, action, pending] = useActionState(saveItem, { error: null as string | null });
   const [kind, setKind] = useState<"medication" | "supplement">(item?.kind ?? "supplement");
   const [timing, setTiming] = useState<string>(item?.timing ?? "");
+  const [name, setName] = useState(item?.name ?? "");
   return (
     <form action={action} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       {item ? <input type="hidden" name="id" value={item.id} /> : null}
@@ -22,8 +24,16 @@ export function ItemForm({ item }: { item: StackItem | null }) {
         ))}
       </div>
 
+      <div className="card" style={{ padding: "12px 16px", display: "flex", alignItems: "center", gap: 14 }}>
+        <StackBadge name={name} kind={kind} size={52} />
+        <div style={{ minWidth: 0 }}>
+          <p style={{ fontSize: 17, fontWeight: 700 }}>{name.trim() || (kind === "medication" ? "New medication" : "New supplement")}</p>
+          <p className="cap">Icon: {stackLook(name, kind).label}. Picked from the name.</p>
+        </div>
+      </div>
+
       <label><span className="flab">Name</span>
-        <input className="fld" name="name" defaultValue={item?.name ?? ""} placeholder={kind === "medication" ? "Bupropion" : "Creatine"} maxLength={60} required />
+        <input className="fld" name="name" value={name} onChange={(e) => setName(e.target.value)} placeholder={kind === "medication" ? "Bupropion" : "Creatine"} maxLength={60} required />
       </label>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
         <label><span className="flab">Dose</span>

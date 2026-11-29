@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { CoachMark, PageHeader, Section } from "@/components/ui";
 import { InstallCard } from "@/components/install-card";
 import { CoachRead } from "@/components/coach-read";
-import { IconChevron, IconGear } from "@/components/icons";
+import { IconChevron } from "@/components/icons";
 import { getContext, getProgram, getWeekState } from "@/lib/data";
 import { addDays, fmtLong } from "@/lib/dates";
 import { startSession } from "./train/actions";
@@ -180,7 +180,6 @@ export default async function OverviewPage() {
   return (
     <main className="screen" style={{ gap: 28 }}>
       <PageHeader
-        right={<Link prefetch={false} href="/settings" className="iconbtn" aria-label="Settings"><IconGear /></Link>}
         above={fmtLong(today)}
         title={headline}
       />
