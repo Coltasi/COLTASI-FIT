@@ -184,15 +184,17 @@ export function liftSignal(l: LiftInput, kettlebells: number[], easeOff: boolean
 
 export type DayDue = { name: string; lastDone: string | null; daysSince: number | null };
 
-/** Split days, most overdue first. Never-done days come first. */
+/** Split days in rotation order: the next one first, then the rest of the cycle. */
 export function splitDue(days: { id: string; name: string }[], lastDoneById: Map<string, string>, today: string): DayDue[] {
   const diff = (a: string, b: string) => Math.round((Date.parse(b + "T12:00:00Z") - Date.parse(a + "T12:00:00Z")) / 86400000);
-  return days
-    .map((d) => {
-      const last = lastDoneById.get(d.id) ?? null;
-      return { name: d.name, lastDone: last, daysSince: last ? diff(last, today) : null };
-    })
-    .sort((a, b) => (b.daysSince ?? 1e9) - (a.daysSince ?? 1e9));
+  // Rotation order (same as the Train tab): start with the day after the most recently done one.
+  let lastIdx = -1, lastDate = "";
+  days.forEach((d, i) => { const l = lastDoneById.get(d.id); if (l && l >= lastDate) { lastDate = l; lastIdx = i; } });
+  const start = lastIdx === -1 ? 0 : (lastIdx + 1) % Math.max(1, days.length);
+  return days.map((_, i) => days[(start + i) % days.length]).map((d) => {
+    const last = lastDoneById.get(d.id) ?? null;
+    return { name: d.name, lastDone: last, daysSince: last ? diff(last, today) : null };
+  });
 }
 
 /* ------------------------------------------------------------------ sleep */

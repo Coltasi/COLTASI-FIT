@@ -84,7 +84,7 @@ export type Signals = {
   kind: ReadKind;
   today: string;
   sessionTitle: string | null;
-  /** Whose lifts the "Next session" calls are for: the session just finished, or the most overdue split day. */
+  /** Whose lifts the "Next session" calls are for: the session just finished, or the next split day in the rotation. */
   liftsFor: string | null;
   lifts: LiftSignal[];
   /** What the user told the Coach at the end of the session just finished (all optional). */
@@ -161,7 +161,7 @@ export async function gatherSignals(supabase: Supa, kind: ReadKind, sourceId?: s
     perfs.get(k)!.push({ date: r.sessions.session_date, sets });
   }
 
-  // Split days, most overdue first.
+  // Split days in rotation order, next one first.
   const lastDone = new Map<string, string>();
   for (const s of (splitSessions ?? []) as { day_id: string; session_date: string }[]) if (!lastDone.has(s.day_id)) lastDone.set(s.day_id, s.session_date);
   const due = splitDue(program.filter((d) => d.program === "split"), lastDone, today);
@@ -169,7 +169,7 @@ export async function gatherSignals(supabase: Supa, kind: ReadKind, sourceId?: s
   const sleep = sleepSignal(((nights ?? []) as NightRow[]).map((n) => ({ ...n, hours: Number(n.hours), flags: n.flags ?? [] })) as Night[], today);
   let ease = sleep.call === "ease";
 
-  // Which lifts get a call: the session just finished, or the most overdue split day.
+  // Which lifts get a call: the session just finished, or the next split day in the rotation.
   let sessionTitle: string | null = null;
   let liftsFor: string | null = null;
   let plan: { exercise_id: string; name: string; rep_range: string | null }[] = [];

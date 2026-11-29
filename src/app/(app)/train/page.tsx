@@ -18,7 +18,6 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
   ]);
   // Every workout done this week, in order (split, custom and kettlebell alike), then the Split days still to do.
   const weekDone = (weekRows ?? []) as { id: string; title: string; kind: string; session_date: string }[];
-  const split = program.filter((d) => d.program === "split");
   const chosenId = typeof sp.day === "string" ? sp.day : undefined;
   const day = program.find((d) => d.id === chosenId) ?? week.nextDay;
   const [last, finishers, { data: lastOfDay }, { data: reads }] = await Promise.all([
@@ -41,8 +40,13 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
   // "This week" follows the workout picked with Change. A picked Kettlebell day, or a Split day already
   // done this week, has no to-do tile of its own, so it gets one.
   // On a break the Split waits: the only to-do tile is the next holiday workout.
-  const todo = week.brk ? [] : split.filter((d) => !week.done.has(d.id));
-  const todoTiles = day && (week.brk || !suggested) && !todo.some((d) => d.id === day.id) ? [day, ...todo] : todo;
+  // The week holds 5 workouts at most: what you've done, then the next Split days in the rotation to fill it.
+  // Next week continues the rotation from there.
+  const WEEK = 5;
+  const left = Math.max(0, WEEK - weekDone.length);
+  const todo = week.brk ? [] : week.rotation.slice(0, left);
+  const nextWeek = week.brk ? [] : week.rotation.slice(left, left + WEEK);
+  const todoTiles = day && (week.brk || !suggested) && !todo.some((d) => d.id === day.id) && left > 0 ? [day, ...todo.slice(0, left - 1)] : todo;
 
   const lastAgo = lastOfDay?.[0] ? ago(daysBetween(lastOfDay[0].session_date, today)) : null;
 
@@ -101,7 +105,7 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
           <h2 className="sec">This week</h2>
           <p className="cap"><span className="num" style={{ color: "var(--navy)" }}>{week.doneThisWeek}</span> {week.doneThisWeek === 1 ? "workout" : "workouts"}</p>
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: `repeat(${Math.max(5, weekDone.length + todoTiles.length)}, minmax(0, 1fr))`, gap: 6 }}>
+        <div style={{ display: "grid", gridTemplateColumns: `repeat(${Math.max(WEEK, weekDone.length + todoTiles.length)}, minmax(0, 1fr))`, gap: 6 }}>
           {weekDone.map((x) => (
             <Link prefetch={false} key={x.id} href={`/train/session/${x.id}`} className="card flat" style={{ ...tileBase, background: "var(--navy)", borderColor: "var(--navy)", color: "#fff" }}>
               <span style={{ fontSize: 15, fontWeight: 600, opacity: 0.8 }}>{x.session_date === today ? "Today" : fmtDow(x.session_date)}</span>
@@ -122,6 +126,24 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
           })}
         </div>
       </div>
+
+      {nextWeek.length ? (
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
+            <h2 className="sec">Next week</h2>
+            <p className="cap">Picks up where you leave off</p>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: `repeat(${nextWeek.length}, minmax(0, 1fr))`, gap: 6 }}>
+            {nextWeek.map((d, i) => (
+              <Link prefetch={false} key={`${d.id}-${i}`} href={`/train?day=${d.id}`} className="card flat"
+                style={{ ...tileBase, background: "var(--cream)", borderColor: "#ead8cb", borderStyle: "dashed" }}>
+                <span style={{ fontSize: 15, fontWeight: 600, opacity: 0.8 }}>{i + 1}</span>
+                <span style={{ fontSize: 15, fontWeight: 700 }}>{d.name}</span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      ) : null}
 
       {day ? (
         <StartForm

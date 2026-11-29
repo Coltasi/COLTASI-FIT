@@ -12,7 +12,7 @@ export function BrandRow({ right }: { right?: ReactNode }) {
       <Link prefetch={false} href="/settings" aria-label="Coltasi Fit settings" style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--navy)", minHeight: 44 }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/brand/coltasi-bird.svg" alt="" width={30} height={30} />
-        <span className="disp" style={{ fontSize: 15, letterSpacing: "0.06em", textTransform: "uppercase", fontWeight: 800 }}>Coltasi Fit</span>
+        <span className="disp brand-word" style={{ fontSize: 15, letterSpacing: "0.06em", textTransform: "uppercase", fontWeight: 800, whiteSpace: "nowrap" }}>Coltasi Fit</span>
       </Link>
       <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
         {right}

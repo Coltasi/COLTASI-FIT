@@ -156,6 +156,11 @@ export type WeekState = {
   monday: string;
   done: Map<string, string>; // split day id -> session date
   nextDay: ProgramDay | null;
+  /**
+   * The Split as a rotation, starting at nextDay: the day after the last Split day you did, carried over
+   * across weeks (no Monday reset), so a short week never drops the days at the end of the list.
+   */
+  rotation: ProgramDay[];
   inProgress: { id: string; title: string } | null;
   /** Every session finished today, any kind (split, kettlebell, custom). */
   doneToday: { id: string; title: string; kind: string }[];
@@ -171,11 +176,12 @@ type WeekRow = { id: string; title: string; day_id: string | null; session_date:
 
 export async function getWeekState(supabase: Supa, today: string, program: ProgramDay[] | Promise<ProgramDay[]>): Promise<WeekState> {
   const monday = mondayOf(today);
-  const [{ data }, { data: open }, prog, brk] = await Promise.all([
+  const [{ data }, { data: open }, prog, brk, { data: lastSplit }] = await Promise.all([
     supabase.from("sessions").select("id, title, day_id, session_date, status, kind").gte("session_date", monday).eq("status", "done"),
     supabase.from("sessions").select("id, title").eq("status", "in_progress").order("started_at", { ascending: false }).limit(1),
     Promise.resolve(program),
     getActiveBreak(supabase, today),
+    supabase.from("sessions").select("day_id").eq("status", "done").eq("kind", "split").not("day_id", "is", null).order("session_date", { ascending: false }).order("started_at", { ascending: false }).limit(1),
   ]);
   const done = new Map<string, string>();
   for (const s of ((data ?? []) as WeekRow[]).sort((a, b) => (a.session_date < b.session_date ? 1 : -1))) {
@@ -186,7 +192,12 @@ export async function getWeekState(supabase: Supa, today: string, program: Progr
     .filter((s) => s.session_date === today)
     .map((s) => ({ id: s.id as string, title: s.title as string, kind: s.kind as string }));
   const split = prog.filter((d) => d.program === "split");
-  let nextDay = split.find((d) => !done.has(d.id)) ?? split[0] ?? null;
+  // Rotation: the Split day after the last one done (any week). Kettlebell, custom and holiday workouts don't move it.
+  const lastId = ((lastSplit ?? [])[0] as { day_id: string } | undefined)?.day_id;
+  const lastIdx = split.findIndex((d) => d.id === lastId);
+  const start = lastIdx === -1 ? 0 : (lastIdx + 1) % Math.max(1, split.length);
+  const rotation = split.length ? Array.from({ length: split.length * 2 }, (_, i) => split[(start + i) % split.length]) : [];
+  let nextDay = rotation[0] ?? null;
   let breakDone = 0;
   if (brk) {
     // On a break: alternate the holiday workouts, and count every workout this week (Sunday-first) since the break began.
@@ -201,7 +212,7 @@ export async function getWeekState(supabase: Supa, today: string, program: Progr
     nextDay = nextHolidayDay(prog, ((lastH ?? [])[0] as { day_id: string } | undefined)?.day_id ?? null) ?? nextDay;
     breakDone = count ?? 0;
   }
-  return { monday, done, nextDay, inProgress, doneToday, doneThisWeek: (data ?? []).length, brk, breakDone };
+  return { monday, done, nextDay, rotation, inProgress, doneToday, doneThisWeek: (data ?? []).length, brk, breakDone };
 }
 
 export function displayName(p: Profile, email?: string | null) {

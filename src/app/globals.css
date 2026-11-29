@@ -215,3 +215,6 @@ details[open] > summary .chev { transform: rotate(180deg); }
 @media (min-width: 600px) {
   .tabbar { padding-left: calc(50% - 240px); padding-right: calc(50% - 240px); }
 }
+
+/* Very narrow screens (or large text): keep the bird, drop the wordmark so header buttons fit on one line. */
+@media (max-width: 340px) { .brand-word { display: none; } }
