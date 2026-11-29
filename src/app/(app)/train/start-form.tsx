@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { AB_FINISHER_NAME, DEFAULT_AB_MOVES } from "@/lib/finisher";
 import { useFormStatus } from "react-dom";
 import { startSession } from "./actions";
 import { unit, w, type Units } from "@/lib/units";
@@ -32,7 +33,7 @@ export function StartForm({ dayId, dayName, units, lifts, finishers, disabled }:
   const [warmupMin, setWarmupMin] = useState(DEFAULT_WARMUP_MIN);
   const [finisherOn, setFinisherOn] = useState(true);
   const [cooldown, setCooldown] = useState(true);
-  const fin = (finishers.find((f) => f.is_default) ?? finishers[0]) as Finisher | undefined;
+  const fin = (finishers.find((f) => f.is_default) ?? finishers[0] ?? { id: "", name: AB_FINISHER_NAME, moves: DEFAULT_AB_MOVES, is_default: true }) as Finisher;
 
   return (
     <form action={startSession} style={{ display: "flex", flexDirection: "column", gap: 22 }}>
@@ -110,7 +111,7 @@ export function StartForm({ dayId, dayName, units, lifts, finishers, disabled }:
           <div className="row" style={{ justifyContent: "space-between", padding: 16 }}>
             <div>
               <p className="ln">Ab finisher</p>
-              <p className="cap">Tick it off during the workout</p>
+              <p className="cap">Pick at least one move during the workout</p>
             </div>
             <button type="button" className={`sw${finisherOn ? " on" : ""}`} aria-pressed={finisherOn} aria-label="Ab finisher" onClick={() => setFinisherOn(!finisherOn)}><span /></button>
           </div>

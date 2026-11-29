@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { AbFinisher } from "./ab-finisher";
 import { useEffect, useMemo, useRef, useState, useTransition, type CSSProperties, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { IconCheck, IconDown, IconFlame, IconPlus, IconPen, IconSmile, IconX } from "@/components/icons";
@@ -33,6 +34,7 @@ type Session = {
   id: string; kind: string; title: string;
   warmup: string | null; warmup_min: number; warmup_done: boolean; cooldown: boolean; cooldown_done: boolean;
   finisher: boolean; finisher_done: boolean;
+  finisher_moves?: { name: string; dose: string; done?: boolean }[];
   /** A finished workout reopened to fix it: Save keeps its date, Cancel puts it back. */
   editing?: boolean;
 };
@@ -223,7 +225,7 @@ export function SessionView({ session, exercises: initial, candidates, owed: ini
 
   const bottom: ReactNode[] = items.slice(openPos < 0 ? items.length : openPos + 1).map(itemRow);
   if (session.finisher) bottom.push(
-    <Row key="finisher" done={extras.finisher_done} muted={extras.finisher_done} dashed name="Ab finisher" onClick={() => toggleExtra("finisher_done")} />,
+    <AbFinisher key="finisher" sessionId={session.id} initial={session.finisher_moves ?? []} onDone={(d) => setExtras((x) => ({ ...x, finisher_done: d }))} />,
   );
   if (session.cooldown) bottom.push(
     <Row key="cooldown" done={extras.cooldown_done} muted={extras.cooldown_done} dashed name="Cool-down · 5 min" sub="Stretch and breathing" onClick={() => toggleExtra("cooldown_done")} />,
