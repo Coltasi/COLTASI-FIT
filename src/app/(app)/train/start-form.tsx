@@ -80,7 +80,7 @@ export function StartForm({ dayId, dayName, units, lifts, finishers, disabled }:
 
       <section style={{ display: "flex", flexDirection: "column", gap: 4 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-          <h2 className="sec">Workout plan</h2>
+          <h2 className="sec">{dayName} plan</h2>
           <span className="cap">Last time</span>
         </div>
         <div className="list">

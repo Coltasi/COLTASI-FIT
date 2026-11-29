@@ -48,7 +48,14 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
   const left = Math.max(0, WEEK - weekDone.length);
   const todo = week.brk ? [] : week.rotation.slice(0, left);
   const nextWeek = week.brk ? [] : week.rotation.slice(left, left + WEEK);
-  const todoTiles = day && (week.brk || !suggested) && !todo.some((d) => d.id === day.id) && left > 0 ? [day, ...todo.slice(0, left - 1)] : todo;
+  const tileOf = (d: { id: string; name: string; program: string; day_order: number }) => ({
+    id: d.id,
+    label: d.program === "kettlebell" ? "KB" : d.program === "holiday" ? (d.day_order === 1 ? "Hol A" : "Hol B") : d.name,
+    color: dayColor(d.name, d.program === "split" ? null : d.program),
+  });
+  // On a break the only upcoming tile is the suggested holiday workout.
+  const todoTiles = week.brk && week.nextDay ? [week.nextDay] : todo;
+  const color = day ? dayColor(day.name, day.program === "split" ? null : day.program) : "var(--navy)";
 
   const lastAgo = lastOfDay?.[0] ? ago(daysBetween(lastOfDay[0].session_date, today)) : null;
 
@@ -58,7 +65,7 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
         title="Train"
         sub={week.doneToday.length ? `${week.doneToday.map((x) => x.title).join(" + ")} completed today`
           : week.brk ? `Holiday mode: ${week.breakDone} of ${week.brk.workouts_per_week} this week`
-          : `${week.doneThisWeek} ${week.doneThisWeek === 1 ? "workout" : "workouts"} this week`}
+          : undefined}
         right={
           <div style={{ display: "flex", gap: 8 }}>
             <Link prefetch={false} href="/train/library" className="iconbtn" aria-label="Exercise library"><IconBook /></Link>
@@ -84,45 +91,40 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
         </Link>
       ) : null}
 
-      {day ? (
-        <section className="feature">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-            <p className="eyebrow">{suggested ? (week.brk ? "Holiday mode" : week.doneToday.length ? "Next session" : "Today's session") : "Picked session"}</p>
-            <Link prefetch={false} href="/train/choose" className="btn2" style={{ flexShrink: 0 }}>Change</Link>
-          </div>
-          <h2 className="feature-title" style={{ fontSize: 32 }}>{day.name}</h2>
-          <p style={{ fontSize: 17 }}>{day.exercises.length} exercises · {totalSets} sets</p>
-          <p style={{ fontSize: 16, color: "var(--on-navy-muted)" }}>{lastAgo ? `Last trained ${lastAgo}` : "First time on this day"}</p>
-          {!suggested && week.nextDay ? (
-            <p style={{ fontSize: 15, color: "var(--on-navy-muted)" }}>
-              {week.brk ? `Suggested holiday workout is ${week.nextDay.name}.` : `Next in The Split is ${week.nextDay.name}.`} <Link prefetch={false} href="/train" className="pill" style={{ marginLeft: 6 }}>Switch back</Link>
-            </p>
-          ) : null}
-        </section>
-      ) : null}
-
-
       <WeekPlan
         count={week.doneThisWeek}
         cap={WEEK}
+        selectedId={day?.id ?? null}
+        nextId={week.nextDay?.id ?? null}
         done={weekDone.map((x) => ({
-          id: x.id,
+          id: x.id, sessionId: x.id,
           dow: x.session_date === today ? "Today" : fmtDow(x.session_date),
           label: x.kind === "custom" ? "Custom" : x.kind === "kettlebell" ? "KB" : x.title,
           color: dayColor(x.title, x.kind === "split" ? null : x.kind),
         }))}
-        todo={todoTiles.map((d) => ({
-          id: d.id,
-          label: d.program === "kettlebell" ? "KB" : d.program === "holiday" ? (d.day_order === 1 ? "Hol A" : "Hol B") : d.name,
-          color: dayColor(d.name, d.program === "split" ? null : d.program),
-          isNext: day?.id === d.id,
-          nextLabel: week.doneToday.length ? "Next" : "Today",
-        }))}
-        nextWeek={nextWeek.map((d) => ({
-          id: d.id, name: d.name, color: dayColor(d.name),
-          lifts: d.exercises.map((e) => ({ name: e.name, plan: `${e.target_sets} × ${e.rep_range}` })),
-        }))}
+        todo={todoTiles.map(tileOf)}
+        nextWeek={nextWeek.map(tileOf)}
       />
+
+      {day ? (
+        <section style={{ background: color, color: "#fff", borderRadius: 24, padding: "20px 20px 22px", display: "flex", flexDirection: "column", gap: 8 }} aria-label="Selected workout">
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+            <p className="eyebrow" style={{ color: "rgba(255,255,255,.85)" }}>
+              {suggested ? (week.brk ? "Holiday mode · next up" : "Next up") : "You picked"}
+            </p>
+            <Link prefetch={false} href="/train/choose" className="pill" style={{ background: "rgba(255,255,255,.18)", borderColor: "transparent", color: "#fff", flexShrink: 0 }}>Change</Link>
+          </div>
+          <h2 className="feature-title" style={{ fontSize: 34 }}>{day.name}</h2>
+          <p style={{ fontSize: 17, fontWeight: 600 }}>{day.exercises.length} exercises · {totalSets} sets</p>
+          <p style={{ fontSize: 16, color: "rgba(255,255,255,.85)" }}>{lastAgo ? `Last trained ${lastAgo}` : "First time on this day"}</p>
+          {!suggested && week.nextDay ? (
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", marginTop: 4, paddingTop: 10, borderTop: "1px solid rgba(255,255,255,.25)" }}>
+              <span style={{ fontSize: 15, fontWeight: 600 }}>Next in your rotation is {week.nextDay.name}</span>
+              <Link prefetch={false} scroll={false} href="/train" className="pill" style={{ background: "#fff", borderColor: "#fff", color }}>Back to {week.nextDay.name}</Link>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
 
       {day ? (
         <StartForm
