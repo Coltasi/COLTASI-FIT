@@ -153,7 +153,8 @@ textarea.fld { height: 92px; padding: 12px 14px; resize: none; line-height: 1.4;
 .chip.on { background: var(--navy); border-color: var(--navy); color: #fff; font-weight: 700; }
 .chips { display: flex; gap: 8px; overflow-x: auto; margin-right: -20px; padding-right: 20px; scrollbar-width: none; }
 
-.tag { font-size: 15px; font-weight: 700; padding: 3px 10px; border-radius: 999px; flex-shrink: 0; white-space: nowrap; }
+/* Tags wrap instead of spilling out of their card when the text is long. */
+.tag { font-size: 15px; font-weight: 700; padding: 3px 10px; border-radius: 14px; flex-shrink: 0; max-width: 100%; display: inline-block; overflow-wrap: anywhere; }
 .tag.blue { background: var(--tint-blue); color: var(--kingfisher-text); }
 .tag.ember { background: var(--tint-ember); color: var(--rust); }
 .tag.jade { background: var(--tint-jade); color: var(--jade); }
@@ -222,3 +223,6 @@ details[open] > summary .chev { transform: rotate(180deg); }
   .brand-row .iconbtn { width: 40px; height: 40px; }
   .brand-row .brand-actions { gap: 6px !important; }
 }
+
+/* Short action buttons never break onto two lines; the text beside them wraps instead. */
+.btn2, .btn.small { white-space: nowrap; flex-shrink: 0; }

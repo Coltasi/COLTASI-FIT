@@ -45,7 +45,7 @@ const WARMUP_KEYS = Object.keys(WARMUP_LABEL);
 const RATE_PAUSE_MS = 2000;
 const isDone = (e: SEx) => !!e.skipped || (e.sets.length > 0 && e.sets.every((s) => s.done));
 const SKIP_REASONS: SkipReason[] = ["sore", "equipment", "time"];
-const actBtn: CSSProperties = { flex: 1, height: 48, fontSize: 16, borderRadius: 12, textDecoration: "none" };
+const actBtn: CSSProperties = { flex: 1, minWidth: 0, height: 48, padding: "0 8px", fontSize: 16, borderRadius: 12, textDecoration: "none", whiteSpace: "nowrap" };
 const rowBtn: CSSProperties = { width: "100%", background: "none", borderLeft: 0, borderRight: 0, borderBottom: 0, textAlign: "left", cursor: "pointer" };
 
 function Dot({ done, dashed }: { done: boolean; dashed?: boolean }) {
@@ -630,7 +630,7 @@ function ExerciseCard({ ex, units, sessionId, role, lastHeavyName, onMoveAfter, 
         <Link prefetch={false} href={`/train/library/${ex.exerciseId}?from=${sessionId}`} className="btn2" style={actBtn}>How to</Link>
       </div>
       {ex.skill ? <p style={{ marginTop: 6 }}><span className="tag cream">Skill · warm-up</span></p> : null}
-      {ex.subFor ? <p style={{ marginTop: 6 }}><span className="tag ember">Swapped in for {ex.subFor}</span></p> : null}
+      {ex.subFor && ex.subFor !== ex.name ? <p style={{ marginTop: 8 }}><span className="tag ember">Swapped in for {ex.subFor}</span></p> : null}
       {ex.last ? (
         <p className="cap" style={{ marginTop: 4 }}>
           Last time <span style={{ color: "var(--navy)", fontWeight: 600 }}>

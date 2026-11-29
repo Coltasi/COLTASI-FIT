@@ -139,7 +139,7 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
               key: `${e.position}:${e.exercise_id}`,
               position: e.position,
               name: e.name,
-              plan: `${e.target_sets} sets × ${e.rep_range}${e.sub_for ? ` · in for ${e.sub_for.name}` : e.added ? " · added last time" : ""}`,
+              plan: `${e.target_sets} sets × ${e.rep_range}${e.sub_for && e.sub_for.name !== e.name ? ` · in for ${e.sub_for.name}` : e.added ? " · added last time" : ""}`,
               lastKg: last.get(e.exercise_id)?.top ?? null,
               hasLast: last.has(e.exercise_id),
               coach: c ? { tone: c.tone, text: c.short } : null,
