@@ -84,3 +84,6 @@ export const IconImage = ({ size = 22, ...p }: P) => (
 export const IconGlass = ({ size = 22, ...p }: P) => (
   <svg {...base(size)} {...p}><path d="M7 3h10l-1 8a4 4 0 0 1-8 0z" /><path d="M12 15v6M8 21h8" /></svg>
 );
+export const IconMind = ({ size, ...p }: P) => (
+  <svg {...base(size)} {...p}><circle cx="12" cy="12" r="8.5" /><path d="M8.5 13.5s1.3 2 3.5 2 3.5-2 3.5-2" /><path d="M9 9.5h.01M15 9.5h.01" /></svg>
+);

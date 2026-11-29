@@ -1,0 +1,55 @@
+import Link from "next/link";
+import { BackHeader } from "@/components/ui";
+import { getContext } from "@/lib/data";
+import { fmtShort } from "@/lib/dates";
+import { TIMING_LABEL, doseText, type StackItem } from "@/lib/mind";
+import { stopItem } from "../actions";
+
+function Row({ i }: { i: StackItem }) {
+  const bits = [doseText(i), i.timing ? TIMING_LABEL[i.timing]?.toLowerCase() : null, i.stopped_on ? `stopped ${fmtShort(i.stopped_on)}` : `since ${fmtShort(i.started_on)}`].filter(Boolean);
+  return (
+    <div className="row" style={{ padding: "14px 16px" }}>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <p style={{ fontSize: 17, fontWeight: 700 }}>{i.name}</p>
+        <p className="cap">{bits.join(" · ")}</p>
+      </div>
+      {i.stopped_on ? (
+        <form action={stopItem}><input type="hidden" name="id" value={i.id} /><input type="hidden" name="restart" value="1" /><button className="pill" type="submit">Restart</button></form>
+      ) : (
+        <Link prefetch={false} href={`/mind/stack/${i.id}`} className="pill">Edit</Link>
+      )}
+    </div>
+  );
+}
+
+export default async function StackPage() {
+  const { supabase } = await getContext();
+  const { data } = await supabase.from("stack_items").select("id, name, kind, dose, unit, timing, started_on, stopped_on").order("created_at");
+  const items = (data ?? []) as StackItem[];
+  const active = items.filter((i) => !i.stopped_on);
+  const meds = active.filter((i) => i.kind === "medication");
+  const supps = active.filter((i) => i.kind === "supplement");
+  const stopped = items.filter((i) => i.stopped_on);
+
+  return (
+    <main className="screen no-tabs">
+      <BackHeader href="/mind" label="Mind" eyebrow="Mind" title="My stack" />
+      <p className="cap" style={{ fontSize: 16 }}>Medication names and doses stay in the app. They never go in the weekly email.</p>
+
+      <h2 className="sec">Medication</h2>
+      {meds.length ? <div className="card clip">{meds.map((i) => <Row key={i.id} i={i} />)}</div> : <p className="cap">None added.</p>}
+
+      <h2 className="sec">Supplements</h2>
+      {supps.length ? <div className="card clip">{supps.map((i) => <Row key={i.id} i={i} />)}</div> : <p className="cap">None added.</p>}
+
+      <Link prefetch={false} href="/mind/stack/new" className="btn">+ Add medication or supplement</Link>
+
+      {stopped.length ? (
+        <>
+          <h2 className="sec">Stopped</h2>
+          <div className="card clip">{stopped.map((i) => <Row key={i.id} i={i} />)}</div>
+        </>
+      ) : null}
+    </main>
+  );
+}

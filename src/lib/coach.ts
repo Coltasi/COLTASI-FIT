@@ -10,6 +10,7 @@ import { praise } from "@/lib/praise";
 import { kg, liftSignal, sleepSignal, splitDue, type DayDue, type LiftSignal, type Night, type Perf, type SleepSignal } from "@/lib/coach-signals";
 import type { FoodRow, HistoryRow, Num, NightRow, WeighRow } from "@/lib/rows";
 import { activeBreak, getActiveBreak, getBreaks, TRAVEL_BELLS } from "@/lib/breaks";
+import { mindSignal, type MindSignal } from "@/lib/mind";
 
 export const COACH_MODEL = "claude-haiku-4-5-20251001";
 
@@ -98,6 +99,8 @@ export type Signals = {
   weight: { lines: string[]; latestKg: number | null; rateKgWeek: number | null; targetKgWeek: number | null; behind: boolean } | null;
   /** Workout reads only: drinks logged the day before this session, and how sleep looks after drinking (last 30 days). */
   drinks?: { lastNight: number; sleepAfter: number | null; sleepOther: number | null; nights30: number } | null;
+  /** From the Mind tab: check-in scores and new supplements. Never notes or medication. */
+  mind?: MindSignal | null;
 };
 
 /** A day with this many calories logged counts as fully logged (same bar as the Food page). */
@@ -137,6 +140,9 @@ export async function gatherSignals(supabase: Supa, kind: ReadKind, sourceId?: s
       .range(a, b)
       .overrideTypes<HistoryRow[], { merge: false }>()),
   ]);
+  // Mind check-ins (scores only). Missing table or no data: the Coach just goes without.
+  const mind = await mindSignal(supabase, today).catch(() => null);
+
   // On a break you only have the travel bells, so the Coach never suggests going heavier than 12 kg.
   const onBreak = await getActiveBreak(supabase, today);
   const kettlebells = onBreak ? TRAVEL_BELLS : ((prof?.kettlebells_kg as number[] | null) ?? [8, 12, 16, 20, 24, 30]).map(Number);
@@ -259,11 +265,13 @@ export async function gatherSignals(supabase: Supa, kind: ReadKind, sourceId?: s
         ? `Over ${tK.toLocaleString("en-US")} kcal on ${over.length} of ${full.length} full days (${over.map(([d]) => dow(d)).join(", ")}).`
         : `On or under ${tK.toLocaleString("en-US")} kcal on all ${full.length} full days. Good.`);
     }
+    const cr = mind?.newSupplements.find((x) => x.creatine);
+    if (cr) lines.push(`You started creatine on ${cr.since}: expect 1 to 2 kg of water on the scale for a few weeks. That's not fat, so don't react to it.`);
     if (drinkKcal >= 100) lines.push(`Drinks added about ${Math.round(drinkKcal / 10) * 10} kcal this week.`);
     weight = { lines, latestKg: pts[0]?.weight_kg ?? null, rateKgWeek: rate == null ? null : r1(rate), targetKgWeek: target, behind };
   }
 
-  return { kind, today, sessionTitle, liftsFor, lifts, skipped, checkIn, splitDue: onBreak ? [] : due.slice(0, 4), sleep, weight, drinks, holiday: !!onBreak };
+  return { kind, today, sessionTitle, liftsFor, lifts, skipped, checkIn, splitDue: onBreak ? [] : due.slice(0, 4), sleep, weight, drinks, holiday: !!onBreak, mind };
 }
 
 export type Read = { headline: string; next_session: string | null; recovery: string | null; weight: string | null };
@@ -294,13 +302,19 @@ function painLine(ci: Signals["checkIn"]): string | null {
   return `Go easy on your ${list} next time. If it's still there, swap out whatever aggravates it.`;
 }
 
+/** When a Mind check-in suggests the person may be thinking about harming themselves: no coaching, just this. */
+const SUPPORT_LINE = "Rough stretch. Please talk to someone you trust today, or call 024 (Spain) or 988 (US). That matters more than any lift.";
+
 /** Two short coach-voice sentences reacting to the session, built in code. */
 function ruleNote(s: Signals, up: LiftSignal[], stalled: LiftSignal[]): string | null {
+  if (s.mind?.support) return SUPPORT_LINE;
   if (s.kind !== "session") return null;
   const { heavier, lighter } = moves(s);
   const first: string[] = [];
   const ci = s.checkIn;
-  const offDay = ci?.feel === "sick" || ci?.feel === "low";
+  const lowMind = (s.mind?.lowStreak ?? 0) >= 3;
+  const offDay = ci?.feel === "sick" || ci?.feel === "low" || lowMind;
+  if (lowMind) first.push(`Your mood's been low ${s.mind!.lowStreak} days running, and you still trained. A lighter session is a win, not a slip.`);
   const dr = s.drinks;
   if (ci?.feel === "sick") first.push("Good job showing up while sick. Rest up, and don't chase weights until you're over it.");
   else if (ci?.feel === "low") first.push("Low-energy day, and you still got it done. That counts.");
@@ -312,7 +326,7 @@ function ruleNote(s: Signals, up: LiftSignal[], stalled: LiftSignal[]): string |
   else if (up.length) first.push(`Great session. You're ready to go up on ${up[0].name}. You've got this.`);
   if (dr && !offDay) first.unshift(`You showed up after ${dr.lastNight} drink${dr.lastNight === 1 ? "" : "s"} last night. Good.${lighter.length ? ` It showed on ${lighter[0].lift}.` : ""}`);
   else if (lighter.length && !offDay) first.push(`I noticed you went lighter on ${lighter[0].lift} today. Everything okay?`);
-  else if (stalled.length) first.push(`${stalled[0].name} has been stuck a while. Lock in, let's break through it.`);
+  else if (stalled.length && !lowMind) first.push(`${stalled[0].name} has been stuck a while. Lock in, let's break through it.`);
   const sk = s.skipped ?? [];
   if (first.length < 2 && sk.length) first.push(sk.length === 1
     ? `You skipped ${sk[0].lift} (${sk[0].reason}). I'll remind you to fit it in this week.`
@@ -327,7 +341,8 @@ export function ruleRead(s: Signals): Read {
   const stalled = s.lifts.filter((l) => l.call === "back_off");
   let headline: string;
   const note = ruleNote(s, up, stalled);
-  if (note) headline = note;
+  if (s.mind?.support) headline = SUPPORT_LINE;
+  else if (note) headline = note;
   else if (s.kind !== "session" && s.weight?.lines.length) headline = s.weight.lines[s.weight.lines.length - 1].split(". ")[0].replace(/\.$/, "") + ".";
   else if (s.sleep.call === "ease") headline = `Ease off next session: ${s.sleep.reasons[0]}.`;
   else if (up.length) headline = up.length === 1 ? `${up[0].name} is ready to go up next time.` : `${up.length} lifts are ready to go up: ${up.slice(0, 3).map((l) => l.name).join(", ")}.`;
@@ -361,6 +376,8 @@ const WEIGHT_TALK = /weigh|weight loss|kg\s*(a|per|\/)\s*week|calori|kcal|defici
  * never sent through the model: they are written in code, so they can't come out wrong.
  */
 async function polish(s: Signals, base: Read): Promise<{ read: Read; model: string }> {
+  // A support read is never reworded by the model.
+  if (s.mind?.support) return { read: base, model: "rules" };
   const facts = {
     readType: s.kind,
     workout: s.sessionTitle,
@@ -372,6 +389,7 @@ async function polish(s: Signals, base: Read): Promise<{ read: Read; model: stri
     sleep: { call: s.sleep.call, reasons: s.sleep.reasons, advice: s.sleep.line },
     drinksLastNight: s.drinks?.lastNight ?? null,
     weight: s.kind === "session" ? null : s.weight?.lines ?? null,
+    mind: s.mind ? { checkInsThisWeek: s.mind.checkIns7, moodAvg: s.mind.moodAvg7, moodAvgLastWeek: s.mind.moodAvgPrev7, energyAvg: s.mind.energyAvg7, anxietyAvg: s.mind.anxietyAvg7, lowMoodDaysInARow: s.mind.lowStreak, newSupplements: s.mind.newSupplements.map((x) => x.name) } : null,
     draftHeadline: base.headline,
     draftRecovery: base.recovery,
   };
@@ -387,6 +405,7 @@ async function polish(s: Signals, base: Read): Promise<{ read: Read; model: stri
       "If `drinksLastNight` is set, mention once, without lecturing, that they trained after drinking, and if a lift is in `lighter` that the drinks likely explain it (so don't ask why). " +
       "If a lift is in `lighter` and they didn't explain it in checkIn, ask about it kindly, e.g. \"I noticed you went lighter on Seated Row today. Everything okay?\". If lifts are in `heavier`, call out the best one. " +
       "You are given conclusions that are already worked out. Never compare numbers yourself, never add numbers that are not in the facts, never change a call (up, hold, back_off, ease, push). " +
+      "`mind` is their daily mood check-in, scored 1 to 10. If lowMoodDaysInARow is 3 or more, be gentle: no pushing, no \"lock in\", no \"you can do better\"; tell them a lighter session still counts. If mood is up on last week, you may mention it briefly. Never comment on medication or doses: that is their doctor's call. " +
       "Priorities: training first, then sleep and recovery, then body weight. " +
       (s.kind === "session"
         ? "This read is after a workout: the headline must be about this workout or recovery and must not mention body weight, calories or the scale. Do not list every lift; pick the one or two things that matter most. "
@@ -438,7 +457,7 @@ export async function askCoach(supabase: Supa, question: string): Promise<string
   const foodLast7 = { targets: prof ?? null, days: [...byDay].sort().map(([day, t]) => ({ day, ...t })), drinks: drinksLast7 };
   const text = await callClaude({
     max_tokens: 500,
-    system: "You are the coach in a personal training app. Answer in under 120 words, plainly and encouragingly, using the user's data. Be on their side: their goal is to lose fat and build muscle; if they slipped, tell them they can get back on track and to just start now. The lift calls, sleep call and weight trend are already worked out: use them as given and never redo the math or invent numbers. Training and sleep come before body weight. No emoji, no em dashes. You are not a doctor; for pain or injury, say to see one.",
+    system: "You are the coach in a personal training app. Answer in under 120 words, plainly and encouragingly, using the user's data. Be on their side: their goal is to lose fat and build muscle; if they slipped, tell them they can get back on track and to just start now. The lift calls, sleep call and weight trend are already worked out: use them as given and never redo the math or invent numbers. Training and sleep come before body weight. No emoji, no em dashes. You are not a doctor; for pain or injury, say to see one. Never advise on medication or doses: that is their prescriber's call. If mind.lowStreak is 3 or more, be gentle and don't push. If mind.support is true, don't coach: tell them to talk to someone they trust today or call 024 (Spain) or 988 (US).",
     messages: [{ role: "user", content: `My data: ${JSON.stringify({ ...signals, recentSessions: recent, foodLast7 })}\n\nQuestion: ${question}` }],
   });
   return text ?? "Coach couldn't answer just now. Try again in a minute.";

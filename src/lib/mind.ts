@@ -1,0 +1,84 @@
+import type { Supa } from "@/lib/data";
+import { addDays } from "@/lib/dates";
+
+/** The six 1–10 scales on the daily check-in, with the words at each end. `goodHigh` says which end is good. */
+export const SCALES = [
+  { k: "mood", l: "Mood", lo: "Low", hi: "Great", goodHigh: true },
+  { k: "energy", l: "Energy", lo: "Drained", hi: "Wired", goodHigh: true },
+  { k: "anxiety", l: "Anxiety", lo: "Calm", hi: "Very anxious", goodHigh: false },
+  { k: "depression", l: "Low mood / depression", lo: "None", hi: "Severe", goodHigh: false },
+  { k: "appetite", l: "Appetite", lo: "None", hi: "Ravenous", goodHigh: true },
+  { k: "sex_drive", l: "Sex drive", lo: "None", hi: "High", goodHigh: true },
+] as const;
+export type ScaleKey = (typeof SCALES)[number]["k"];
+
+export const SIDE_EFFECTS = ["Insomnia", "Irritability", "Decreased appetite", "Headache", "Constipation", "Dry mouth", "Sweating", "Racing heart", "Nausea"];
+
+export const TIMINGS = [
+  { v: "morning", l: "Morning" }, { v: "midday", l: "Midday" }, { v: "evening", l: "Evening" },
+  { v: "training", l: "Around training" }, { v: "any", l: "Any time" },
+] as const;
+export type Timing = (typeof TIMINGS)[number]["v"];
+export const TIMING_LABEL: Record<string, string> = Object.fromEntries(TIMINGS.map((t) => [t.v, t.l]));
+
+export type CheckInRow = {
+  day: string; mood: number; energy: number; anxiety: number; depression: number; appetite: number; sex_drive: number | null;
+  breathwork: boolean; journaling: boolean; side_effects: string[]; notes: string | null;
+};
+export type StackItem = {
+  id: string; name: string; kind: "medication" | "supplement"; dose: number | null; unit: string | null;
+  timing: string | null; started_on: string; stopped_on: string | null;
+};
+
+export const doseText = (i: { dose: number | string | null; unit: string | null }) =>
+  i.dose == null ? (i.unit ?? "") : `${Number(i.dose)}${i.unit ? ` ${i.unit}` : ""}`;
+
+/**
+ * Words in a note that mean the person may be thinking about harming themselves. A match shows a support
+ * card instead of anything upbeat. Kept broad on purpose: a false positive costs one gentle card.
+ */
+const CRISIS = /suicid|kill (my|him|her)self|end (it|my life)|self[- ]?harm|hurt(ing)? myself|don'?t want to (be here|live|wake up)|better off without me|no reason to live/i;
+export const needsSupport = (c: Pick<CheckInRow, "notes" | "depression"> | null | undefined) =>
+  !!c && ((c.notes != null && CRISIS.test(c.notes)) || c.depression >= 9);
+
+/** A rough day: mood 4 or under, or low mood 7 or over. */
+export const lowDay = (c: Pick<CheckInRow, "mood" | "depression">) => c.mood <= 4 || c.depression >= 7;
+
+/** What the Coach knows from Mind. Scores only: private notes and medication names never leave the app this way. */
+export type MindSignal = {
+  checkIns7: number;
+  moodAvg7: number | null; moodAvgPrev7: number | null;
+  energyAvg7: number | null; anxietyAvg7: number | null;
+  /** Consecutive most recent check-ins that were rough days. */
+  lowStreak: number;
+  /** The latest check-in (today or yesterday) asks for support rather than coaching. */
+  support: boolean;
+  /** Supplements started in the last 3 weeks (creatine shifts water weight; the Coach warns about the scale). */
+  newSupplements: { name: string; since: string; creatine: boolean }[];
+};
+
+const avg = (xs: number[]) => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10 : null);
+
+export async function mindSignal(supabase: Supa, today: string): Promise<MindSignal | null> {
+  const [{ data: rows }, { data: items }] = await Promise.all([
+    supabase.from("mind_checkins").select("day, mood, energy, anxiety, depression, notes").gte("day", addDays(today, -13)).lte("day", today).order("day", { ascending: false }),
+    supabase.from("stack_items").select("name, kind, started_on, stopped_on").eq("kind", "supplement").gte("started_on", addDays(today, -21)).is("stopped_on", null),
+  ]);
+  const cs = (rows ?? []) as (Pick<CheckInRow, "day" | "mood" | "energy" | "anxiety" | "depression" | "notes">)[];
+  const newSupplements = ((items ?? []) as { name: string; started_on: string }[])
+    .map((i) => ({ name: i.name, since: i.started_on, creatine: /creatin/i.test(i.name) }));
+  if (!cs.length && !newSupplements.length) return null;
+  const wk = cs.filter((c) => c.day > addDays(today, -7));
+  const prev = cs.filter((c) => c.day <= addDays(today, -7));
+  let lowStreak = 0;
+  for (const c of cs) { if (lowDay(c)) lowStreak++; else break; }
+  const latest = cs[0];
+  return {
+    checkIns7: wk.length,
+    moodAvg7: avg(wk.map((c) => c.mood)), moodAvgPrev7: avg(prev.map((c) => c.mood)),
+    energyAvg7: avg(wk.map((c) => c.energy)), anxietyAvg7: avg(wk.map((c) => c.anxiety)),
+    lowStreak,
+    support: !!latest && latest.day >= addDays(today, -1) && needsSupport(latest),
+    newSupplements,
+  };
+}
