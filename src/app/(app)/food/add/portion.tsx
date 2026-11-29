@@ -16,6 +16,8 @@ export type Draft = {
   amount: string;
   source: "manual" | "photo" | "text" | "barcode" | "saved";
   note?: string | null;
+  /** The estimate's guess at the grams shown, as a hint next to the grams box. */
+  guessG?: number | null;
   /** Set when logging from a saved food: its label is fixed, only the amount changes. */
   savedId?: string;
 };
@@ -60,6 +62,9 @@ export function Portion({ draft: d, onChange, saveIt, onSaveIt, busy, onSubmit }
   // Saved foods are tapped at the top of the screen: bring this panel into view.
   const key = d.savedId ?? d.source;
   useEffect(() => { ref.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }, [key]);
+  // From a photo, go straight to the grams box so you can type what the scale says.
+  const gramsRef = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (d.source === "photo" && !d.amount) gramsRef.current?.focus({ preventScroll: true }); }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Quick picks: parts of the pack in grams mode (needs the pack weight), otherwise parts of a pack/serving. */
   const picks = grams
@@ -70,7 +75,7 @@ export function Portion({ draft: d, onChange, saveIt, onSaveIt, busy, onSubmit }
   return (
     <div ref={ref} className="card" style={{ padding: 16, display: "grid", gap: 14, border: "2px solid var(--lagoon)", scrollMarginTop: 16 }}>
       {d.source === "photo" || d.source === "text" ? (
-        <p style={{ fontSize: 15, display: "flex", gap: 8, alignItems: "flex-start" }}><CoachMark size={18} /><span>Estimate{d.note ? `: ${d.note}` : ""}. Adjust if it looks off.</span></p>
+        <p style={{ fontSize: 15, display: "flex", gap: 8, alignItems: "flex-start" }}><CoachMark size={18} /><span>{d.note ? `${d.note} ` : ""}Numbers are per 100 g. {d.source === "photo" ? "Weigh it and enter the grams below." : "Adjust if it looks off."}</span></p>
       ) : null}
 
       {saved ? (
@@ -112,8 +117,9 @@ export function Portion({ draft: d, onChange, saveIt, onSaveIt, busy, onSubmit }
         <span className="flab" style={{ margin: 0 }}>How much did you have?</span>
         {grams ? (
           <label style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <input className="fld" inputMode="decimal" aria-label="Grams eaten" value={d.amount} onChange={(e) => set({ amount: e.target.value })} style={{ width: 120 }} />
+            <input ref={gramsRef} className="fld" inputMode="decimal" aria-label="Grams eaten" placeholder="Weight" value={d.amount} onChange={(e) => set({ amount: e.target.value })} style={{ width: 120 }} />
             <span className="ln">g</span>
+            {d.guessG && !d.amount ? <span className="cap" style={{ fontSize: 15 }}>Looks like about {Math.round(d.guessG)} g</span> : null}
           </label>
         ) : null}
         {picks.length ? (

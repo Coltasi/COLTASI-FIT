@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { CoachMark } from "@/components/ui";
@@ -31,7 +31,7 @@ export function AddFood({ day, back, saved }: { day: string; back: string; saved
   const [desc, setDesc] = useState("");
   const [photo, setPhoto] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [saveIt, setSaveIt] = useState(false);
+  const [saveIt, setSaveIt] = useState(true);
   const [manage, setManage] = useState(false);
   const [, startTransition] = useTransition();
   const cameraRef = useRef<HTMLInputElement>(null);
@@ -39,9 +39,29 @@ export function AddFood({ day, back, saved }: { day: string; back: string; saved
   // Everything logged while on this screen. You stay here to add more; Done goes back to Food.
   const [added, setAdded] = useState<{ name: string; kcal: number; protein: number }[]>([]);
 
+  // Keep an unfinished entry if you leave the screen (or the phone reloads it) before tapping Log it.
+  const draftKey = `coltasi-food-draft-${day}`;
+  const restored = useRef(false);
+  useEffect(() => {
+    let v: { draft?: Draft; saveIt?: boolean; desc?: string } | null = null;
+    try { v = JSON.parse(sessionStorage.getItem(draftKey) ?? "null"); } catch {}
+    const t = setTimeout(() => {
+      if (v?.draft) { setDraft(v.draft); setSaveIt(v.saveIt ?? true); setDesc(v.desc ?? ""); }
+      restored.current = true;
+    }, 0);
+    return () => clearTimeout(t);
+  }, [draftKey]);
+  useEffect(() => {
+    if (!restored.current) return;
+    try {
+      if (draft) sessionStorage.setItem(draftKey, JSON.stringify({ draft, saveIt, desc }));
+      else sessionStorage.removeItem(draftKey);
+    } catch {}
+  }, [draftKey, draft, saveIt, desc]);
+
   const logged = (name: string, kcal: number, protein: number) => {
     setAdded((a) => [...a, { name, kcal, protein }]);
-    setDraft(null); setDesc(""); setPhoto(null); setSaveIt(false); setErr(null);
+    setDraft(null); setDesc(""); setPhoto(null); setSaveIt(true); setErr(null);
     router.refresh();
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -54,7 +74,7 @@ export function AddFood({ day, back, saved }: { day: string; back: string; saved
       return;
     }
     const l = s.label;
-    setErr(null); setSaveIt(false);
+    setErr(null);
     setDraft({ name: s.name, kcal: str(l.kcal), protein: str(l.protein_g), carbs: str(l.carbs_g), fat: str(l.fat_g), per: l.baseG ? "100g" : "pack",
       baseG: l.baseG, packG: str(l.packG), amount: str(s.lastAmount ?? (l.baseG ?? 1)), source: "saved", savedId: s.id });
   }
@@ -75,7 +95,7 @@ export function AddFood({ day, back, saved }: { day: string; back: string; saved
       const url = await shrinkToDataUrl(f);
       setPhoto(url);
       const r = await estimateFood({ photo: url, text: desc });
-      if ("error" in r) { setErr(r.error); setDraft({ ...blank, name: desc || "Meal", per: "pack", amount: "1" }); }
+      if ("error" in r) { setErr(r.error); setDraft({ ...blank, name: desc || "Meal" }); }
       else setDraft(fromEstimate(r, "photo"));
     } catch { setErr("Couldn't open that photo."); }
     setBusy(null);
@@ -86,13 +106,15 @@ export function AddFood({ day, back, saved }: { day: string; back: string; saved
     setErr(null); setBusy("estimate");
     const r = await estimateFood({ photo, text: desc });
     setBusy(null);
-    if ("error" in r) { setErr(r.error); setDraft({ ...blank, name: desc.slice(0, 60), per: "pack", amount: "1" }); }
+    if ("error" in r) { setErr(r.error); setDraft({ ...blank, name: desc.slice(0, 60) }); }
     else setDraft(fromEstimate(r, photo ? "photo" : "text"));
   }
 
-  function fromEstimate(e: { name: string; kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; note?: string | null }, source: "photo" | "text"): Draft {
-    setSaveIt(false);
-    return { name: e.name, kcal: str(e.kcal), protein: str(e.protein_g), carbs: str(e.carbs_g), fat: str(e.fat_g), per: "pack", packG: "", amount: "1", source, note: e.note };
+  /** Estimates come back per 100 g. From a photo you weigh it, so grams start empty; from a description we use the guess. */
+  function fromEstimate(e: { name: string; kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; grams: number | null; note?: string | null }, source: "photo" | "text"): Draft {
+    setSaveIt(true);
+    return { name: e.name, kcal: str(e.kcal), protein: str(e.protein_g), carbs: str(e.carbs_g), fat: str(e.fat_g), per: "100g", baseG: 100, packG: "",
+      amount: source === "text" ? str(e.grams) : "", source, note: e.note, guessG: e.grams };
   }
 
   async function submit() {
@@ -147,7 +169,7 @@ export function AddFood({ day, back, saved }: { day: string; back: string; saved
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); onDescribe(); } }} />
           <button type="button" className="btn2" disabled={!!busy} onClick={onDescribe} style={{ height: 50, whiteSpace: "nowrap" }}>Estimate</button>
         </div>
-        <button type="button" className="btn2" disabled={!!busy} onClick={() => { setErr(null); setSaveIt(false); setDraft(blank); }} style={{ height: 50, width: "100%", gap: 8 }}>
+        <button type="button" className="btn2" disabled={!!busy} onClick={() => { setErr(null); setSaveIt(true); setDraft(blank); }} style={{ height: 50, width: "100%", gap: 8 }}>
           <IconPen size={16} />Enter it yourself
         </button>
       </div>

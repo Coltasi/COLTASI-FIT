@@ -12,7 +12,8 @@ import { callClaude } from "@/lib/coach";
 import { portionText, scale, type Label } from "@/lib/portion";
 
 type Source = "manual" | "saved" | "barcode" | "photo" | "text";
-export type Estimate = { name: string; kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; note?: string | null };
+/** Nutrition per 100 g, plus a guess at the grams shown (null when unsure, e.g. a closed pack). */
+export type Estimate = { name: string; kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; grams: number | null; note?: string | null };
 
 async function ctx() {
   const supabase = await createClient();
@@ -57,15 +58,21 @@ export async function logFood(input: LogInput): Promise<{ error: string | null }
     if (!Number.isFinite(l.kcal) || l.kcal < 0 || l.kcal > 5000) return { error: "The label's calories should be between 0 and 5,000." };
     const lbad = badMacro("The label's protein", l.protein_g) ?? badMacro("The label's carbs", l.carbs_g) ?? badMacro("The label's fat", l.fat_g);
     if (lbad) return { error: lbad };
-    const { data, error } = await supabase.from("saved_foods")
-      .insert({
-        name, kcal: clampKcal(l.kcal), protein_g: clampP(l.protein_g), carbs_g: optG(l.carbs_g), fat_g: optG(l.fat_g),
-        base_g: okG(l.baseG), pack_g: okG(l.packG), last_amount: okAmount(input.save.amount),
-        use_count: 1, last_used: new Date().toISOString(),
-      })
-      .select("id").single();
-    if (error) return { error: error.message };
-    savedId = data.id;
+    const row = {
+      name, kcal: clampKcal(l.kcal), protein_g: clampP(l.protein_g), carbs_g: optG(l.carbs_g), fat_g: optG(l.fat_g),
+      base_g: okG(l.baseG), pack_g: okG(l.packG), last_amount: okAmount(input.save.amount), last_used: new Date().toISOString(),
+    };
+    // Same name already saved: refresh it with the latest label instead of adding a duplicate.
+    const { data: existing } = await supabase.from("saved_foods").select("id, use_count").ilike("name", name.replace(/[%_\\]/g, "\\$&")).limit(1).maybeSingle();
+    if (existing) {
+      const { error } = await supabase.from("saved_foods").update({ ...row, use_count: (existing.use_count ?? 0) + 1 }).eq("id", existing.id);
+      if (error) return { error: error.message };
+      savedId = existing.id;
+    } else {
+      const { data, error } = await supabase.from("saved_foods").insert({ ...row, use_count: 1 }).select("id").single();
+      if (error) return { error: error.message };
+      savedId = data.id;
+    }
   }
   const { error } = await supabase.from("food_logs").insert({
     day, name, kcal: clampKcal(input.kcal), protein_g: clampP(input.protein_g), carbs_g: optG(input.carbs_g), fat_g: optG(input.fat_g),
@@ -138,10 +145,10 @@ export async function applySuggestedTarget(fd: FormData) {
 }
 
 const ESTIMATE_PROMPT =
-  "Estimate the calories, protein, carbohydrates and fat of this food as eaten, for the whole portion shown or described. " +
-  "Use typical Spanish and US portion sizes when unclear, and round to sensible numbers. " +
-  "If the photo shows a nutrition label or packaging, read the label's numbers for one pack or serving instead of guessing, and say which in the note. " +
-  'Reply with ONLY JSON: {"name": short name (max 5 words), "kcal": number, "protein_g": number, "carbs_g": number, "fat_g": number, "note": one short sentence on the main assumption, or null}.';
+  "Give the calories, protein, carbohydrates and fat of this food PER 100 GRAMS. The user weighs their food on a scale, so per-100 g values are what matter. " +
+  "If the photo shows a nutrition label or packaging, read the label's per-100 g column exactly; if it only lists per serving, convert using the serving weight. " +
+  "Otherwise use typical values for that food as prepared. Also estimate the grams of food shown or described, or null if you can't tell. " +
+  'Reply with ONLY JSON: {"name": short name (max 5 words), "kcal": number, "protein_g": number, "carbs_g": number, "fat_g": number, "grams": number or null, "note": one short sentence on where the numbers came from, or null}. All nutrition numbers are per 100 g.';
 
 function parseEstimate(text: string | null): Estimate | null {
   const m = text?.match(/\{[\s\S]*\}/);
@@ -150,7 +157,7 @@ function parseEstimate(text: string | null): Estimate | null {
     const j = JSON.parse(m[0]);
     const kcal = Number(j.kcal), protein_g = Number(j.protein_g);
     if (!Number.isFinite(kcal) || !Number.isFinite(protein_g)) return null;
-    return { name: String(j.name ?? "Meal").slice(0, 60), kcal: clampKcal(kcal), protein_g: clampP(protein_g), carbs_g: optG(j.carbs_g == null ? null : Number(j.carbs_g)), fat_g: optG(j.fat_g == null ? null : Number(j.fat_g)), note: typeof j.note === "string" ? j.note.slice(0, 160) : null };
+    return { name: String(j.name ?? "Meal").slice(0, 60), kcal: clampKcal(kcal), protein_g: clampP(protein_g), carbs_g: optG(j.carbs_g == null ? null : Number(j.carbs_g)), fat_g: optG(j.fat_g == null ? null : Number(j.fat_g)), grams: okG(j.grams == null ? null : Number(j.grams)), note: typeof j.note === "string" ? j.note.slice(0, 160) : null };
   } catch { return null; }
 }
 
