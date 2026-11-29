@@ -115,3 +115,19 @@ export const IconShaker = ({ size = 22, ...p }: P) => (
 export const IconMoon = ({ size = 22, ...p }: P) => (
   <svg {...base(size)} strokeWidth={2} {...p}><path d="M19 14.5A7.5 7.5 0 0 1 9.5 5 7.5 7.5 0 1 0 19 14.5Z" /></svg>
 );
+/* Bottom bar (option C): each tab's own icon, drawn on a coloured tile. */
+export const IconSun = ({ size = 22, ...p }: P) => (
+  <svg {...base(size)} strokeWidth={2.1} {...p}><circle cx="12" cy="12" r="4.2" /><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" /></svg>
+);
+export const IconKettlebell = ({ size = 22, ...p }: P) => (
+  <svg {...base(size)} strokeWidth={2.1} {...p}><path d="M8.4 9.6 7.5 6.4A2.1 2.1 0 0 1 9.5 3.8h5a2.1 2.1 0 0 1 2 2.6l-.9 3.2" /><circle cx="12" cy="14.6" r="6.2" /></svg>
+);
+export const IconApple = ({ size = 22, ...p }: P) => (
+  <svg {...base(size)} strokeWidth={2.1} {...p}><path d="M12 7.5c-2.2-1.6-7-1.2-7 4.4 0 4.6 3.2 9.4 7 8.3 3.8 1.1 7-3.7 7-8.3 0-5.6-4.8-6-7-4.4Z" /><path d="M12 7.5c0-2.2 1-3.7 3.2-4.3" /></svg>
+);
+export const IconTrend = ({ size = 22, ...p }: P) => (
+  <svg {...base(size)} strokeWidth={2.1} {...p}><path d="M3.5 17.5 9 12l3.5 3.5L20.5 7.5" /><path d="M15 7.5h5.5V13" /></svg>
+);
+export const IconLotus = ({ size = 22, ...p }: P) => (
+  <svg {...base(size)} strokeWidth={2.1} {...p}><path d="M12 20.5c-4.2 0-8.2-2.1-9.2-6.2 3.1-1 6.2.1 9.2 3.2 3-3.1 6.1-4.2 9.2-3.2-1 4.1-5 6.2-9.2 6.2Z" /><path d="M12 17.5c-2.3-2.2-3.2-5.6-2-9.7 1.1.6 2 1.6 2 1.6s.9-1 2-1.6c1.2 4.1.3 7.5-2 9.7Z" /></svg>
+);

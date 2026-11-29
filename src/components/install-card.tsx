@@ -49,7 +49,7 @@ export function InstallCard() {
     <div className="card" style={{ padding: "14px 16px", border: "2px solid var(--ember)", display: "flex", flexDirection: "column", gap: 10 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/icons/icon-192.png" alt="" width={44} height={44} style={{ borderRadius: 12 }} />
+        <img src="/icons/icon-v2-192.png" alt="" width={44} height={44} style={{ borderRadius: 12 }} />
         <div style={{ flexGrow: 1 }}>
           <p className="ln">Install Coltasi Fit</p>
           <p className="cap">Opens full-screen like a normal app, not in a Chrome tab.</p>

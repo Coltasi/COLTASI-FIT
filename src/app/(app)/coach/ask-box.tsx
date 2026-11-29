@@ -29,7 +29,7 @@ export function AskBox() {
           ) : null}
         </div>
       ) : null}
-      <form ref={formRef} action={action} style={{ position: "fixed", left: 0, right: 0, bottom: "calc(76px + env(safe-area-inset-bottom))", padding: "10px 20px 12px", background: "var(--bg)", borderTop: "1px solid var(--line)", zIndex: 20 }}>
+      <form ref={formRef} action={action} style={{ position: "fixed", left: 0, right: 0, bottom: "calc(80px + env(safe-area-inset-bottom))", padding: "10px 20px 12px", background: "var(--bg)", borderTop: "1px solid var(--line)", zIndex: 20 }}>
         <div style={{ maxWidth: 444, margin: "0 auto", display: "flex", flexDirection: "column", gap: 10 }}>
           <div className="chips">
             {SUGGESTIONS.map((s) => (
