@@ -216,5 +216,8 @@ details[open] > summary .chev { transform: rotate(180deg); }
   .tabbar { padding-left: calc(50% - 240px); padding-right: calc(50% - 240px); }
 }
 
-/* Very narrow screens (or large text): keep the bird, drop the wordmark so header buttons fit on one line. */
-@media (max-width: 340px) { .brand-word { display: none; } }
+/* Narrow screens: the wordmark always shows; header buttons shrink a little so three of them still fit beside it. */
+@media (max-width: 380px) {
+  .brand-row .iconbtn { width: 40px; height: 40px; }
+  .brand-row .brand-actions { gap: 6px !important; }
+}

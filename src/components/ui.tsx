@@ -8,13 +8,13 @@ import { IconBack, IconGear } from "./icons";
  */
 export function BrandRow({ right }: { right?: ReactNode }) {
   return (
-    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", minHeight: 44, gap: 8 }}>
+    <div className="brand-row" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", minHeight: 44, gap: 8 }}>
       <Link prefetch={false} href="/settings" aria-label="Coltasi Fit settings" style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--navy)", minHeight: 44 }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/brand/coltasi-bird.svg" alt="" width={30} height={30} />
         <span className="disp brand-word" style={{ fontSize: 15, letterSpacing: "0.06em", textTransform: "uppercase", fontWeight: 800, whiteSpace: "nowrap" }}>Coltasi Fit</span>
       </Link>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+      <div className="brand-actions" style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
         {right}
         <Link prefetch={false} href="/settings" className="iconbtn" aria-label="Settings"><IconGear /></Link>
       </div>

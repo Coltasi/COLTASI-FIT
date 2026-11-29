@@ -67,7 +67,7 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
           : week.brk ? `Holiday mode: ${week.breakDone} of ${week.brk.workouts_per_week} this week`
           : undefined}
         right={
-          <div style={{ display: "flex", gap: 8 }}>
+          <div className="brand-actions" style={{ display: "flex", gap: 8 }}>
             <Link prefetch={false} href="/train/library" className="iconbtn" aria-label="Exercise library"><IconBook /></Link>
             <Link prefetch={false} href="/train/history" className="iconbtn" aria-label="Workout history"><IconClock /></Link>
           </div>
