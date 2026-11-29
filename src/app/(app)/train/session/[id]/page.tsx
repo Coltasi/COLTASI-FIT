@@ -114,7 +114,7 @@ export default async function SessionPage({ params, searchParams }: PageProps<"/
         id: s.id, kind: s.kind, title: s.title,
         warmup: s.warmup, warmup_min: s.warmup_min, warmup_done: s.warmup_done, cooldown: s.cooldown, cooldown_done: s.cooldown_done,
         finisher: !!s.finisher, finisher_done: s.finisher_done,
-        finisher_moves: (Array.isArray(s.finisher_moves) ? s.finisher_moves : []) as { name: string; dose: string; done?: boolean }[],
+        finisher_moves: (Array.isArray(s.finisher_moves) ? s.finisher_moves : []) as { name: string; dose: string; sets?: number; done?: boolean }[],
         editing: s.edit_snapshot != null,
       }}
       checkIn={{ feel: s.feel ?? null, pains: s.pain_areas ?? [], notes: s.notes ?? null, effort: s.effort ?? null }}

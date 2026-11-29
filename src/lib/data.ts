@@ -87,7 +87,7 @@ export async function getProgram(supabase: Supa): Promise<ProgramDay[]> {
     .sort((a, b) => (a.program === b.program ? a.day_order - b.day_order : a.program === "split" ? -1 : 1));
 }
 
-export type FinisherMove = { name: string; dose: string; done?: boolean };
+export type FinisherMove = { name: string; dose: string; sets?: number; done?: boolean };
 export type Finisher = { id: string; name: string; moves: FinisherMove[]; is_default: boolean };
 
 export async function getFinishers(supabase: Supa): Promise<Finisher[]> {

@@ -1,7 +1,7 @@
 "use server";
 
 import { DEFAULT_WARMUP_MIN, WARMUP_MINS } from "@/lib/warmup";
-import { AB_FINISHER_NAME, DEFAULT_AB_MOVES } from "@/lib/finisher";
+import { AB_FINISHER_NAME, clampSets } from "@/lib/finisher";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { revalidatePath } from "next/cache";
@@ -53,12 +53,12 @@ async function goToOpenSession(supabase: Supa) {
   if (open?.length) redirect(`/train/session/${open[0].id}`);
 }
 
-function parseMoves(raw: FormDataEntryValue | null): { name: string; dose: string; done: boolean }[] | null {
+function parseMoves(raw: FormDataEntryValue | null): { name: string; dose: string; sets: number; done: boolean }[] | null {
   try {
     const j = JSON.parse(String(raw ?? ""));
     if (!Array.isArray(j)) return null;
     return j
-      .map((m: { name?: unknown; dose?: unknown } | null) => ({ name: String(m?.name ?? "").trim().slice(0, 80), dose: String(m?.dose ?? "").trim().slice(0, 40), done: false }))
+      .map((m: { name?: unknown; dose?: unknown; sets?: unknown } | null) => ({ name: String(m?.name ?? "").trim().slice(0, 80), dose: String(m?.dose ?? "").trim().slice(0, 40), sets: clampSets(m?.sets), done: false }))
       .filter((m) => m.name);
   } catch {
     return null;
@@ -446,9 +446,9 @@ export async function addLifts(sessionId: string, names: string[]): Promise<stri
 }
 
 /** Saves the session's ab finisher (name + moves with ticks). null removes it ("Skip today"). */
-export async function setSessionFinisher(sessionId: string, finisher: { name: string; moves: { name: string; dose: string; done?: boolean }[] } | null) {
+export async function setSessionFinisher(sessionId: string, finisher: { name: string; moves: { name: string; dose: string; sets?: number; done?: boolean }[] } | null) {
   const { supabase } = await ctx();
-  const moves = finisher?.moves.map((m) => ({ name: String(m.name).slice(0, 80), dose: String(m.dose).slice(0, 40), done: !!m.done })) ?? null;
+  const moves = finisher?.moves.map((m) => ({ name: String(m.name).slice(0, 80), dose: String(m.dose ?? "").slice(0, 40), sets: clampSets(m.sets), done: !!m.done })) ?? null;
   await supabase.from("sessions").update({
     finisher: finisher ? finisher.name.slice(0, 80) : null,
     finisher_moves: moves,
@@ -457,27 +457,17 @@ export async function setSessionFinisher(sessionId: string, finisher: { name: st
   }).eq("id", sessionId);
 }
 
-/** Adds a move to this workout's ab finisher (ticked, since you're adding what you did) and to your saved list. */
-export async function addFinisherMove(sessionId: string, rawName: string) {
+/** Saves your ab finisher list (names, reps, sets) as your default for future workouts. */
+export async function saveFinisherList(rawMoves: { name: string; dose: string; sets?: number }[]) {
   const { supabase, user } = await ctx();
-  const name = rawName.trim().replace(/\s+/g, " ").slice(0, 80);
-  if (!name) return;
-  const { data: s } = await supabase.from("sessions").select("finisher, finisher_moves").eq("id", sessionId).maybeSingle();
-  const cur = (Array.isArray(s?.finisher_moves) ? s!.finisher_moves : []) as { name: string; dose: string; done?: boolean }[];
-  const moves = cur.some((m) => m.name.toLowerCase() === name.toLowerCase())
-    ? cur.map((m) => (m.name.toLowerCase() === name.toLowerCase() ? { ...m, done: true } : m))
-    : [...cur, { name, dose: "", done: true }];
-  await supabase.from("sessions").update({ finisher: s?.finisher || AB_FINISHER_NAME, finisher_moves: moves, finisher_done: true }).eq("id", sessionId);
-
-  const { data: lib } = await supabase.from("finishers").select("id, moves").eq("user_id", user.id).order("is_default", { ascending: false }).limit(1);
-  const row = (lib ?? [])[0] as { id: string; moves: { name: string; dose: string }[] | null } | undefined;
-  if (row) {
-    const list = row.moves ?? [];
-    if (!list.some((m) => m.name.toLowerCase() === name.toLowerCase())) await supabase.from("finishers").update({ moves: [...list, { name, dose: "" }], is_default: true }).eq("id", row.id);
-  } else {
-    await supabase.from("finishers").insert({ user_id: user.id, name: AB_FINISHER_NAME, moves: [...DEFAULT_AB_MOVES, { name, dose: "" }], is_default: true, position: 0 });
-  }
-  revalidatePath(`/train/session/${sessionId}`);
+  const moves = rawMoves
+    .map((m) => ({ name: String(m.name).trim().replace(/\s+/g, " ").slice(0, 80), dose: String(m.dose ?? "").trim().slice(0, 40), sets: clampSets(m.sets) }))
+    .filter((m) => m.name)
+    .slice(0, 20);
+  const { data: lib } = await supabase.from("finishers").select("id").eq("user_id", user.id).eq("is_default", true).limit(1);
+  const row = (lib ?? [])[0] as { id: string } | undefined;
+  if (row) await supabase.from("finishers").update({ name: AB_FINISHER_NAME, moves }).eq("id", row.id);
+  else await supabase.from("finishers").insert({ user_id: user.id, name: AB_FINISHER_NAME, moves, is_default: true, position: 0 });
   revalidatePath("/train");
 }
 

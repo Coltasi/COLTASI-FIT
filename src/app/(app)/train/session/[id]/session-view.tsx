@@ -34,7 +34,7 @@ type Session = {
   id: string; kind: string; title: string;
   warmup: string | null; warmup_min: number; warmup_done: boolean; cooldown: boolean; cooldown_done: boolean;
   finisher: boolean; finisher_done: boolean;
-  finisher_moves?: { name: string; dose: string; done?: boolean }[];
+  finisher_moves?: { name: string; dose: string; sets?: number; done?: boolean }[];
   /** A finished workout reopened to fix it: Save keeps its date, Cancel puts it back. */
   editing?: boolean;
 };
