@@ -14,16 +14,16 @@ export function StackTicks({ items, day }: { items: TickItem[]; day: string }) {
   return (
     <div style={{ display: "flex", flexDirection: "column" }}>
       {opt.map((i) => (
-        <div key={i.id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 0", opacity: i.done ? 0.7 : 1 }}>
-          <button type="button" className={`chk${i.done ? " on" : ""}`} aria-pressed={i.done} aria-label={`${i.name} taken`}
-            onClick={() => start(async () => { setOpt({ id: i.id, on: !i.done }); await toggleTick(i.id, day, !i.done); })}>
-            {i.done ? <IconCheck size={20} /> : null}
-          </button>
+        <div key={i.id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 0" }}>
           <StackBadge name={i.name} kind={i.kind} />
           <div style={{ flex: 1, minWidth: 0 }}>
             <p style={{ fontSize: 17, fontWeight: 700 }}>{i.name}</p>
             {i.sub ? <p className="cap">{i.sub}</p> : null}
           </div>
+          <button type="button" className={`chk${i.done ? " on" : ""}`} style={i.done ? { background: "var(--rust)", borderColor: "var(--rust)" } : undefined} aria-pressed={i.done} aria-label={`${i.name} taken`}
+            onClick={() => start(async () => { setOpt({ id: i.id, on: !i.done }); await toggleTick(i.id, day, !i.done); })}>
+            {i.done ? <IconCheck size={20} /> : null}
+          </button>
         </div>
       ))}
     </div>
