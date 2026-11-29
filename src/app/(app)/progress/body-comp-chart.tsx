@@ -162,8 +162,8 @@ export function BodyCompChart({ series: raw, units: initialUnits }: { series: Re
             <button key={m.key} type="button" role="radio" aria-checked={isSel} onClick={() => select(m.key)}
               style={{ textAlign: "left", padding: "12px 14px", borderRadius: 14, cursor: "pointer", fontFamily: "inherit", minWidth: 0,
                 background: isSel ? "#fff" : "var(--tint-neutral)", border: `2px solid ${isSel ? m.color : "transparent"}` }}>
-              <span style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 6 }}>
-                <span style={{ fontSize: 15, fontWeight: 600, color: "var(--muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{nameOf(m)}</span>
+              <span style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "baseline", columnGap: 6 }}>
+                <span style={{ fontSize: 15, fontWeight: 600, color: "var(--muted)" }}>{nameOf(m)}</span>
                 {p.length > 1 ? <span style={{ fontSize: 15, fontWeight: 700, color: goodColor(d, m.goodDown) }}>{signed(d)}{isPct(m.key) ? "%" : ""}</span> : null}
               </span>
               <span className="num" style={{ display: "block", fontSize: 24, fontWeight: 800, color: "var(--navy)", whiteSpace: "nowrap", marginTop: 2, letterSpacing: "-0.02em" }}>

@@ -57,9 +57,9 @@ function GoalPicker({ units, scan, sex, phase, initialKg }: { units: Units; scan
             return (
               <button key={o.id} type="button" role="radio" aria-checked={on} onClick={() => setVal(shown)}
                 style={{ minHeight: 64, boxSizing: "border-box", borderRadius: 12, border: `2px solid ${on ? "var(--rust)" : "var(--line)"}`, background: on ? "var(--tint-ember-soft)" : "var(--surface)",
-                  padding: "12px 16px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, textAlign: "left", color: "var(--navy)", cursor: "pointer", font: "inherit" }}>
-                <span>
-                  <span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 17, fontWeight: 700 }}>
+                  padding: "12px 16px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, textAlign: "left", color: "var(--navy)", cursor: "pointer", font: "inherit", minWidth: 0 }}>
+                <span style={{ minWidth: 0 }}>
+                  <span style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, fontSize: 17, fontWeight: 700 }}>
                     {o.name}
                     {o.rec ? <span style={{ background: "var(--tint-jade)", color: "#1f6b57", fontSize: 15, fontWeight: 700, padding: "2px 8px", borderRadius: 999 }}>Recommended</span> : null}
                   </span>

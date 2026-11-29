@@ -104,7 +104,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
               <Ring value={kcal} target={tK} left={kLeft} unit="kcal" label="Calories" color="var(--lagoon)" />
               <Ring value={protein} target={tP} left={pLeft} unit="g" label="Protein" color="#f0a67f" />
             </div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 16 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 20 }}>
               <MacroBar label="Carbs" value={carbs} target={profile.carbs_g ?? null} color="#9fd0de" />
               <MacroBar label="Fat" value={fat} target={profile.fat_g ?? null} color="#d9d0bd" />
             </div>
@@ -445,7 +445,7 @@ function MacroBar({ label, value, target, color }: { label: string; value: numbe
   const over = target != null && value > target;
   return (
     <div>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "baseline", columnGap: 8, rowGap: 2, minWidth: 0 }}>
         <span style={{ fontSize: 17, fontWeight: 700 }}>{label}</span>
         <span className="num" style={{ fontSize: 15, fontWeight: 600, whiteSpace: "nowrap", color: over ? "#f08a7a" : "var(--on-navy-muted)" }}>
           {Math.round(value)}{target ? ` / ${target}` : ""} g
