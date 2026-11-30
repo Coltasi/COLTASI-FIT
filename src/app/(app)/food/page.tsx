@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { PageHeader } from "@/components/ui";
-import { IconChevron, IconPen, IconPlus } from "@/components/icons";
+import { IconBack, IconChevron, IconPen, IconPlus } from "@/components/icons";
 import { getContext } from "@/lib/data";
 import { addDays, fmtLong } from "@/lib/dates";
 import { getEnergy, dayTotals, FOOD_DAYS_BACK, KCAL_PER_KG, type Energy, type DayTotal } from "@/lib/energy";
@@ -30,10 +30,6 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
   const items = (rows ?? []) as { id: string; name: string; kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; portion: string | null; source: string }[];
   const kcal = items.reduce((s, r) => s + Number(r.kcal), 0);
   const protein = items.reduce((s, r) => s + Number(r.protein_g), 0);
-  const carbs = items.reduce((s, r) => s + Number(r.carbs_g ?? 0), 0);
-  const fat = items.reduce((s, r) => s + Number(r.fat_g ?? 0), 0);
-  // Entries from before carbs and fat were tracked (or estimates without them) don't count toward those totals.
-  const missing = items.filter((r) => r.carbs_g == null || r.fat_g == null).length;
   // On a break day the calorie target is maintenance (TDEE, measured when available). Protein stays the same.
   const brkDay = activeBreak(breaks, day);
   const maintKcal = brkDay ? (energy.tdee ? Math.round(energy.tdee) : profile.tdee_kcal ?? null) : null;
@@ -56,8 +52,28 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
   const viewHref = q(view === "week" ? { view: "week" } : {});
   const showSuggest = !brkDay && (energy.source === "measured" || energy.source === "watch") && energy.suggestedTarget != null && tK != null && Math.abs(energy.suggestedTarget - tK) >= 100;
 
-  const kLeft = tK ? Math.round(tK - kcal) : null;
-  const pLeft = tP ? Math.round(tP - protein) : null;
+  // Option B: lead with how far under (or over) your burn you are. Burn = watch number when set.
+  const burn = energy.tdee ? Math.round(energy.tdee) : null;
+  const under = burn != null ? Math.round(burn - kcal) : 0;
+  const GOOD = "#4fc59f", BAD = "#f08a7a";
+  const wkStart = sundayOf(today);
+  const LETTERS = ["S", "M", "T", "W", "T", "F", "S"], NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const wkDays = LETTERS.map((letter, i) => {
+    const d = addDays(wkStart, i);
+    const eaten = totals.get(d)?.kcal ?? 0;
+    const full = eaten >= FULL_DAY_KCAL;
+    const diff = burn != null && full ? Math.round(burn - eaten) : null;
+    return { d, letter, name: NAMES[i], eaten, full, diff };
+  });
+  const counted = wkDays.filter((x) => x.diff != null);
+  const weekUnder = counted.length ? counted.reduce((t, x) => t + (x.diff as number), 0) : null;
+  const maxAbs = Math.max(1, ...counted.map((x) => Math.abs(x.diff as number)));
+  const weekBars = wkDays.map((x) => ({
+    ...x,
+    h: x.diff == null ? 10 : Math.max(14, Math.round((Math.abs(x.diff) / maxAbs) * 100)),
+    color: x.diff == null ? "var(--line-soft)" : x.diff >= 0 ? "var(--navy)" : "var(--crimson)",
+    label: x.d > today ? "to come" : x.diff == null ? (x.eaten ? `${x.eaten.toLocaleString("en-US")} kcal so far` : "nothing logged") : `${Math.abs(x.diff).toLocaleString("en-US")} kcal ${x.diff >= 0 ? "under" : "over"}`,
+  }));
   const dayTitle = day === today ? `Today, ${fmtShortDay(day)}` : day === yesterday ? `Yesterday, ${fmtShortDay(day)}` : fmtLong(day);
   const loggedKcal = Math.round(kcal).toLocaleString("en-US");
 
@@ -81,39 +97,60 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
         </>
       ) : (
       <>
+      {view === "week" ? (
+        <>
+          <Link prefetch={false} href={q({})} className="pill" style={{ alignSelf: "flex-start" }}><IconBack size={18} />Back to today</Link>
+          <section className="feature" aria-label="Trends" style={{ padding: 20, gap: 20, borderRadius: 20 }}>
+            <WeekView today={today} day={day} range={range} totals={totals} energy={energy} proteinTarget={tP} currentKg={currentKg} goalKg={profile.goal_weight_kg == null ? null : Number(profile.goal_weight_kg)} units={units} />
+          </section>
+        </>
+      ) : (
+      <>
+      <section className="feature" aria-label="Today against your burn" style={{ padding: 20, gap: 14, borderRadius: 20 }}>
+        {burn != null ? (
+          <>
+            <p style={{ fontSize: 16, color: "var(--on-navy-muted)", fontWeight: 600 }}>{under >= 0 ? "Under" : "Over"} your burn{day === today ? " today" : ""}</p>
+            <p className="num" style={{ display: "flex", alignItems: "center", gap: 12, fontSize: 40, fontWeight: 800, lineHeight: 1 }}>
+              <span aria-hidden style={{ width: 14, height: 14, borderRadius: "50%", background: under >= 0 ? GOOD : BAD, flexShrink: 0 }} />
+              {Math.abs(under).toLocaleString("en-US")} <span style={{ fontSize: 18, fontWeight: 700 }}>kcal</span>
+            </p>
+          </>
+        ) : (
+          <p style={{ fontSize: 18, fontWeight: 700 }}>Add your watch burn in Settings to see your deficit.</p>
+        )}
+        <div style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: "10px 12px", fontSize: 17, borderTop: "1px solid var(--navy-2)", paddingTop: 14 }}>
+          {burn != null ? <><span>You burn{energy.source === "watch" ? " (watch)" : energy.source === "measured" ? " (measured)" : " (estimate)"}</span><span className="num" style={{ fontWeight: 700 }}>{burn.toLocaleString("en-US")}</span></> : null}
+          <span>You ate</span><span className="num" style={{ fontWeight: 700 }}>{loggedKcal}</span>
+          {tP ? <><span style={{ display: "flex", alignItems: "center", gap: 8 }}><span aria-hidden style={{ width: 10, height: 10, borderRadius: "50%", background: protein >= tP ? GOOD : BAD }} />Protein</span><span className="num" style={{ fontWeight: 700 }}>{Math.round(protein)} / {tP} g</span></> : null}
+          {brkDay ? <span style={{ gridColumn: "1 / -1", fontSize: 15, color: "var(--on-navy-muted)" }}>Holiday mode: eat to maintenance.</span> : null}
+        </div>
+      </section>
+
+      <section className="card" aria-label="This week" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
+        <Link prefetch={false} href={q({ view: "week" })} className="navbtn">
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span className="t" style={{ display: "block" }}>This week</span>
+            <span className="s" style={{ display: "block" }}>{weekUnder == null ? "Log full days to see your deficit" : `${Math.abs(weekUnder).toLocaleString("en-US")} kcal ${weekUnder >= 0 ? "under" : "over"} so far`}</span>
+          </span>
+          <IconChevron className="chev" />
+        </Link>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(7, minmax(0,1fr))", gap: 6, alignItems: "end" }}>
+          {weekBars.map((b) => (
+            <Link key={b.d} prefetch={false} scroll={false} href={b.d === today ? "/food" : `/food?day=${b.d}`} aria-label={`${b.name}: ${b.label}`} aria-current={b.d === day ? "true" : undefined}
+              style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, textDecoration: "none", minHeight: 44 }}>
+              <span style={{ height: 56, width: "100%", display: "flex", alignItems: "flex-end" }}>
+                <span style={{ width: "100%", borderRadius: 6, height: `${b.h}%`, background: b.color, boxShadow: b.d === day ? "0 0 0 2px #fff, 0 0 0 4px var(--navy)" : "none" }} />
+              </span>
+              <span style={{ fontSize: 15, fontWeight: b.d === day ? 800 : 600, color: "var(--navy)" }}>{b.letter}</span>
+            </Link>
+          ))}
+        </div>
+      </section>
+
       <Link prefetch={false} href={`/food/add${day === today ? "" : `?day=${day}`}`} className="btn"
         style={{ height: 60, borderRadius: 16, fontSize: 18, boxShadow: "0 6px 16px rgba(180,72,36,.28)" }}>
         <IconPlus size={22} />Add food
       </Link>
-
-      <section className="feature" aria-label="Nutrition summary" style={{ padding: 20, gap: 20, borderRadius: 20 }}>
-        <div role="tablist" aria-label="Summary view" style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 4, background: "var(--navy-2)", borderRadius: 12, padding: 4 }}>
-          {([["day", "Today"], ["week", "Deficit"]] as const).map(([v, label]) => (
-            <Link key={v} prefetch={false} href={q(v === "week" ? { view: "week", ...(range !== "week" ? { range } : {}) } : {})} role="tab" aria-selected={view === v} replace scroll={false}
-              style={{ minHeight: 44, borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 17, fontWeight: 700, textDecoration: "none",
-                background: view === v ? "#fff" : "transparent", color: view === v ? "var(--navy)" : "var(--on-navy-muted)" }}>
-              {v === "day" && day !== today ? "Day" : label}
-            </Link>
-          ))}
-        </div>
-
-        {view === "day" ? (
-          <>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
-              <Ring value={kcal} target={tK} left={kLeft} unit="kcal" label="Calories" color="var(--lagoon)" />
-              <Ring value={protein} target={tP} left={pLeft} unit="g" label="Protein" color="#f0a67f" />
-            </div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 20 }}>
-              <MacroBar label="Carbs" value={carbs} target={profile.carbs_g ?? null} color="#9fd0de" />
-              <MacroBar label="Fat" value={fat} target={profile.fat_g ?? null} color="#d9d0bd" />
-            </div>
-            {missing ? <p style={{ fontSize: 15, color: "var(--on-navy-muted)", marginTop: -8 }}>{missing} {missing === 1 ? "entry has" : "entries have"} no carbs or fat yet. Tap one to add them.</p> : null}
-            <TdeeBlock energy={energy} sub={tK ? (maintKcal ? `Holiday mode: eat to maintenance, ${tK.toLocaleString("en-US")} kcal` : `Your target: ${tK.toLocaleString("en-US")} kcal`) : null} />
-          </>
-        ) : (
-          <WeekView today={today} day={day} range={range} totals={totals} energy={energy} proteinTarget={tP} currentKg={currentKg} goalKg={profile.goal_weight_kg == null ? null : Number(profile.goal_weight_kg)} units={units} />
-        )}
-      </section>
 
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         <details className="card" style={dropCard}>
@@ -145,19 +182,21 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
         <details className="card" style={dropCard}>
           <summary style={dropSummary}>
             <span>
-              <span style={{ display: "block", fontSize: 17, fontWeight: 700 }}>How your TDEE is worked out</span>
-              <span style={dropSub}>{energy.source === "measured" ? "From your food log and weigh-ins" : `${Math.min(energy.loggedDays, energy.daysNeeded)} of ${energy.daysNeeded} full days logged`}</span>
+              <span style={{ display: "block", fontSize: 17, fontWeight: 700 }}>How your burn is worked out</span>
+              <span style={dropSub}>{energy.source === "watch" ? "From your watch, set in Settings" : energy.source === "measured" ? "From your food log and weigh-ins" : `${Math.min(energy.loggedDays, energy.daysNeeded)} of ${energy.daysNeeded} full days logged`}</span>
             </span>
             <Chevron />
           </summary>
           <div style={{ padding: "0 20px 20px", display: "grid", gap: 14 }}>
-            {energy.source !== "measured" ? (
+            {energy.source !== "measured" && energy.source !== "watch" ? (
               <div className="meter" role="progressbar" aria-valuenow={energy.loggedDays} aria-valuemax={energy.daysNeeded} aria-label="Full days logged">
                 <i style={{ width: `${Math.min(100, (energy.loggedDays / energy.daysNeeded) * 100)}%`, background: "var(--kingfisher)" }} />
               </div>
             ) : null}
             <p style={{ fontSize: 17, color: "var(--muted)", lineHeight: 1.5 }}>
-              {energy.source === "measured"
+              {energy.source === "watch"
+                ? "This is the daily burn from your Garmin, which you entered in Settings > Profile & goals. Change it there if your watch average moves."
+                : energy.source === "measured"
                 ? `Worked out from ${energy.loggedDays} full days averaging ${energy.avgKcal?.toLocaleString("en-US")} kcal, while your weight moved ${energy.rateKgWeek! > 0 ? "+" : ""}${energy.rateKgWeek!.toFixed(2)} kg a week. It keeps updating as you log.`
                 : `For now it's a formula estimate from your latest scan. Log full days and weigh in Mon, Wed and Fri: once ${energy.daysNeeded} full days are in, it's recalculated from what you actually eat and how your weight moves.`}
             </p>
@@ -172,6 +211,8 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
           </div>
         </details>
       </div>
+      </>
+      )}
       </>
       )}
     </main>
@@ -231,7 +272,7 @@ function sundayOf(iso: string): string {
 
 /** A logged day under this is treated as unfinished: shown, but left out of the weekly maths (same bar as the TDEE maths). */
 const FULL_DAY_KCAL = 1000;
-const C_EATEN = "#5cc0d8", C_DEFICIT = "#4fc59f", C_OVER = "#e0605a", C_PROTEIN = "#f0a67f";
+const C_EATEN = "#aebad0", C_DEFICIT = "#4fc59f", C_OVER = "#e0605a", C_PROTEIN = "#d0612f";
 
 /** The terracotta TDEE block, the same on both tabs: label row, then one big number with its unit beside it. */
 function TdeeBlock({ energy, sub }: { energy: Energy; sub: string | null }) {
@@ -440,46 +481,4 @@ function Row({ title, sub, value, color }: { title: string; sub: string | null; 
   );
 }
 
-/** Carbs or fat so far against the day's target, on the navy summary. */
-function MacroBar({ label, value, target, color }: { label: string; value: number; target: number | null; color: string }) {
-  const over = target != null && value > target;
-  return (
-    <div>
-      <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "baseline", columnGap: 8, rowGap: 2, minWidth: 0 }}>
-        <span style={{ fontSize: 17, fontWeight: 700 }}>{label}</span>
-        <span className="num" style={{ fontSize: 15, fontWeight: 600, whiteSpace: "nowrap", color: over ? "#f08a7a" : "var(--on-navy-muted)" }}>
-          {Math.round(value)}{target ? ` / ${target}` : ""} g
-        </span>
-      </div>
-      <div style={{ height: 8, borderRadius: 4, background: "var(--navy-2)", marginTop: 8, overflow: "hidden" }}>
-        <div style={{ width: `${target ? Math.min(100, (value / target) * 100) : 0}%`, height: "100%", borderRadius: 4, background: over ? "#f08a7a" : color }} />
-      </div>
-    </div>
-  );
-}
 
-/** Remaining-first progress ring for the navy nutrition summary. */
-function Ring({ value, target, left, unit, label, color }: { value: number; target: number | null; left: number | null; unit: string; label: string; color: string }) {
-  const r = 52, c = 2 * Math.PI * r;
-  const pct = target ? Math.min(1, value / target) : 0;
-  const over = left != null && left < 0;
-  return (
-    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
-      <div style={{ position: "relative", width: 128, height: 128 }}>
-        <svg width="128" height="128" viewBox="0 0 128 128" aria-hidden>
-          <circle cx="64" cy="64" r={r} fill="none" stroke="var(--navy-2)" strokeWidth="11" />
-          <circle cx="64" cy="64" r={r} fill="none" stroke={over ? "#f08a7a" : color} strokeWidth="11" strokeLinecap="round"
-            strokeDasharray={`${c * pct} ${c}`} transform="rotate(-90 64 64)" />
-        </svg>
-        <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
-          <span className="num" style={{ fontSize: 28, fontWeight: 800, lineHeight: 1 }}>{left == null ? "–" : Math.abs(left).toLocaleString("en-US")}</span>
-          <span style={{ fontSize: 15, color: "var(--on-navy-muted)", marginTop: 2 }}>{unit} {over ? "over" : "left"}</span>
-        </div>
-      </div>
-      <p style={{ fontSize: 17, fontWeight: 700 }}>{label}</p>
-      <p className="num" style={{ fontSize: 15, color: "var(--on-navy-muted)", fontWeight: 600 }}>
-        {Math.round(value).toLocaleString("en-US")}{target ? ` / ${target.toLocaleString("en-US")}` : ""}{unit === "g" ? " g" : ""}
-      </p>
-    </div>
-  );
-}
