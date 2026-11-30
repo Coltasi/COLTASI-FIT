@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { PageHeader } from "@/components/ui";
+import { BackHeader } from "@/components/ui";
 import { getContext } from "@/lib/data";
 import { addDays, fmtLong } from "@/lib/dates";
 import { TIMING_LABEL, doseText, needsSupport, lowDay, tone, type CheckInRow, type ScaleKey, type StackItem } from "@/lib/mind";
@@ -30,7 +30,7 @@ export default async function MindPage({ searchParams }: { searchParams: Promise
 
   return (
     <main className="screen">
-      <PageHeader title="Mind" above={fmtLong(today)} />
+      <BackHeader href="/progress" label="Progress" eyebrow={fmtLong(today)} title="Mind" />
 
       {support ? <SupportCard /> : null}
 

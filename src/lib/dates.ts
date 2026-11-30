@@ -16,6 +16,11 @@ export function mondayOf(iso: string): string {
   return addDays(iso, -dow);
 }
 
+/** Sunday that starts the week containing iso. Weeks run Sunday to Saturday everywhere. */
+export function weekStartOf(iso: string): string {
+  return addDays(iso, -new Date(iso + "T12:00:00Z").getUTCDay());
+}
+
 export function daysBetween(a: string, b: string): number {
   return Math.round((new Date(b + "T12:00:00Z").getTime() - new Date(a + "T12:00:00Z").getTime()) / 86400000);
 }

@@ -2,7 +2,7 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { Units } from "@/lib/units";
-import { mondayOf, todayIn } from "@/lib/dates";
+import { weekStartOf as mondayOf, todayIn } from "@/lib/dates";
 import { getTz } from "@/lib/tz";
 import { groupExercises, type ExerciseRow } from "@/lib/exercise-match";
 import { fetchAll } from "@/lib/fetch-all";

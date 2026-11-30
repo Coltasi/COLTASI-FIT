@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { PageHeader } from "@/components/ui";
-import { IconPen, IconPlus } from "@/components/icons";
+import { IconChevron, IconPen, IconPlus } from "@/components/icons";
 import { getContext } from "@/lib/data";
 import { addDays, fmtLong } from "@/lib/dates";
 import { getEnergy, dayTotals, FOOD_DAYS_BACK, KCAL_PER_KG, type Energy, type DayTotal } from "@/lib/energy";
@@ -12,7 +12,7 @@ import { macroLine } from "@/lib/portion";
 import type { FoodRow } from "@/lib/rows";
 import { activeBreak, getBreaks } from "@/lib/breaks";
 
-export default async function FoodPage({ searchParams }: { searchParams: Promise<{ day?: string; edit?: string; view?: string; range?: string }> }) {
+export default async function FoodPage({ searchParams }: { searchParams: Promise<{ day?: string; edit?: string; view?: string; range?: string; item?: string }> }) {
   const { supabase, today, profile, units } = await getContext();
   const sp = await searchParams;
   const day = sp.day && /^\d{4}-\d{2}-\d{2}$/.test(sp.day) && sp.day <= today && sp.day >= addDays(today, -FOOD_DAYS_BACK) ? sp.day : today;
@@ -47,13 +47,13 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
 
   const yesterday = addDays(today, -1);
   const edit = sp.edit === "1";
+  const focusId = edit && sp.item ? sp.item : null;
   const min = addDays(today, -FOOD_DAYS_BACK);
   const q = (extra: Record<string, string>) => {
     const u = new URLSearchParams({ ...(day !== today ? { day } : {}), ...extra }).toString();
     return `/food${u ? `?${u}` : ""}`;
   };
   const viewHref = q(view === "week" ? { view: "week" } : {});
-  const editHref = q({ edit: "1" });
   const showSuggest = !brkDay && (energy.source === "measured" || energy.source === "watch") && energy.suggestedTarget != null && tK != null && Math.abs(energy.suggestedTarget - tK) >= 100;
 
   const kLeft = tK ? Math.round(tK - kcal) : null;
@@ -67,7 +67,6 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
         <PageHeader
           title="Food"
           above={edit ? <span style={{ color: "var(--rust)", fontWeight: 700 }}>Editing</span> : undefined}
-          right={edit ? undefined : <Link prefetch={false} href={editHref} className="btn2"><IconPen size={16} />Edit</Link>}
         />
         <DayNav day={day} today={today} min={min} edit={edit} label={dayTitle} />
       </div>
@@ -76,9 +75,9 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
         <>
           <div style={{ background: "var(--tint-ember)", border: "1.5px solid var(--rust)", borderRadius: 14, padding: "12px 14px", display: "flex", gap: 10, alignItems: "center", color: "var(--rust)" }}>
             <IconPen size={18} />
-            <p style={{ fontSize: 15, fontWeight: 600, margin: 0 }}>Change names, numbers or the day, or remove entries. Use the arrows to edit other days.</p>
+            <p style={{ fontSize: 15, fontWeight: 600, margin: 0 }}>Change the name, numbers or day, or remove it.</p>
           </div>
-          <EditFoods key={day} items={items} day={day} today={today} min={min} exitHref={viewHref} />
+          <EditFoods key={day + (focusId ?? "")} items={focusId ? items.filter((r) => r.id === focusId) : items} day={day} today={today} min={min} exitHref={viewHref} />
         </>
       ) : (
       <>
@@ -108,7 +107,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
               <MacroBar label="Carbs" value={carbs} target={profile.carbs_g ?? null} color="#9fd0de" />
               <MacroBar label="Fat" value={fat} target={profile.fat_g ?? null} color="#d9d0bd" />
             </div>
-            {missing ? <p style={{ fontSize: 15, color: "var(--on-navy-muted)", marginTop: -8 }}>{missing} {missing === 1 ? "entry has" : "entries have"} no carbs or fat yet. Add them in Edit to count them.</p> : null}
+            {missing ? <p style={{ fontSize: 15, color: "var(--on-navy-muted)", marginTop: -8 }}>{missing} {missing === 1 ? "entry has" : "entries have"} no carbs or fat yet. Tap one to add them.</p> : null}
             <TdeeBlock energy={energy} sub={tK ? (maintKcal ? `Holiday mode: eat to maintenance, ${tK.toLocaleString("en-US")} kcal` : `Your target: ${tK.toLocaleString("en-US")} kcal`) : null} />
           </>
         ) : (
@@ -128,13 +127,14 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
           {items.length ? (
             <div className="list" style={{ borderTop: "1px solid var(--line-soft)", padding: "0 20px" }}>
               {items.map((r) => (
-                <div key={r.id} className="li">
+                <Link key={r.id} prefetch={false} scroll={false} href={q({ edit: "1", item: r.id })} className="li" aria-label={`Edit ${r.name}`} style={{ textDecoration: "none", color: "inherit" }}>
                   <div style={{ flexGrow: 1, minWidth: 0 }}>
                     <p className="t" style={{ fontSize: 17, lineHeight: 1.3 }}>{r.name}</p>
                     <p className="s">{r.portion ? `${r.portion} · ` : ""}{macroLine(r)}</p>
                   </div>
                   <p className="v">{Number(r.kcal).toLocaleString("en-US")} kcal</p>
-                </div>
+                  <IconChevron size={18} />
+                </Link>
               ))}
             </div>
           ) : (

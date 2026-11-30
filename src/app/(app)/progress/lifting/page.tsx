@@ -1,15 +1,14 @@
 import Link from "next/link";
-import { PageHeader, Section } from "@/components/ui";
+import { BackHeader, Section } from "@/components/ui";
 import { getContext, getProgram } from "@/lib/data";
 import { getLiftHistory, type ExHistory } from "@/lib/lifts";
 import { fmtShort } from "@/lib/dates";
 import { unit, w } from "@/lib/units";
-import { ProgressTabs, Sparkline } from "../parts";
-import { SessionCounts } from "../session-counts";
+import { Sparkline } from "../parts";
 
 export default async function LiftingPage({ searchParams }: PageProps<"/progress/lifting">) {
   const sp = await searchParams;
-  const { supabase, units, today } = await getContext();
+  const { supabase, units } = await getContext();
   const [program, hist] = await Promise.all([getProgram(supabase), getLiftHistory(supabase)]);
   const dayOf = new Map<string, string>();
   for (const d of program) for (const e of d.exercises) if (!dayOf.has(e.exercise_id)) dayOf.set(e.exercise_id, d.program === "split" ? d.name : "Kettlebell");
@@ -42,9 +41,7 @@ export default async function LiftingPage({ searchParams }: PageProps<"/progress
 
   return (
     <main className="screen" style={{ gap: 22 }}>
-      <PageHeader title="Progress" />
-      <ProgressTabs active="lifting" />
-      <SessionCounts supabase={supabase} today={today} />
+      <BackHeader href="/progress" label="Progress" title="Strength" />
 
       {filter === "All" && latestPr ? (
         <Link prefetch={false} href={`/progress/exercise/${latestPr.id}`} className="feature" style={{ color: "var(--on-navy)" }}>

@@ -2,11 +2,12 @@ import Link from "next/link";
 import { BackHeader } from "@/components/ui";
 import { IconChevron } from "@/components/icons";
 import { getContext } from "@/lib/data";
-import { addDays, fmtDay, mondayOf } from "@/lib/dates";
+import { addDays, fmtDay, weekStartOf as mondayOf } from "@/lib/dates";
 import { EffortTag } from "@/components/effort";
 import { EFFORT_LABEL, gradeSession, isEffort } from "@/lib/effort";
 import type { SignalsJson } from "@/lib/rows";
 import type { LiftLike } from "@/lib/effort";
+import { WorkoutCalendar, type CalSession } from "./workout-calendar";
 
 const FILTERS = [
   { k: "all", l: "All" }, { k: "split", l: "Split" }, { k: "kettlebell", l: "Kettlebell" }, { k: "custom", l: "Custom" },
@@ -33,10 +34,12 @@ export default async function HistoryPage({ searchParams }: PageProps<"/train/hi
   if (day) q = q.eq("session_date", day);
   const [{ data }, { data: allDone }] = await Promise.all([
     q,
-    supabase.from("sessions").select("session_date").eq("status", "done"),
+    supabase.from("sessions").select("id, session_date, kind, title").eq("status", "done").order("session_date"),
   ]);
   // Summary: total workouts, days trained this month, and the weekly streak (Sunday-start weeks, as on Today).
-  const doneDates = ((allDone ?? []) as { session_date: string }[]).map((r) => r.session_date);
+  const doneRows = (allDone ?? []) as { id: string; session_date: string; kind: string; title: string }[];
+  const doneDates = doneRows.map((r) => r.session_date);
+  const cal: CalSession[] = doneRows.map((r) => ({ id: r.id, date: r.session_date, kind: r.kind, title: r.title }));
   const wk = (d: string) => addDays(d, -new Date(d + "T12:00:00Z").getUTCDay());
   const weeks = new Set(doneDates.map(wk));
   let streak = 0;
@@ -65,6 +68,8 @@ export default async function HistoryPage({ searchParams }: PageProps<"/train/hi
   return (
     <main className="screen" style={{ gap: 22 }}>
       <BackHeader href="/train" label="Train" title="Workout history" />
+
+      <WorkoutCalendar sessions={cal} today={today} />
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 10 }}>
         {[[doneDates.length, "workouts"], [monthDays, "days this month"], [streak, "week streak"]].map(([v, l]) => (

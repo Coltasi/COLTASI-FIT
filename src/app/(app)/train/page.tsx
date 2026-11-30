@@ -6,7 +6,7 @@ import { IconKettlebell } from "@/components/icons";
 import { CustomButton } from "./choose/custom-button";
 import { startCustom } from "./actions";
 import { getContext, getFinishers, getLastTimes, getProgram, getWeekState } from "@/lib/data";
-import { daysBetween, fmtDow, mondayOf as week0 } from "@/lib/dates";
+import { daysBetween, fmtDow, weekStartOf as week0 } from "@/lib/dates";
 import { StartForm } from "./start-form";
 import { WeekPlan } from "./week-plan";
 import { dayColor } from "@/lib/day-colors";

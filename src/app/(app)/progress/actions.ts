@@ -80,7 +80,7 @@ export async function saveScan(_prev: FormState, fd: FormData): Promise<FormStat
     }
   });
   revalidatePath("/", "layout");
-  redirect("/progress");
+  redirect("/progress/body");
 }
 
 export type { ScanValues };

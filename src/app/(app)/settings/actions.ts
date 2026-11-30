@@ -42,6 +42,8 @@ export async function saveProfile(_prev: { error: string | null }, fd: FormData)
   const goalBf = n(fd.get("goal_body_fat_pct"));
   if (goalBf != null && (goalBf < 3 || goalBf > 50)) return { error: "Goal body fat looks off. Use a % between 3 and 50." };
   if (goalKg != null && (goalKg < 30 || goalKg > 300)) return { error: "Goal weight looks off. Check the number and units." };
+  const burn = n(fd.get("burn_kcal"));
+  if (burn != null && (burn < 1000 || burn > 6000)) return { error: "Daily burn looks off. Use your watch's average, between 1,000 and 6,000 kcal." };
   const { error } = await supabase.from("profiles").update({
     display_name: String(fd.get("display_name") ?? "").trim() || null,
     height_cm: n(fd.get("height_cm")),
@@ -54,13 +56,15 @@ export async function saveProfile(_prev: { error: string | null }, fd: FormData)
     ...(goalBf != null || fd.get("had_goal_bf") === "1" ? { goal_body_fat_pct: goalBf } : {}),
     target_rate_kg_week: rate == null ? null : phase === "cut" ? -Math.abs(rate) : phase === "bulk" ? Math.abs(rate) : 0,
     tdee_kcal: n(fd.get("tdee_kcal")),
+    // Only touch the column when there's a value to save or clear (it may not exist on older databases).
+    ...(burn != null || fd.get("had_burn") === "1" ? { burn_kcal: burn == null ? null : Math.round(burn) } : {}),
     target_kcal: n(fd.get("target_kcal")),
     protein_g: n(fd.get("protein_g")),
     carbs_g: n(fd.get("carbs_g")),
     fat_g: n(fd.get("fat_g")),
     kettlebells_kg: kbs.length ? kbs : [8, 12, 16, 20, 24, 30],
   }).eq("id", user.id);
-  if (error) return { error: /goal_weight_kg|goal_body_fat_pct/.test(error.message) ? "Goal weight can't be saved yet: the database needs a quick update first." : error.message };
+  if (error) return { error: /burn_kcal/.test(error.message) ? "Daily burn can't be saved yet: the database needs a quick update first." : /goal_weight_kg|goal_body_fat_pct/.test(error.message) ? "Goal weight can't be saved yet: the database needs a quick update first." : error.message };
   revalidatePath("/", "layout");
   redirect("/settings");
 }

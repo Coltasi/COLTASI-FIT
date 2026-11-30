@@ -1,4 +1,4 @@
-import { CoachMark, PageHeader, Section } from "@/components/ui";
+import { BackHeader, CoachMark, Section } from "@/components/ui";
 import { PARTS, ReadText } from "@/components/coach-read-parts";
 import { CoachPlan, liftChange, type PlanSignals } from "@/components/coach-plan";
 import { headline } from "@/lib/points";
@@ -81,7 +81,7 @@ export default async function CoachPage() {
 
   return (
     <main className="screen" style={{ paddingBottom: 220, gap: 26 }}>
-      <PageHeader title="Coach" sub="What to change, and why" />
+      <BackHeader href="/" label="Today" eyebrow="What to change, and why" title="Coach" />
 
       <section className="feature" aria-label="Weekly briefing">
         <p className="eyebrow"><CoachMark size={24} />Your weekly briefing</p>

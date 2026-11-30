@@ -156,12 +156,6 @@ export default async function OverviewPage() {
     holiday: brk ? { target: brk.workouts_per_week, done: week.breakDone, lastDay: brk.end_date === today } : null,
   });
 
-  // Contextual headline from today's actual training state, never a generic slogan.
-  const headline = week.inProgress ? `${week.inProgress.title} in progress.`
-    : doneToday ? `${doneToday[doneToday.length - 1].title} complete.`
-    : day ? `${day.name} is next.`
-    : "Rest and recover.";
-
   // On a break the calorie target is maintenance (TDEE). Protein stays the same.
   const tKcal = maintKcal ?? profile.target_kcal ?? null;
   const tProt = profile.protein_g ?? null;

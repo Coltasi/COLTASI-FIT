@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Supa } from "@/lib/data";
-import { mondayOf } from "@/lib/dates";
+import { weekStartOf as mondayOf } from "@/lib/dates";
 
 /** Finished workouts (any kind) this week and all time. Shown on both Progress tabs. */
 export async function SessionCounts({ supabase, today }: { supabase: Supa; today: string }) {
