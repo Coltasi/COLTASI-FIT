@@ -135,7 +135,7 @@ export function AddFood({ day, back, saved }: { day: string; back: string; saved
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       {added.length ? (
-        <section className="card" role="status" aria-live="polite" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 10, border: "2px solid var(--jade)" }}>
+        <section className="card" role="status" aria-live="polite" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 10, border: "2px solid var(--navy)" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
             <p className="sec">Added {added.length === 1 ? "1 item" : `${added.length} items`}</p>
             <p className="num" style={{ fontSize: 17 }}>{Math.round(added.reduce((t, a) => t + a.kcal, 0)).toLocaleString("en-US")} kcal · {Math.round(added.reduce((t, a) => t + a.protein, 0))} g protein</p>
@@ -156,7 +156,7 @@ export function AddFood({ day, back, saved }: { day: string; back: string; saved
         <button type="button" className="card" disabled={!!busy} onClick={() => galleryRef.current?.click()} style={{ ...tile, background: "var(--navy)", borderColor: "var(--navy)" }}>
           <IconImage size={26} /><span style={tileTitle}>Gallery</span><span style={tileCap}>Pick a photo</span>
         </button>
-        <Link prefetch={false} href={`/food/add/drink${day ? `?day=${day}` : ""}`} className="card" style={{ ...tile, textDecoration: "none", background: "var(--jade)", borderColor: "var(--jade)" }}>
+        <Link prefetch={false} href={`/food/add/drink${day ? `?day=${day}` : ""}`} className="card" style={{ ...tile, textDecoration: "none", background: "var(--navy)", borderColor: "var(--navy)" }}>
           <IconGlass size={26} /><span style={tileTitle}>Drink</span><span style={tileCap}>Beer, wine…</span>
         </Link>
       </div>

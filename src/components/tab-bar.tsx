@@ -7,8 +7,8 @@ import { IconApple, IconCamera, IconGlass, IconKettlebell, IconPlus, IconSun, Ic
 import { Sheet } from "./sheet";
 
 /**
- * Bottom bar: four tabs plus a Log button in the middle. Every tab has its own colour tile;
- * the current tab gets a ring. Log opens a sheet with every kind of entry, two taps from anywhere.
+ * Bottom bar: four tabs plus a Log button in the middle. One colour only: the current tab
+ * gets a terracotta tile, the rest are plain navy icons. Log opens a sheet with every kind of entry, two taps from anywhere.
  */
 const TABS: { href: string; label: string; color: string; icon: ReactNode; match: (p: string) => boolean }[] = [
   { href: "/", label: "Today", color: "#c25a33", icon: <IconSun size={22} />, match: (p) => p === "/" || p.startsWith("/settings") || p.startsWith("/coach") || p.startsWith("/checkin") || p.startsWith("/sleep") || p.startsWith("/steps") },
@@ -33,11 +33,11 @@ export function TabBar() {
   const [logOpen, setLogOpen] = useState(false);
   // Focused tasks (a workout, a form) have their own close or back button: no tab bar.
   if (path.startsWith("/settings/") || path.startsWith("/mind/") || path.startsWith("/checkin") || path.startsWith("/train/session/")) return null;
-  const tab = ({ href, label, color, icon, match }: (typeof TABS)[number]) => {
+  const tab = ({ href, label, icon, match }: (typeof TABS)[number]) => {
     const on = match(path);
     return (
       <Link key={href} href={href} className={`tab${on ? " on" : ""}`} aria-current={on ? "page" : undefined}>
-        <span className="tab-chip" style={{ background: color, boxShadow: on ? `0 0 0 2.5px #fff, 0 0 0 4.5px ${color}` : "none" }}>{icon}</span>
+        <span className="tab-chip" style={{ background: on ? "var(--rust)" : "transparent", color: on ? "#fff" : "var(--navy)" }}>{icon}</span>
         {label}
       </Link>
     );

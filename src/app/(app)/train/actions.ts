@@ -340,7 +340,9 @@ export async function finishSession(sessionId: string, fd?: FormData) {
   // re-stamp the finish time and write a duplicate Coach read.
   const { data: s } = await supabase
     .from("sessions")
-    .update({ status: "done", finished_at: new Date().toISOString(), ...checkIn })
+    // The workout counts on the day you finish it, not the day you opened it (opening it late the night before
+    // used to file a morning workout under the previous day).
+    .update({ status: "done", finished_at: new Date().toISOString(), session_date: todayIn(await getTz()), ...checkIn })
     .eq("id", sessionId)
     .eq("status", "in_progress")
     .select("kind, day_id, session_exercises(exercise_id, position, target_sets, rep_range, sub_for, added, one_off, session_sets(id))")

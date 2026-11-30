@@ -24,7 +24,7 @@ export function WeekPlan({ done, todo, nextWeek, count, cap, selectedId, nextId 
     const isNext = !seen.next && t.id === nextId; if (isNext) seen.next = true;
     return (
       <Link prefetch={false} scroll={false} key={`${t.id}-${top}`} href={`/train?day=${t.id}`} aria-current={isSel ? "true" : undefined}
-        style={{ ...tile, background: isSel ? "#fff" : tint(t.color), color: t.color, boxShadow: isSel ? `inset 0 0 0 3px ${t.color}` : "none" }}>
+        style={{ ...tile, background: isSel || isNext ? "#fff" : tint(t.color), color: t.color, boxShadow: isSel ? `inset 0 0 0 3px ${t.color}` : isNext ? "inset 0 0 0 2.5px var(--rust)" : "inset 0 0 0 1.5px var(--line-strong)" }}>
         <span style={{ ...small, color: isNext ? "var(--rust)" : t.color, opacity: isNext ? 1 : 0.8 }}>{isNext ? "Next" : top}</span>
         <span style={label}>{t.label}</span>
       </Link>

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { CoachMark, NavRow, PageHeader } from "@/components/ui";
+import { WeekStrip, type StripDay } from "./week-strip";
 import { InstallCard } from "@/components/install-card";
 import { CoachRead } from "@/components/coach-read";
 import { IconChevron } from "@/components/icons";
@@ -65,7 +66,6 @@ export default async function OverviewPage() {
     ? ((await getEnergy(supabase, today, profile.sex, profile.target_rate_kg_week == null ? null : Number(profile.target_rate_kg_week), profile.burn_kcal ?? null)).tdee ?? profile.tdee_kcal ?? null)
     : null;
   const weekCount = (weekSessions ?? []).length;
-  const trainedOn = new Set(((weekSessions ?? []) as { session_date: string }[]).map((s) => s.session_date));
 
   // A finished session today (custom or kettlebell included) counts as today's workout.
   const doneToday = !week.inProgress && week.doneToday.length ? week.doneToday : null;
@@ -176,7 +176,16 @@ export default async function OverviewPage() {
   const checkLeft = checkParts.filter((c) => !c.done).map((c) => c.label);
   const thisWeek = calSessions.filter((x) => x.date >= sunday);
   const DAYNAME = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-  const dayLabel = (d: string) => (d === today ? "Today" : DAYNAME[new Date(d + "T12:00:00Z").getUTCDay()]);
+  const stripDays: StripDay[] = DOW.map((letter, i) => {
+    const date = addDays(sunday, i);
+    const isToday = date === today;
+    return {
+      date, letter, name: DAYNAME[i], isToday, future: date > today,
+      done: thisWeek.filter((x) => x.date === date).map((x) => ({ id: x.id, title: x.title })),
+      next: isToday && day && !week.inProgress && !doneToday ? day.name : null,
+      inProgress: isToday ? week.inProgress : null,
+    };
+  });
   const eyebrow = week.inProgress ? "In progress" : doneToday ? "Done today" : day ? "Next up" : "Rest day";
   const cardTitle = week.inProgress ? week.inProgress.title : doneToday ? doneToday[doneToday.length - 1].title : day ? day.name : "Rest and recover";
   const cardSub = day && !week.inProgress && !doneToday ? `${day.exercises.length} lifts` : null;
@@ -207,32 +216,7 @@ export default async function OverviewPage() {
         {footer}
       </section>
 
-      <section className="card" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 12 }} aria-label="This week">
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-          <h2 className="sec" style={{ fontSize: 17 }}>This week</h2>
-          <p style={{ fontSize: 16, fontWeight: 700 }}>{weekCount} {weekCount === 1 ? "workout" : "workouts"}</p>
-        </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(7, minmax(0,1fr))", gap: 4 }} aria-hidden>
-          {DOW.map((d, i) => {
-            const date = addDays(sunday, i);
-            const done = trainedOn.has(date);
-            const isToday = date === today;
-            return (
-              <span key={date} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
-                <span className="cap" style={{ fontWeight: isToday ? 800 : 600, color: isToday ? "var(--navy)" : undefined }}>{d}</span>
-                <span style={{ width: 30, height: 30, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center",
-                  background: done ? "var(--navy)" : "transparent", border: done ? "none" : isToday ? "2.5px solid var(--ember)" : "1.5px solid var(--line-strong)", color: "#fff" }}>
-                  {done ? <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg> : null}
-                </span>
-              </span>
-            );
-          })}
-        </div>
-        <div className="navlist">
-          {thisWeek.map((x) => <NavRow key={x.id} href={`/train/session/${x.id}`} title={`${dayLabel(x.date)} · ${x.title}`} sub="Done" value="✓" />)}
-          {day && !week.inProgress && !doneToday ? <NavRow href="/train" title={`Today · ${day.name}`} sub="Up next" /> : null}
-        </div>
-      </section>
+      <WeekStrip days={stripDays} />
 
       <CoachRead read={latest ?? { headline: pep.join(" "), weight: null, recovery: null }} units={units} lead={lead} collapsible padding="14px 16px"
         label={<span style={{ display: "flex", alignItems: "center", gap: 8 }}><CoachMark size={26} /><span className="lab" style={{ color: "var(--navy)", fontWeight: 800, letterSpacing: ".06em", textTransform: "uppercase" }}>Coach</span></span>}
