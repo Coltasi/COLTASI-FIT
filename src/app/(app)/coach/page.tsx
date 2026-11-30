@@ -38,6 +38,7 @@ const KIND = {
 export default async function CoachPage() {
   const { supabase, today, units, profile, tz } = await getContext();
   const programP = getProgram(supabase);
+  const moodP = supabase.from("mind_checkins").select("mood").gte("day", addDays(today, -6));
   const [, week, { data: reads }, wis, { data: sleeps }, stepRows] = await Promise.all([
     programP,
     getWeekState(supabase, today, programP),
@@ -47,6 +48,8 @@ export default async function CoachPage() {
     getSteps(supabase, today, 14),
   ]);
   const stepAvg = stepSummary(stepRows, today).avg7;
+  const moods = (((await moodP).data ?? []) as { mood: number | null }[]).map((r) => r.mood).filter((x): x is number => x != null);
+  const avgMood = moods.length ? moods.reduce((a, b) => a + b, 0) / moods.length : null;
   const rate = trendRate(wis, today);
   const target = profile.target_rate_kg_week == null ? null : Number(profile.target_rate_kg_week);
   const behind = onPace(rate, target) === false;
@@ -71,11 +74,14 @@ export default async function CoachPage() {
   const nextName = week.nextDay?.name;
   const recWhen = recFor ? (recFor === nextName ? `For your next session, ${recFor}` : `For your next ${recFor} session${nextName ? ` (${nextName} comes first)` : ""}`) : "For your next session";
   const head = latest ? headline(latest.headline).head : null;
+  // Plain rows, no boxes: label and note on the left, the number on the right. Green/red only where there's a target.
   const ind = (label: string, value: string, sub: string, tone?: string) => (
-    <div style={{ background: "var(--navy-2)", borderRadius: 14, padding: "12px 14px" }}>
-      <p style={{ fontSize: 15, color: "var(--on-navy-muted)" }}>{label}</p>
-      <p className="num" style={{ fontSize: 24, color: tone ?? "var(--on-navy)" }}>{value}</p>
-      <p style={{ fontSize: 15, color: "var(--on-navy-muted)" }}>{sub}</p>
+    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "12px 0", borderTop: "1px solid var(--navy-2)" }}>
+      <span style={{ minWidth: 0 }}>
+        <span style={{ display: "block", fontSize: 17, fontWeight: 700 }}>{label}</span>
+        <span style={{ display: "block", fontSize: 15, color: "var(--on-navy-muted)", marginTop: 2 }}>{sub}</span>
+      </span>
+      <span className="num" style={{ fontSize: 22, fontWeight: 800, color: tone ?? "var(--on-navy)", whiteSpace: "nowrap" }}>{value}</span>
     </div>
   );
 
@@ -86,10 +92,11 @@ export default async function CoachPage() {
       <section className="feature" aria-label="Weekly briefing">
         <p className="eyebrow"><CoachMark size={24} />Your weekly briefing</p>
         <p className="feature-title" style={{ fontSize: 22 }}>{head ?? "Your briefing builds as you log workouts, sleep and weigh-ins."}</p>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 4 }}>
+        <div style={{ display: "flex", flexDirection: "column", marginTop: 4 }}>
           {ind("Workouts", String(week.doneThisWeek), "this week")}
           {ind("Weight trend", rate != null ? `${signed(conv(rate))}` : "–", rate != null ? `${unit(units)}/wk${target != null ? ` · target ${signed(conv(target), 2)}` : ""}` : "need 3 weigh-ins over 2 weeks", rate == null || target == null ? undefined : behind ? "#f08a7a" : "#4fc59f")}
           {ind("Avg sleep", avgSleep != null ? `${avgSleep.toFixed(1)} h` : "–", avgSleep != null ? "last 7 nights" : "log sleep on Today")}
+          {ind("Avg mood", avgMood != null ? `${avgMood.toFixed(1)} / 10` : "–", avgMood != null ? `last ${moods.length} check-in${moods.length === 1 ? "" : "s"}` : "do your morning check-in", avgMood == null ? undefined : avgMood >= 6 ? "#4fc59f" : "#f08a7a")}
           {ind("Avg steps", stepAvg != null ? fmtK(stepAvg) : "–", stepAvg != null ? "last 7 days" : "log steps on Today")}
         </div>
       </section>
