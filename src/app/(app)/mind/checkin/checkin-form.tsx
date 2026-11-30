@@ -5,7 +5,7 @@ import { SCALES, SIDE_EFFECTS, tone, type CheckInRow, type ScaleKey } from "@/li
 import { saveCheckIn } from "../actions";
 
 /** One 1–10 scale: big number on the right, a thick slider, the meaning of each end underneath. */
-function Scale({ k, label, lo, hi, value, onChange }: { k: ScaleKey; label: string; lo: string; hi: string; value: number | null; onChange: (v: number) => void }) {
+export function Scale({ k, label, lo, hi, value, onChange }: { k: ScaleKey; label: string; lo: string; hi: string; value: number | null; onChange: (v: number) => void }) {
   const t = value == null ? null : tone(k, value);
   return (
     <label style={{ display: "grid", gap: 8, padding: "6px 0" }}>

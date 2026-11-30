@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, type ReactNode } from "react";
+import { IconX } from "./icons";
 
 /** Bottom sheet over a navy backdrop. Tapping the backdrop or Close dismisses it. */
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
@@ -20,7 +21,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
         <div style={{ maxWidth: 444, margin: "0 auto", display: "flex", flexDirection: "column", gap: 14 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <h2 className="disp" style={{ fontSize: 22 }}>{title}</h2>
-            <button type="button" className="btn2" onClick={onClose}>Close</button>
+            <button type="button" className="iconbtn" onClick={onClose} aria-label="Close"><IconX /></button>
           </div>
           {children}
         </div>

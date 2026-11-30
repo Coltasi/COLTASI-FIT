@@ -1,32 +1,32 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { IconBack, IconGear } from "./icons";
+import { IconBack, IconChevron, IconGear } from "./icons";
 
 /**
  * Compact brand line: small bird + wordmark, with the Settings gear on the right of every tab.
  * Tapping the logo also opens Settings. Page actions (`right`) sit to the left of the gear.
  */
-export function BrandRow({ right }: { right?: ReactNode }) {
+export function BrandRow({ right, gear = false }: { right?: ReactNode; gear?: boolean }) {
   return (
     <div className="brand-row" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", minHeight: 44, gap: 8 }}>
-      <Link prefetch={false} href="/settings" aria-label="Coltasi Fit settings" style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--navy)", minHeight: 44 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--navy)", minHeight: 44 }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/brand/coltasi-bird.svg" alt="" width={30} height={30} />
         <span className="disp brand-word" style={{ fontSize: 15, letterSpacing: "0.06em", textTransform: "uppercase", fontWeight: 800, whiteSpace: "nowrap" }}>Coltasi Fit</span>
-      </Link>
+      </div>
       <div className="brand-actions" style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
         {right}
-        <Link prefetch={false} href="/settings" className="iconbtn" aria-label="Settings"><IconGear /></Link>
+        {gear ? <Link prefetch={false} href="/settings" className="iconbtn" aria-label="Settings"><IconGear /></Link> : null}
       </div>
     </div>
   );
 }
 
 /** Tab-level page header: brand line, big title, optional context line under it. */
-export function PageHeader({ title, sub, right, above }: { title: ReactNode; sub?: ReactNode; right?: ReactNode; above?: ReactNode }) {
+export function PageHeader({ title, sub, right, above, gear }: { title: ReactNode; sub?: ReactNode; right?: ReactNode; above?: ReactNode; gear?: boolean }) {
   return (
     <header style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-      <BrandRow right={right} />
+      <BrandRow right={right} gear={gear} />
       <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 6 }}>
         {above ? <p className="cap" style={{ fontSize: 16 }}>{above}</p> : null}
         <h1 className="ptitle">{title}</h1>
@@ -70,4 +70,22 @@ export function CoachMark({ size = 22 }: { size?: number }) {
 
 export function SectionLabel({ children }: { children: ReactNode }) {
   return <h2 className="sec" style={{ margin: "4px 0 6px" }}>{children}</h2>;
+}
+
+/** A row that takes you somewhere: always a padded button with a chevron, never plain text. */
+export function NavRow({ href, title, sub, value, dot, right }: {
+  href: string; title: ReactNode; sub?: ReactNode; value?: ReactNode; dot?: "ok" | "bad"; right?: ReactNode;
+}) {
+  return (
+    <Link prefetch={false} href={href} className="navbtn">
+      {dot ? <span className={dot === "ok" ? "dot-ok" : "dot-bad"} aria-hidden /> : null}
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <span className="t" style={{ display: "block" }}>{title}</span>
+        {sub ? <span className="s" style={{ display: "block" }}>{sub}</span> : null}
+      </span>
+      {value != null ? <span className="v">{value}</span> : null}
+      {right}
+      <IconChevron className="chev" />
+    </Link>
+  );
 }
