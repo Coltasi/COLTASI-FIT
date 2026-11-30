@@ -21,7 +21,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
   const rangeStart = startOfRange(range, today);
   const [{ data: rows }, energy, { data: week }, { data: lastWeigh }, { data: lastScan }, breaks] = await Promise.all([
     supabase.from("food_logs").select("id, name, kcal, protein_g, carbs_g, fat_g, portion, source").eq("day", day).order("created_at"),
-    getEnergy(supabase, today, profile.sex, profile.target_rate_kg_week == null ? null : Number(profile.target_rate_kg_week)),
+    getEnergy(supabase, today, profile.sex, profile.target_rate_kg_week == null ? null : Number(profile.target_rate_kg_week), profile.burn_kcal ?? null),
     supabase.from("food_logs").select("day, kcal, protein_g").gte("day", rangeStart).lte("day", today),
     supabase.from("weigh_ins").select("measured_on, weight_kg").order("measured_on", { ascending: false }).limit(1),
     supabase.from("scans").select("scanned_on, weight_kg").not("weight_kg", "is", null).order("scanned_on", { ascending: false }).limit(1),
@@ -54,7 +54,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
   };
   const viewHref = q(view === "week" ? { view: "week" } : {});
   const editHref = q({ edit: "1" });
-  const showSuggest = !brkDay && energy.source === "measured" && energy.suggestedTarget != null && tK != null && Math.abs(energy.suggestedTarget - tK) >= 100;
+  const showSuggest = !brkDay && (energy.source === "measured" || energy.source === "watch") && energy.suggestedTarget != null && tK != null && Math.abs(energy.suggestedTarget - tK) >= 100;
 
   const kLeft = tK ? Math.round(tK - kcal) : null;
   const pLeft = tP ? Math.round(tP - protein) : null;
@@ -238,15 +238,15 @@ function TdeeBlock({ energy, sub }: { energy: Energy; sub: string | null }) {
   return (
     <div style={{ background: "var(--rust)", borderRadius: 16, padding: "16px 18px", display: "flex", flexDirection: "column", gap: 8 }}>
       <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-        <span style={{ fontSize: 15, fontWeight: 700, letterSpacing: ".06em", textTransform: "uppercase", whiteSpace: "nowrap" }}>Your TDEE</span>
-        {energy.source !== "measured" ? <span style={{ background: "rgba(255,255,255,.22)", fontSize: 15, fontWeight: 600, padding: "2px 10px", borderRadius: 999 }}>Estimate</span> : null}
+        <span style={{ fontSize: 15, fontWeight: 700, letterSpacing: ".06em", textTransform: "uppercase", whiteSpace: "nowrap" }}>You burn</span>
+        <span style={{ background: "rgba(255,255,255,.22)", fontSize: 15, fontWeight: 600, padding: "2px 10px", borderRadius: 999 }}>{energy.source === "watch" ? "From your watch" : energy.source === "measured" ? "Measured" : "Estimate"}</span>
       </span>
       {energy.tdee ? (
         <span style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
           <span className="num" style={{ fontSize: 34, fontWeight: 800, lineHeight: 1, letterSpacing: "-0.02em" }}>{energy.tdee.toLocaleString("en-US")}</span>
           <span style={{ fontSize: 16, fontWeight: 600 }}>kcal burned a day</span>
         </span>
-      ) : <span style={{ fontSize: 16, fontWeight: 600 }}>Log a scan to work it out</span>}
+      ) : <span style={{ fontSize: 16, fontWeight: 600 }}>Add your watch burn in Settings</span>}
       {energy.tdee && sub ? <span style={{ fontSize: 15, fontWeight: 600, color: "rgba(255,255,255,.85)" }}>{sub}</span> : null}
     </div>
   );

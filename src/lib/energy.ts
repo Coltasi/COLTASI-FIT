@@ -16,8 +16,8 @@ export type DayTotal = { day: string; kcal: number; protein: number };
 
 export type Energy = {
   tdee: number | null;
-  /** "measured" = food log + weight trend; "formula" = Katch-McArdle from the latest scan. */
-  source: "measured" | "formula" | null;
+  /** "watch" = the burn you entered (e.g. Garmin); "measured" = food log + weight trend; "formula" = Katch-McArdle from the latest scan. */
+  source: "watch" | "measured" | "formula" | null;
   loggedDays: number;
   daysNeeded: number;
   avgKcal: number | null;
@@ -43,7 +43,7 @@ export function formulaTdee(weightKg: number, bodyFatPct: number, sex: string | 
   return Math.round((370 + 21.6 * lean) * (sex === "female" ? 1.55 : 1.5));
 }
 
-export async function getEnergy(supabase: Supa, today: string, sex: string | null, targetRate: number | null): Promise<Energy> {
+export async function getEnergy(supabase: Supa, today: string, sex: string | null, targetRate: number | null, burnKcal: number | null = null): Promise<Energy> {
   const from = addDays(today, -WINDOW_DAYS);
   const [{ data: food }, { data: weighs }, { data: scans }, { data: lastScan }] = await Promise.all([
     supabase.from("food_logs").select("day, kcal, protein_g").gte("day", from).lt("day", today),
@@ -63,7 +63,11 @@ export async function getEnergy(supabase: Supa, today: string, sex: string | nul
 
   let tdee: number | null = null;
   let source: Energy["source"] = null;
-  if (days.length >= MIN_LOGGED_DAYS && rate != null && span >= 10 && avgKcal != null) {
+  if (burnKcal) {
+    // The burn you entered (e.g. from your Garmin) wins: it's on you day and night.
+    tdee = burnKcal;
+    source = "watch";
+  } else if (days.length >= MIN_LOGGED_DAYS && rate != null && span >= 10 && avgKcal != null) {
     // Eating avgKcal and changing by `rate` kg/week means you burn avgKcal minus that change's energy.
     tdee = Math.round(avgKcal - (rate * KCAL_PER_KG) / 7);
     source = "measured";

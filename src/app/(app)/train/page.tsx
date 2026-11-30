@@ -2,7 +2,9 @@ import Link from "next/link";
 import { CoachMark, PageHeader } from "@/components/ui";
 import { liftChange } from "@/components/coach-plan";
 import type { LiftSignal } from "@/lib/coach-signals";
-import { IconBook, IconClock } from "@/components/icons";
+import { IconKettlebell } from "@/components/icons";
+import { CustomButton } from "./choose/custom-button";
+import { startCustom } from "./actions";
 import { getContext, getFinishers, getLastTimes, getProgram, getWeekState } from "@/lib/data";
 import { daysBetween, fmtDow, mondayOf as week0 } from "@/lib/dates";
 import { StartForm } from "./start-form";
@@ -47,7 +49,6 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
   const WEEK = 5;
   const left = Math.max(0, WEEK - weekDone.length);
   const todo = week.brk ? [] : week.rotation.slice(0, left);
-  const nextWeek = week.brk ? [] : week.rotation.slice(left, left + WEEK);
   const tileOf = (d: { id: string; name: string; program: string; day_order: number }) => ({
     id: d.id,
     label: d.program === "kettlebell" ? "KB" : d.program === "holiday" ? (d.day_order === 1 ? "Hol A" : "Hol B") : d.name,
@@ -66,12 +67,7 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
         sub={week.doneToday.length ? `${week.doneToday.map((x) => x.title).join(" + ")} completed today`
           : week.brk ? `Holiday mode: ${week.breakDone} of ${week.brk.workouts_per_week} this week`
           : undefined}
-        right={
-          <div className="brand-actions" style={{ display: "flex", gap: 8 }}>
-            <Link prefetch={false} href="/train/library" className="iconbtn" aria-label="Exercise library"><IconBook /></Link>
-            <Link prefetch={false} href="/train/history" className="iconbtn" aria-label="Workout history"><IconClock /></Link>
-          </div>
-        }
+        right={<Link prefetch={false} href="/train/history" className="pill">History</Link>}
       />
 
       {sp.finished ? (
@@ -103,7 +99,7 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
           color: dayColor(x.title, x.kind === "split" ? null : x.kind),
         }))}
         todo={todoTiles.map(tileOf)}
-        nextWeek={nextWeek.map(tileOf)}
+        nextWeek={[]}
       />
 
       {day ? (
@@ -112,7 +108,6 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
             <p className="eyebrow" style={{ color: "rgba(255,255,255,.85)" }}>
               {suggested ? (week.brk ? "Holiday mode · next up" : "Next up") : "You picked"}
             </p>
-            <Link prefetch={false} href="/train/choose" className="pill" style={{ background: "rgba(255,255,255,.18)", borderColor: "transparent", color: "#fff", flexShrink: 0 }}>Change</Link>
           </div>
           <h2 className="feature-title" style={{ fontSize: 34 }}>{day.name}</h2>
           <p style={{ fontSize: 17, fontWeight: 600 }}>{day.exercises.length} exercises · {totalSets} sets</p>
@@ -150,6 +145,23 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
       ) : (
         <p className="cap">No program found.</p>
       )}
+
+      {!week.inProgress ? (
+        <section style={{ display: "flex", flexDirection: "column", gap: 10 }} aria-label="Something different">
+          <h2 className="sec" style={{ fontSize: 17 }}>Something different?</h2>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 10 }}>
+            {program.filter((d) => d.program === "kettlebell" || (week.brk && d.program === "holiday")).map((d) => (
+              <Link key={d.id} prefetch={false} scroll={false} href={`/train?day=${d.id}`} className="logtile">
+                <span className="logtile-ic"><IconKettlebell size={22} /></span>
+                <span className="logtile-t">{d.program === "kettlebell" ? "Kettlebell" : d.name}</span>
+                <span className="logtile-s">{d.exercises.length} lifts</span>
+              </Link>
+            ))}
+            <form action={startCustom} style={{ display: "contents" }}><CustomButton /></form>
+          </div>
+          <p className="cap">Or tap any day in the strip to do it instead of {week.nextDay?.name ?? "the next one"}.</p>
+        </section>
+      ) : null}
     </main>
   );
 }

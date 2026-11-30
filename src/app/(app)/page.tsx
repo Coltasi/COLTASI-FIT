@@ -62,7 +62,7 @@ export default async function OverviewPage() {
   const brk = week.brk;
   // Same TDEE the Food tab shows (measured from your logs when there's enough data).
   const maintKcal = brk
-    ? ((await getEnergy(supabase, today, profile.sex, profile.target_rate_kg_week == null ? null : Number(profile.target_rate_kg_week))).tdee ?? profile.tdee_kcal ?? null)
+    ? ((await getEnergy(supabase, today, profile.sex, profile.target_rate_kg_week == null ? null : Number(profile.target_rate_kg_week), profile.burn_kcal ?? null)).tdee ?? profile.tdee_kcal ?? null)
     : null;
   const weekCount = (weekSessions ?? []).length;
   const trainedOn = new Set(((weekSessions ?? []) as { session_date: string }[]).map((s) => s.session_date));

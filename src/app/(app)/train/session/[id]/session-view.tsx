@@ -12,6 +12,7 @@ import { GUIDES } from "@/lib/exercise-guides";
 import type { Candidate, LastTime } from "@/lib/data";
 import { exerciseKey } from "@/lib/exercise-match";
 import { lastLine, searchCandidates } from "@/components/exercise-search";
+import { DragList } from "./drag-list";
 import { addLifts, addOwed, addSet, cancelEdit, dropOwed, finishSession, moveExerciseAfter, saveSet, saveSetEffort, setExtra, setWarmup, setWarmupMin, skipLift, swapLift } from "../../actions";
 import { WarmupLength } from "@/components/warmup-length";
 import { CheckInCard } from "./check-in-card";
@@ -223,7 +224,19 @@ export function SessionView({ session, exercises: initial, candidates, owed: ini
   ];
   items.slice(0, cut).forEach((it) => top.push(itemRow(it)));
 
-  const bottom: ReactNode[] = items.slice(openPos < 0 ? items.length : openPos + 1).map(itemRow);
+  const after = items.slice(openPos < 0 ? items.length : openPos + 1);
+  const bottom: ReactNode[] = [];
+  const dragRows = after.filter((it) => !it.ex.skipped && !isDone(it.ex));
+  after.filter((it) => it.ex.skipped || isDone(it.ex)).forEach((it) => bottom.push(itemRow(it)));
+  // Lifts still to come: hold one and drag it to change the order. Saved straight away.
+  const dropOrder = (order: string[], moved: string) => {
+    const before = exs.filter((e) => !order.includes(e.id));
+    const next = [...before, ...order.map((id) => exs.find((e) => e.id === id)!)];
+    setExs(next);
+    const i = next.findIndex((e) => e.id === moved);
+    const prev = i > 0 ? next[i - 1].id : null;
+    if (prev) start(async () => { await moveExerciseAfter(session.id, moved, prev); router.refresh(); });
+  };
   if (session.finisher) bottom.push(
     <AbFinisher key="finisher" sessionId={session.id} initial={session.finisher_moves ?? []} onDone={(d) => setExtras((x) => ({ ...x, finisher_done: d }))} />,
   );
@@ -303,6 +316,16 @@ export function SessionView({ session, exercises: initial, candidates, owed: ini
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: "var(--navy)", color: "#fff", borderRadius: 18, padding: "16px 20px" }}>
           <span style={{ fontSize: 17, fontWeight: 600 }}>Hard sets today</span>
           <span className="disp" style={{ fontSize: 28, color: "#fff" }}>{hardCount}</span>
+        </div>
+      ) : null}
+
+      {dragRows.length ? (
+        <div className="card clip">
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", padding: "12px 16px 4px" }}>
+            <span className="ln">Up next</span>
+            <span className="cap">Hold a lift, then drag</span>
+          </div>
+          <DragList items={dragRows.map((it) => ({ id: it.id, node: itemRow(it) }))} onDrop={dropOrder} />
         </div>
       ) : null}
 
