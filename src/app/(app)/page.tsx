@@ -154,16 +154,16 @@ export default async function OverviewPage() {
 
   const lastScanDay = scan?.scanned_on ? fmtShort(scan.scanned_on) : "";
   const allCheck = checkLeft.filter((c) => c !== "weigh-in").length === 0;
-  const sessionLabel = week.inProgress ? "In progress" : doneToday ? "Done today" : day ? `Session ${Math.min(weekCount + 1, 7)} of ${brk ? brk.workouts_per_week : 5}${cardSub ? ` · ${cardSub}` : ""}` : "Rest day";
+  const sessionLabel = week.inProgress ? "In progress" : doneToday ? "Done today ✓" : day ? `Session ${Math.min(weekCount + 1, 7)} of ${brk ? brk.workouts_per_week : 5}${cardSub ? ` · ${cardSub}` : ""}` : "Rest day";
   const sessionBtn = week.inProgress ? (
-    <Link prefetch={false} href={`/train/session/${week.inProgress.id}`} className="btn" style={{ height: 48, padding: "0 18px", boxShadow: "none" }}>Resume</Link>
+    <Link prefetch={false} href={`/train/session/${week.inProgress.id}`} className="btn" style={{ height: 48, width: "auto", flexShrink: 0, padding: "0 18px", boxShadow: "none" }}>Resume</Link>
   ) : doneToday ? (
-    <Link prefetch={false} href={`/train/session/${doneToday[doneToday.length - 1].id}`} className="btn" style={{ height: 48, padding: "0 18px", boxShadow: "none", background: "rgba(255,255,255,.16)" }}>Review</Link>
+    <Link prefetch={false} href={`/train/session/${doneToday[doneToday.length - 1].id}`} className="btn" style={{ height: 48, width: "auto", flexShrink: 0, padding: "0 18px", boxShadow: "none", background: "rgba(255,255,255,.16)" }}>Review</Link>
   ) : day ? (
-    <form action={startSession}>
+    <form action={startSession} style={{ flexShrink: 0 }}>
       <input type="hidden" name="day_id" value={day.id} />
       <input type="hidden" name="quick" value="1" />
-      <button type="submit" className="btn" style={{ height: 48, padding: "0 20px", boxShadow: "none" }}>Start</button>
+      <button type="submit" className="btn" style={{ height: 48, width: "auto", padding: "0 20px", boxShadow: "none" }}>Start</button>
     </form>
   ) : null;
 
@@ -171,6 +171,15 @@ export default async function OverviewPage() {
     <main className="screen" style={{ gap: 20 }}>
       <PageHeader gear above={`${DAYNAME[dow]} ${fmtDayMonth(today)}`} title="Today"
         right={streak >= 2 ? <span className="pill" style={{ gap: 6 }}><IconFlame size={18} style={{ color: "var(--rust)" }} />{streak} weeks</span> : undefined} />
+
+      <Link prefetch={false} href="/progress" className="coachcard" aria-label="Open the Coach on Progress">
+        <CoachMark size={34} />
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <span className="lab" style={{ display: "block", color: "var(--rust)", fontWeight: 800, letterSpacing: ".06em" }}>COACH</span>
+          <span className="disp" style={{ display: "block", fontSize: 21, fontWeight: 800, lineHeight: 1.2, marginTop: 2 }}>{coachLine}</span>
+        </span>
+        <IconChevron className="chev" />
+      </Link>
 
       <InstallCard />
 
@@ -189,7 +198,7 @@ export default async function OverviewPage() {
 
       <section className="feature" aria-label="Today's workout" style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: "14px 14px 14px 18px", borderRadius: 18 }}>
         <span style={{ flex: 1, minWidth: 0 }}>
-          <span className="eyebrow" style={{ display: "block" }}>{sessionLabel}</span>
+          <span className="eyebrow" style={{ display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{sessionLabel}</span>
           <span className="disp" style={{ display: "block", fontSize: 24, fontWeight: 800, lineHeight: 1.15 }}>{cardTitle}</span>
         </span>
         {sessionBtn}
@@ -200,26 +209,13 @@ export default async function OverviewPage() {
         {bars.map((b) => (
           <Link key={b.label} prefetch={false} href={b.href as never} className="tbar" aria-label={`${b.label}: ${b.value}`}>
             <i style={{ width: `${b.pct}%`, background: b.color }} />
-            <span>
-              {/* White text only where the fill sits under it (bar is ~350 px wide on a phone). */}
-              <span style={{ color: b.pct * 3.5 >= b.label.length * 9.5 + 24 ? "#fff" : "var(--navy)" }}>{b.label}</span>
-              <span style={{ color: b.pct >= 97 ? "#fff" : "var(--navy)" }}>{b.value}</span>
-            </span>
+            {/* Navy text underneath, the same text in white on top clipped to the fill: crisp wherever the fill ends. */}
+            <span><span>{b.label}</span><span>{b.value}</span></span>
+            <span aria-hidden style={{ color: "#fff", clipPath: `inset(0 ${100 - b.pct}% 0 0)` }}><span>{b.label}</span><span>{b.value}</span></span>
           </Link>
         ))}
       </div>
 
-      <div className="prows">
-        <Link prefetch={false} href="/progress" className="prow" aria-label="Open the Coach on Progress">
-          <CoachMark size={26} />
-          <span style={{ minWidth: 0 }}>
-            <span className="t">{coachLine}</span>
-            <span className="s">Coach · tap for your week</span>
-          </span>
-          <span className="v" />
-          <IconChevron className="chev" />
-        </Link>
-      </div>
     </main>
   );
 }

@@ -275,5 +275,6 @@ details[open] > summary .chev { transform: rotate(180deg); }
 /* Today: thick progress bars with the label inside */
 .tbar { position: relative; display: block; height: 56px; border-radius: 16px; background: #e7dfcf; overflow: hidden; text-decoration: none; }
 .tbar > i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 16px; }
-.tbar > span { position: absolute; left: 16px; right: 16px; top: 0; bottom: 0; display: flex; justify-content: space-between; align-items: center; font-size: 17px; font-weight: 700; color: var(--navy); }
-.tbar > span > span:first-child { color: #fff; }
+.tbar > span { position: absolute; left: 0; right: 0; padding: 0 16px; top: 0; bottom: 0; display: flex; justify-content: space-between; align-items: center; font-size: 17px; font-weight: 700; color: var(--navy); }
+.coachcard { display: flex; align-items: center; gap: 14px; padding: 16px 16px 16px 18px; border-radius: 18px; background: var(--tint-ember); color: var(--navy); text-decoration: none; }
+.coachcard:hover { color: var(--navy); }
