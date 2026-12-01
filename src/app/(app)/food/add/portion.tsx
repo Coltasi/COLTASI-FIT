@@ -20,8 +20,10 @@ export type Draft = {
   fromLabel?: boolean;
   /** The estimate's guess at the grams shown, as a hint next to the grams box. */
   guessG?: number | null;
-  /** Set when logging from a saved food: its label is fixed, only the amount changes. */
+  /** Set when logging from a saved food. Its label can still be changed before logging; changes update the saved food. */
   savedId?: string;
+  /** The saved food's label as it was when tapped, to tell whether anything was changed. */
+  orig?: string;
 };
 
 const num = (v: string) => {
@@ -41,6 +43,9 @@ export function draftLabel(d: Draft): Label | null {
   };
 }
 
+/** The parts of a draft that make up the food itself (not how much was eaten). */
+export const labelKey = (d: Draft) => JSON.stringify([d.name.trim(), d.kcal, d.protein, d.carbs, d.fat, d.per, d.baseG ?? null, d.packG]);
+
 export function draftAmount(d: Draft) {
   const a = num(d.amount);
   return a && a > 0 && a <= 5000 ? a : null;
@@ -57,7 +62,6 @@ export function Portion({ draft: d, onChange, saveIt, onSaveIt, busy, onSubmit }
   const amount = draftAmount(d);
   const eaten = label && amount ? scale(label, amount) : null;
   const pack = num(d.packG);
-  const base = d.baseG ?? 100;
   const saved = !!d.savedId;
   const grams = d.per === "100g";
 
@@ -75,20 +79,16 @@ export function Portion({ draft: d, onChange, saveIt, onSaveIt, busy, onSubmit }
   const picked = (v: number) => amount != null && Math.abs(amount - v) < (grams ? 0.5 : 0.005);
 
   return (
-    <div ref={ref} className="card" style={{ padding: 16, display: "grid", gap: 14, border: "2px solid var(--lagoon)", scrollMarginTop: 16 }}>
+    <div ref={ref} className="card" style={{ padding: 16, display: "grid", gap: 14, border: "2px solid var(--navy)", scrollMarginTop: 16 }}>
       {d.source === "photo" || d.source === "text" ? (
         <p style={{ fontSize: 15, display: "flex", gap: 8, alignItems: "flex-start" }}><CoachMark size={18} />
           <span><b>{d.fromLabel ? "Read from the label." : "Estimated, not from a label: check it."}</b> {d.note ? `${d.note} ` : ""}{d.source === "photo" ? "Weigh it and enter the grams below." : ""}</span></p>
       ) : null}
 
       {saved ? (
-        <div>
-          <p className="ln" style={{ fontSize: 17 }}>{d.name}</p>
-          <p className="cap" style={{ fontSize: 15 }}>
-            {label ? `${macroLine({ ...label })} · ${label.kcal} kcal ${grams ? `per ${fmt(base)} g` : "per pack"}` : ""}
-          </p>
-        </div>
-      ) : (
+        <p className="cap" style={{ fontSize: 15 }}>Saved food. Change anything below before logging; changes also update the saved version.</p>
+      ) : null}
+      {(
         <>
           <label style={{ display: "block" }}>
             <span className="flab">Name</span>
@@ -141,7 +141,7 @@ export function Portion({ draft: d, onChange, saveIt, onSaveIt, busy, onSubmit }
               ))}
             </div>
           </>
-        ) : grams && !saved ? <span className="cap" style={{ fontSize: 15 }}>Add the pack size above to pick ⅓, ½ and so on.</span> : null}
+        ) : grams ? <span className="cap" style={{ fontSize: 15 }}>Add the pack size above to pick ⅓, ½ and so on.</span> : null}
       </div>
 
       <div role="status" style={{ background: "var(--tint-neutral)", borderRadius: 12, padding: "12px 14px" }}>

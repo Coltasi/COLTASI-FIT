@@ -6,7 +6,7 @@ import Link from "next/link";
 import { CoachMark } from "@/components/ui";
 import { IconGlass, IconCamera, IconImage, IconPen } from "@/components/icons";
 import { deleteSaved, estimateFood, logFood, logSaved } from "../actions";
-import { Portion, type Draft, draftLabel, draftAmount } from "./portion";
+import { Portion, type Draft, draftLabel, draftAmount, labelKey } from "./portion";
 import { macroLine, portionText, scale, type Label } from "@/lib/portion";
 
 export type Saved = { id: string; name: string; label: Label; lastAmount: number | null };
@@ -75,8 +75,9 @@ export function AddFood({ day, back, saved }: { day: string; back: string; saved
     }
     const l = s.label;
     setErr(null);
-    setDraft({ name: s.name, kcal: str(l.kcal), protein: str(l.protein_g), carbs: str(l.carbs_g), fat: str(l.fat_g), per: l.baseG ? "100g" : "pack",
-      baseG: l.baseG, packG: str(l.packG), amount: str(s.lastAmount ?? (l.baseG ?? 1)), source: "saved", savedId: s.id });
+    const d: Draft = { name: s.name, kcal: str(l.kcal), protein: str(l.protein_g), carbs: str(l.carbs_g), fat: str(l.fat_g), per: l.baseG ? "100g" : "pack",
+      baseG: l.baseG, packG: str(l.packG), amount: str(s.lastAmount ?? (l.baseG ?? 1)), source: "saved", savedId: s.id };
+    setDraft({ ...d, orig: labelKey(d) });
   }
 
   /** The + on a saved food: log the same amount as last time, in one tap. */
@@ -125,9 +126,10 @@ export function AddFood({ day, back, saved }: { day: string; back: string; saved
     if (!amount) { setErr(draft.per === "100g" ? "Enter how many grams you had." : "Pick how much you had."); return; }
     setBusy("log"); setErr(null);
     const m = scale(label, amount);
-    const r = draft.savedId
+    // A saved food logged as it was: quick path. Changed before logging: log the new numbers and update the saved food.
+    const r = draft.savedId && draft.orig === labelKey(draft)
       ? await logSaved(draft.savedId, day, amount)
-      : await logFood({ day, name: draft.name, ...m, portion: portionText(label, amount), source: draft.source === "saved" ? "manual" : draft.source, save: saveIt ? { label, amount } : null });
+      : await logFood({ day, name: draft.name, ...m, portion: portionText(label, amount), source: draft.source === "saved" ? "saved" : draft.source, save: saveIt || draft.savedId ? { label, amount } : null });
     setBusy(null);
     if (r.error) setErr(r.error); else logged(draft.name.trim(), m.kcal, m.protein_g);
   }
