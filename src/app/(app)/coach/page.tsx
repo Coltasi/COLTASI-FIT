@@ -1,12 +1,11 @@
 import { BackHeader, CoachMark } from "@/components/ui";
 import { IconCamera, IconKettlebell, IconScale } from "@/components/icons";
-import { PARTS, ReadText } from "@/components/coach-read-parts";
-import { CoachPlan, liftChange, type PlanSignals } from "@/components/coach-plan";
+import { liftChange, type PlanSignals } from "@/components/coach-plan";
 import { headline } from "@/lib/points";
 import type { LiftSignal } from "@/lib/coach-signals";
 import { RefreshRead } from "./refresh-read";
 import { getContext, getProgram, getWeekState } from "@/lib/data";
-import { addDays, fmtDay } from "@/lib/dates";
+import { addDays, dmyText, fmtDMY } from "@/lib/dates";
 
 import { unit, w } from "@/lib/units";
 
@@ -97,29 +96,18 @@ export default async function CoachPage() {
         </div>
         {days.length ? days.map(([day, rs]) => (
           <div key={day} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <p className="lab" style={{ marginTop: 8 }}>{day === today ? "TODAY" : day === addDays(today, -1) ? "YESTERDAY" : fmtDay(day).toUpperCase()}</p>
+            <p className="lab" style={{ marginTop: 8 }}>{day === today ? "TODAY" : day === addDays(today, -1) ? "YESTERDAY" : fmtDMY(day)}</p>
             {rs.map((r) => {
               const k = KIND[r.kind as keyof typeof KIND] ?? KIND.weigh_in;
               const title = r.kind === "session" && r.signals && (r.signals as { sessionTitle?: string | null }).sessionTitle ? `${k.label} · ${(r.signals as { sessionTitle?: string | null }).sessionTitle}` : k.label;
               return (
                 <details key={r.id} className="readcard">
                   <summary>
-                    <span className="readbadge" style={{ background: k.color }}>{k.icon}</span>
-                    <span style={{ flex: 1, minWidth: 0 }}>
-                      <span style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
-                        <span className="lab" style={{ color: k.fg, fontWeight: 800 }}>{title.toUpperCase()}</span>
-                        <span className="cap" style={{ fontSize: 15 }}>{r.id === latest?.id ? ago(r.created_at) : time(r.created_at)}</span>
-                      </span>
-                      <span className="disp" style={{ display: "block", fontSize: 18, fontWeight: 800, lineHeight: 1.25, marginTop: 4 }}>{punchOf(r)}</span>
-                    </span>
+                    <span className="readbadge" style={{ background: k.color }} aria-label={title}>{k.icon}</span>
+                    <span className="disp" style={{ flex: 1, minWidth: 0, fontSize: 17, fontWeight: 800, lineHeight: 1.25 }}>{dmyText(punchOf(r))}</span>
+                    <span className="cap" style={{ fontSize: 15, whiteSpace: "nowrap" }}>{r.id === latest?.id ? ago(r.created_at) : time(r.created_at)}</span>
                   </summary>
-                  <div style={{ marginTop: 12, paddingTop: 12, borderTop: "1px solid var(--line-soft)", display: "grid", gap: 8 }}>
-                    <ReadText text={r.headline} />
-                    {r.signals?.sleep && Array.isArray(r.signals.lifts) ? <CoachPlan s={r.signals} weight={r.weight} units={units} />
-                      : PARTS.filter(([, key]) => r[key]).map(([l, key]) => (
-                        <div key={key}><p style={{ fontSize: 15, fontWeight: 700, marginBottom: 2 }}>{l}</p><ReadText text={r[key] ?? ""} /></div>
-                      ))}
-                  </div>
+                  <ReadDetail r={r} units={units} />
                 </details>
               );
             })}
@@ -133,4 +121,20 @@ export default async function CoachPage() {
       </section>
     </main>
   );
+}
+
+/** What a read changed, shown as pills (workouts) or one short line (weigh-ins and scans). No paragraphs. */
+function ReadDetail({ r, units }: { r: ReadRow; units: "metric" | "imperial" }) {
+  const lifts = (r.signals?.lifts ?? []) as LiftSignal[];
+  if (r.kind === "session" && lifts.length) {
+    const ch = lifts.map((l) => ({ l, c: liftChange(l, units) })).filter((x) => x.c);
+    return (
+      <div style={{ marginTop: 12, display: "flex", flexWrap: "wrap", gap: 8 }}>
+        {ch.map(({ l, c }) => <span key={l.name} className={`chipc ${c!.tone === "up" ? "up" : "down"}`}>{l.name} {c!.short}</span>)}
+        <span className="chipc" style={{ background: "var(--tint-neutral)", color: "var(--muted)" }}>{lifts.length - ch.length} same</span>
+      </div>
+    );
+  }
+  const line = dmyText((r.weight ?? r.headline).split(/(?<=[.!?])\s/).slice(0, 2).join(" "));
+  return <p style={{ marginTop: 10, fontSize: 16, lineHeight: 1.45 }}>{line}</p>;
 }

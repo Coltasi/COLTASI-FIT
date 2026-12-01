@@ -38,3 +38,8 @@ export const fmtLong = (iso: string) => fmt(iso, { weekday: "long", month: "shor
 export const fmtDow = (iso: string) => fmt(iso, { weekday: "short" });
 /** "Oct" */
 export const fmtMonth = (iso: string) => fmt(iso, { month: "short" });
+
+/** Day-month-year with dashes, e.g. 29-11-2026. */
+export const fmtDMY = (iso: string) => `${iso.slice(8, 10)}-${iso.slice(5, 7)}-${iso.slice(0, 4)}`;
+/** Rewrites any YYYY-MM-DD inside a piece of text as DD-MM-YYYY (older Coach reads stored raw dates). */
+export const dmyText = (text: string) => text.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, "$3-$2-$1");

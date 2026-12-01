@@ -286,5 +286,5 @@ details[open] > summary .chev { transform: rotate(180deg); }
 .chipc.up { background: var(--tint-jade); color: var(--jade); }
 .chipc.down { background: var(--tint-ember); color: var(--rust); }
 .readcard { background: #fff; border-radius: 16px; padding: 14px 16px; border: 1px solid var(--line); }
-.readcard > summary { list-style: none; display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
+.readcard > summary { list-style: none; display: flex; gap: 12px; align-items: center; cursor: pointer; }
 .readbadge { width: 40px; height: 40px; border-radius: 12px; color: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }

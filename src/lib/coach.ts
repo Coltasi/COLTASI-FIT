@@ -1,3 +1,4 @@
+import { fmtDMY } from "@/lib/dates";
 import { getContext, getProgram, type Supa } from "@/lib/data";
 import { daysBetween } from "@/lib/dates";
 import { currentUser } from "@/lib/supabase/user";
@@ -231,7 +232,7 @@ export async function gatherSignals(supabase: Supa, kind: ReadKind, sourceId?: s
     if (kind === "scan" && scans?.length) {
       const [a, b] = scans as { scanned_on: string; weight_kg: Num | null; body_fat_pct: Num | null; muscle_mass_kg: Num | null }[];
       const part = (v: Num | null, pv: Num | null | undefined, label: string, u: string) =>
-        v == null ? null : `${label} ${r1(Number(v))}${u}${pv != null ? ` (${Number(v) - Number(pv) >= 0 ? "up" : "down"} ${r1(Math.abs(Number(v) - Number(pv)))}${u} since ${b.scanned_on})` : ""}`;
+        v == null ? null : `${label} ${r1(Number(v))}${u}${pv != null ? ` (${Number(v) - Number(pv) >= 0 ? "up" : "down"} ${r1(Math.abs(Number(v) - Number(pv)))}${u} since ${fmtDMY(b.scanned_on)})` : ""}`;
       const bits = [part(a.body_fat_pct, b?.body_fat_pct, "Body fat", "%"), part(a.muscle_mass_kg, b?.muscle_mass_kg, "muscle", " kg")].filter(Boolean);
       if (bits.length) lines.push(`Scan: ${bits.join(", ")}.`);
     }
@@ -266,7 +267,7 @@ export async function gatherSignals(supabase: Supa, kind: ReadKind, sourceId?: s
         : `On or under ${tK.toLocaleString("en-US")} kcal on all ${full.length} full days. Good.`);
     }
     const cr = mind?.newSupplements.find((x) => x.creatine);
-    if (cr) lines.push(`You started creatine on ${cr.since}: expect 1 to 2 kg of water on the scale for a few weeks. That's not fat, so don't react to it.`);
+    if (cr) lines.push(`You started creatine on ${fmtDMY(cr.since)}: expect 1 to 2 kg of water on the scale for a few weeks. That's not fat, so don't react to it.`);
     if (drinkKcal >= 100) lines.push(`Drinks added about ${Math.round(drinkKcal / 10) * 10} kcal this week.`);
     weight = { lines, latestKg: pts[0]?.weight_kg ?? null, rateKgWeek: rate == null ? null : r1(rate), targetKgWeek: target, behind };
   }
