@@ -145,7 +145,7 @@ export default async function OverviewPage() {
     bars.push({ href: "/food", label: under >= 0 ? "Under your burn" : "Over your burn", value: `${Math.abs(under).toLocaleString("en-US")} kcal`, pct: pct(foodKcal, burn), color: under >= 0 ? "var(--navy)" : "var(--crimson)" });
   }
   bars.push({ href: "/steps", label: "Steps", value: `${(steps ?? 0).toLocaleString("en-US")} / 10k`, pct: pct(steps ?? 0, 10000), color: (steps ?? 0) >= 10000 ? "var(--jade)" : "#5a6f93" });
-  if (sleepH != null) bars.push({ href: "/sleep", label: "Sleep last night", value: `${sleepH} / 7 h`, pct: pct(sleepH, 8), color: sleepH >= 7 ? "var(--jade)" : "#5a6f93" });
+  if (sleepH != null) bars.push({ href: "/sleep", label: "Sleep last night", value: `${sleepH} / 7 h`, pct: pct(sleepH, 7), color: sleepH >= 7 ? "var(--jade)" : "#5a6f93" });
 
   // Streak: weeks in a row (Sunday start) with at least one workout. This week counts once you've trained.
   const weeksTrained = new Set(calSessions.map((x) => addDays(x.date, -new Date(x.date + "T12:00:00Z").getUTCDay())));
@@ -201,8 +201,9 @@ export default async function OverviewPage() {
           <Link key={b.label} prefetch={false} href={b.href as never} className="tbar" aria-label={`${b.label}: ${b.value}`}>
             <i style={{ width: `${b.pct}%`, background: b.color }} />
             <span>
-              <span style={{ color: b.pct >= 45 ? "#fff" : "var(--navy)" }}>{b.label}</span>
-              <span style={{ color: b.pct >= 85 ? "#fff" : "var(--navy)" }}>{b.value}</span>
+              {/* White text only where the fill sits under it (bar is ~350 px wide on a phone). */}
+              <span style={{ color: b.pct * 3.5 >= b.label.length * 9.5 + 24 ? "#fff" : "var(--navy)" }}>{b.label}</span>
+              <span style={{ color: b.pct >= 97 ? "#fff" : "var(--navy)" }}>{b.value}</span>
             </span>
           </Link>
         ))}
