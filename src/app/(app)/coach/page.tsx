@@ -7,7 +7,6 @@ import { RefreshRead } from "./refresh-read";
 import { getContext, getProgram, getWeekState } from "@/lib/data";
 import { addDays, dmyText, fmtDMY } from "@/lib/dates";
 
-import { unit, w } from "@/lib/units";
 
 /** A Coach read as stored. `signals` is what the read was built from (older reads may lack parts of it). */
 type ReadRow = {
@@ -15,15 +14,6 @@ type ReadRow = {
   recovery: string | null; next_session?: string | null; model: string | null; created_at: string;
   signals: (PlanSignals & { lifts?: LiftSignal[] }) | null;
 };
-
-function ago(iso: string) {
-  const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
-  if (m < 2) return "just now";
-  if (m < 60) return `${m} min ago`;
-  const h = Math.round(m / 60);
-  if (h < 24) return `${h} h ago`;
-  return `${Math.round(h / 24)} d ago`;
-}
 
 /** Each kind of read gets its own badge colour and icon, all from the brand palette. */
 const KIND = {
@@ -62,63 +52,60 @@ export default async function CoachPage() {
   const recWhen = recFor ? (recFor === nextName ? `For ${recFor}, your next session` : `For your next ${recFor}`) : "For your next session";
   const punchOf = (r: ReadRow) => (r.signals as { punch?: string | null } | null)?.punch ?? (headline(r.headline).head ?? r.headline).split(/(?<=[.!?])\s/)[0];
 
+  const when = (r: ReadRow) => {
+    const d = dayIso(r.created_at);
+    return d === today ? time(r.created_at) : d === addDays(today, -1) ? "Yesterday" : fmtDMY(d).slice(0, 5);
+  };
+  const rest = all.slice(1);
+
   return (
-    <main className="screen" style={{ paddingBottom: 220, gap: 24 }}>
-      <BackHeader href="/progress" label="Progress" eyebrow="What to change, and why" title="Coach reads" />
+    <main className="screen" style={{ paddingBottom: 220, gap: 20 }}>
+      <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 12 }}>
+        <BackHeader href="/progress" label="Progress" title="Coach reads" />
+        {latest ? <RefreshRead /> : null}
+      </div>
 
-      <section className="card" aria-label="Your next move" style={{ padding: 18, display: "flex", flexDirection: "column", gap: 12, borderRadius: 18 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <span style={{ width: 40, height: 40, borderRadius: 12, background: "var(--rust)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center" }}><IconKettlebell size={22} /></span>
-          <span>
-            <span className="sec" style={{ display: "block", fontSize: 18 }}>Your next move</span>
-            <span className="cap" style={{ display: "block", fontSize: 15 }}>{recs.length ? recWhen : sig ? "Repeat last time's weights and chase one more rep." : "Appears after your first logged workout."}</span>
-          </span>
+      {latest ? (
+        <section className="feature" aria-label="Latest Coach read" style={{ padding: "22px 18px 20px", borderRadius: 22, gap: 0 }}>
+          <p className="eyebrow" style={{ display: "flex", alignItems: "center", gap: 8 }}><CoachMark size={22} />Coach · {dayIso(latest.created_at) === today ? `today ${time(latest.created_at)}` : fmtDMY(dayIso(latest.created_at))}</p>
+          <p className="disp" style={{ fontSize: 30, fontWeight: 800, lineHeight: 1.08, marginTop: 12 }}>{dmyText(punchOf(latest))}</p>
+          {recs.length ? (
+            <>
+              {latest !== sigRead ? <p style={{ fontSize: 15, color: "var(--on-navy-muted)", marginTop: 16 }}>{recWhen}</p> : null}
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: latest !== sigRead ? 8 : 18 }}>
+                {recs.map(({ l, c }) => <span key={l.name} className={`chipn ${c!.tone === "up" ? "up" : "down"}`}>{l.name} {c!.short}</span>)}
+                {holds > 0 ? <span className="chipn same">{holds} same</span> : null}
+              </div>
+            </>
+          ) : sig ? <p style={{ fontSize: 16, color: "var(--on-navy-muted)", marginTop: 16 }}>Same weights next time. Chase one more rep.</p> : null}
+        </section>
+      ) : (
+        <div className="card cream" style={{ padding: 16, display: "flex", gap: 10 }}>
+          <CoachMark />
+          <p style={{ fontSize: 16, lineHeight: 1.45 }}>Finish a session or log a weigh-in and your first read appears here.</p>
         </div>
-        {recs.map(({ l, c }) => (
-          <details key={l.name} className="move">
-            <summary>
-              <span style={{ flex: 1, minWidth: 0, fontSize: 17, fontWeight: 700 }}>{l.name}</span>
-              <span className={`chipc ${c!.tone === "up" ? "up" : "down"}`}>{c!.short}</span>
-            </summary>
-            <p style={{ fontSize: 16, lineHeight: 1.45, marginTop: 10 }}>{l.line}</p>
-            <p className="cap" style={{ marginTop: 6, fontSize: 15 }}>
-              Last top set {l.top != null ? `${w(l.top, units)} ${unit(units)}` : "bodyweight"}{l.reps?.length ? ` × ${l.reps.join(", ")}` : ""}{l.repRange ? ` · target ${l.repRange} reps` : ""}
-            </p>
-          </details>
-        ))}
-        {recs.length && holds > 0 ? <p className="cap" style={{ fontSize: 15 }}>{holds} other {holds === 1 ? "lift stays" : "lifts stay"} the same as last time.</p> : null}
-      </section>
+      )}
 
-      <section aria-label="Coach reads" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <h2 className="sec" style={{ fontSize: 18 }}>Every read</h2>
-          {latest ? <RefreshRead /> : null}
-        </div>
-        {days.length ? days.map(([day, rs]) => (
-          <div key={day} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <p className="lab" style={{ marginTop: 8 }}>{day === today ? "TODAY" : day === addDays(today, -1) ? "YESTERDAY" : fmtDMY(day)}</p>
-            {rs.map((r) => {
+      {rest.length ? (
+        <section aria-label="Earlier reads">
+          <p className="lab" style={{ marginBottom: 2 }}>EARLIER</p>
+          <div className="prows">
+            {rest.map((r) => {
               const k = KIND[r.kind as keyof typeof KIND] ?? KIND.weigh_in;
-              const title = r.kind === "session" && r.signals && (r.signals as { sessionTitle?: string | null }).sessionTitle ? `${k.label} · ${(r.signals as { sessionTitle?: string | null }).sessionTitle}` : k.label;
               return (
-                <details key={r.id} className="readcard">
+                <details key={r.id} className="readrow">
                   <summary>
-                    <span className="readbadge" style={{ background: k.color }} aria-label={title}>{k.icon}</span>
-                    <span className="disp" style={{ flex: 1, minWidth: 0, fontSize: 17, fontWeight: 800, lineHeight: 1.25 }}>{dmyText(punchOf(r))}</span>
-                    <span className="cap" style={{ fontSize: 15, whiteSpace: "nowrap" }}>{r.id === latest?.id ? ago(r.created_at) : time(r.created_at)}</span>
+                    <span aria-label={k.label} style={{ width: 11, height: 11, borderRadius: "50%", background: k.color, flexShrink: 0 }} />
+                    <span style={{ flex: 1, minWidth: 0, fontSize: 17, fontWeight: 700, lineHeight: 1.3 }}>{dmyText(punchOf(r))}</span>
+                    <span className="cap" style={{ fontSize: 15, whiteSpace: "nowrap" }}>{when(r)}</span>
                   </summary>
                   <ReadDetail r={r} units={units} />
                 </details>
               );
             })}
           </div>
-        )) : (
-          <div className="card cream" style={{ padding: 16, display: "flex", gap: 10 }}>
-            <CoachMark />
-            <p style={{ fontSize: 16, lineHeight: 1.45 }}>Finish a session or log a weigh-in and your first read appears here.</p>
-          </div>
-        )}
-      </section>
+        </section>
+      ) : null}
     </main>
   );
 }

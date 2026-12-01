@@ -288,3 +288,10 @@ details[open] > summary .chev { transform: rotate(180deg); }
 .readcard { background: #fff; border-radius: 16px; padding: 14px 16px; border: 1px solid var(--line); }
 .readcard > summary { list-style: none; display: flex; gap: 12px; align-items: center; cursor: pointer; }
 .readbadge { width: 40px; height: 40px; border-radius: 12px; color: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.chipn { font-size: 16px; font-weight: 800; padding: 8px 12px; border-radius: 999px; white-space: nowrap; color: var(--navy); }
+.chipn.up { background: #4fc59f; }
+.chipn.down { background: #f08a7a; }
+.chipn.same { background: rgba(255,255,255,.16); color: #fff; }
+.readrow { border-top: 1px solid var(--line-strong); padding: 12px 2px; }
+.prows > .readrow:first-child { border-top: 0; }
+.readrow > summary { list-style: none; display: flex; align-items: center; gap: 12px; cursor: pointer; min-height: 44px; }
