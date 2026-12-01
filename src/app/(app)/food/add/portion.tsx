@@ -103,11 +103,11 @@ export function Portion({ draft: d, onChange, saveIt, onSaveIt, busy, onSubmit }
               <button type="button" className={!grams ? "on" : ""} aria-pressed={!grams}
                 onClick={() => { if (grams) set({ per: "pack", amount: "1" }); }}>Per pack or serving</button>
             </div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 10 }}>
-              <Num label="Energy (kcal)" value={d.kcal} onChange={(v) => set({ kcal: v })} numeric />
-              <Num label="Fat (g)" value={d.fat} onChange={(v) => set({ fat: v })} />
-              <Num label="Carbohydrate (g)" value={d.carbs} onChange={(v) => set({ carbs: v })} />
-              <Num label="Protein (g)" value={d.protein} onChange={(v) => set({ protein: v })} />
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <Num label="Energy" unit="kcal" value={d.kcal} onChange={(v) => set({ kcal: v })} numeric />
+              <Num label="Fat" unit="g" value={d.fat} onChange={(v) => set({ fat: v })} />
+              <Num label="Carbohydrate" unit="g" value={d.carbs} onChange={(v) => set({ carbs: v })} />
+              <Num label="Protein" unit="g" value={d.protein} onChange={(v) => set({ protein: v })} />
             </div>
             {label && kcalMismatch(label) != null ? (
               <p role="alert" style={{ fontSize: 15, fontWeight: 600, color: "var(--rust)", lineHeight: 1.4 }}>
@@ -115,7 +115,7 @@ export function Portion({ draft: d, onChange, saveIt, onSaveIt, busy, onSubmit }
               </p>
             ) : null}
             {grams ? (
-              <Num label="Pack size (g), for quick picks" value={d.packG} onChange={(v) => set({ packG: v })} />
+              <Num label="Pack size" unit="g" value={d.packG} onChange={(v) => set({ packG: v })} />
             ) : null}
           </div>
         </>
@@ -171,11 +171,15 @@ export function Portion({ draft: d, onChange, saveIt, onSaveIt, busy, onSubmit }
   );
 }
 
-function Num({ label, value, onChange, numeric }: { label: string; value: string; onChange: (v: string) => void; numeric?: boolean }) {
+/** One nutrition-label row: name on the left, the number box and unit on the right. */
+function Num({ label, unit, value, onChange, numeric }: { label: string; unit: string; value: string; onChange: (v: string) => void; numeric?: boolean }) {
   return (
-    <label style={{ display: "block" }}>
-      <span className="flab" style={{ fontSize: 15 }}>{label}</span>
-      <input className="fld" inputMode={numeric ? "numeric" : "decimal"} value={value} onChange={(e) => onChange(e.target.value)} />
+    <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, minHeight: 52 }}>
+      <span style={{ fontSize: 17, fontWeight: 700, color: "var(--navy)" }}>{label}</span>
+      <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <input className="fld" inputMode={numeric ? "numeric" : "decimal"} value={value} onChange={(e) => onChange(e.target.value)} style={{ width: 110, textAlign: "right" }} />
+        <span style={{ fontSize: 16, color: "var(--muted)", width: 34 }}>{unit}</span>
+      </span>
     </label>
   );
 }

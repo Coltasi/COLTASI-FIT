@@ -73,9 +73,14 @@ export function EditFoods({ items, day, today, min, exitHref }: { items: Item[];
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       {rows.map((r, i) => {
         const t = totals(r);
-        const fld = (label: string, key: "kcal" | "fat" | "carbs" | "protein", numeric = false) => (
-          <label><span className="flab" style={{ fontSize: 15 }}>{label}</span>
-            <input className="fld" inputMode={numeric ? "numeric" : "decimal"} value={r[key]} onChange={(e) => set(i, { [key]: e.target.value } as Partial<Row>)} /></label>
+        const fld = (label: string, unit: string, key: "kcal" | "fat" | "carbs" | "protein", numeric = false) => (
+          <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, minHeight: 52 }}>
+            <span style={{ fontSize: 17, fontWeight: 700, color: "var(--navy)" }}>{label}</span>
+            <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <input className="fld" inputMode={numeric ? "numeric" : "decimal"} value={r[key]} onChange={(e) => set(i, { [key]: e.target.value } as Partial<Row>)} style={{ width: 110, textAlign: "right" }} />
+              <span style={{ fontSize: 16, color: "var(--muted)", width: 34 }}>{unit}</span>
+            </span>
+          </label>
         );
         return (
           <div key={r.id} className="card" style={{ padding: 14, display: "grid", gap: 12, border: "1.5px solid var(--ember)", opacity: r.remove ? 0.55 : 1 }}>
@@ -91,15 +96,15 @@ export function EditFoods({ items, day, today, min, exitHref }: { items: Item[];
               <>
                 {r.mode === "g" ? (
                   <label style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                    <span className="ln" style={{ minWidth: 110 }}>You had</span>
+                    <span className="ln" style={{ flex: 1 }}>You had</span>
                     <input className="fld" inputMode="decimal" aria-label="Grams eaten" value={r.grams} onChange={(e) => set(i, { grams: e.target.value })} style={{ width: 110 }} />
                     <span className="ln">g</span>
                   </label>
                 ) : null}
                 <div style={{ display: "grid", gap: 8 }}>
                   <span className="flab" style={{ margin: 0 }}>{r.mode === "g" ? "Per 100 g, as on the label" : "Totals for this entry"}</span>
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 10 }}>
-                    {fld("Energy (kcal)", "kcal", true)}{fld("Fat (g)", "fat")}{fld("Carbohydrate (g)", "carbs")}{fld("Protein (g)", "protein")}
+                  <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                    {fld("Energy", "kcal", "kcal", true)}{fld("Fat", "g", "fat")}{fld("Carbohydrate", "g", "carbs")}{fld("Protein", "g", "protein")}
                   </div>
                 </div>
                 {r.mode === "g" ? (
