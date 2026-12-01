@@ -252,3 +252,12 @@ details[open] > summary .chev { transform: rotate(180deg); }
 .dot-ok, .dot-bad { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
 .dot-ok { background: var(--jade); }
 .dot-bad { background: var(--crimson); }
+
+/* Plain rows (no boxes): Progress list */
+.prows { display: flex; flex-direction: column; }
+.prow { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 12px 2px; border-top: 1px solid var(--line-strong); color: var(--navy); text-decoration: none; }
+.prows > .prow:first-child { border-top: 0; }
+.prow:hover { color: var(--navy); }
+.prow .t { font-size: 17px; font-weight: 700; display: block; }
+.prow .s { font-size: 15px; color: var(--muted); display: block; margin-top: 2px; }
+.prow .v { margin-left: auto; font-size: 17px; font-weight: 700; white-space: nowrap; }

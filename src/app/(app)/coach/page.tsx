@@ -87,7 +87,7 @@ export default async function CoachPage() {
 
   return (
     <main className="screen" style={{ paddingBottom: 220, gap: 26 }}>
-      <BackHeader href="/" label="Today" eyebrow="What to change, and why" title="Coach" />
+      <BackHeader href="/progress" label="Progress" eyebrow="What to change, and why" title="Coach reads" />
 
       <section className="feature" aria-label="Weekly briefing">
         <p className="eyebrow"><CoachMark size={24} />Your weekly briefing</p>

@@ -1,9 +1,7 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
 import { CoachMark, NavRow, PageHeader } from "@/components/ui";
 import { WeekStrip, type StripDay } from "./week-strip";
 import { InstallCard } from "@/components/install-card";
-import { CoachRead } from "@/components/coach-read";
 import { IconChevron } from "@/components/icons";
 import { getContext, getProgram, getWeekState } from "@/lib/data";
 import { addDays } from "@/lib/dates";
@@ -11,9 +9,7 @@ import { addDays } from "@/lib/dates";
 type CalSession = { id: string; date: string; kind: string; title: string };
 import { startSession } from "./train/actions";
 import { getOwed, owedFor, SKIP_LABEL } from "@/lib/owed";
-import { EffortTag } from "@/components/effort";
-import { effortCallout, gradeSession, type Effort, type LiftLike } from "@/lib/effort";
-import type { Num, NightRow, SignalsJson } from "@/lib/rows";
+import type { Num, NightRow } from "@/lib/rows";
 import { daysBetween } from "@/lib/dates";
 import { pepTalk } from "@/lib/pep";
 import { breakLabel } from "@/lib/breaks";
@@ -70,24 +66,6 @@ export default async function OverviewPage() {
   // A finished session today (custom or kettlebell included) counts as today's workout.
   const doneToday = !week.inProgress && week.doneToday.length ? week.doneToday : null;
 
-  // After a workout, the Coach grades it honestly from the logs, next to your own rating.
-  let lead: ReactNode = null;
-  if (latest?.kind === "session" && latest.source_id) {
-    const { data: src } = await supabase.from("sessions").select("effort, feel, session_exercises(skipped_reason, skill)").eq("id", latest.source_id).maybeSingle();
-    const skipped = ((src?.session_exercises ?? []) as { skipped_reason: string | null; skill: boolean }[]).filter((x) => x.skipped_reason && !x.skill).length;
-    const v = gradeSession((latest.signals as SignalsJson<LiftLike>)?.lifts, skipped);
-    if (v) {
-      const callout = effortCallout((src?.effort as Effort | null) ?? null, v, src?.feel ?? null);
-      lead = (
-        <span style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          <span style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-            Last workout <EffortTag grade={v.grade} />
-          </span>
-          <span style={{ fontSize: 16, color: "var(--navy)", fontWeight: 400 }}>{v.line}{callout ? ` ${callout}` : ""}</span>
-        </span>
-      );
-    }
-  }
 
   const action = week.inProgress ? (
     <Link prefetch={false} href={`/train/session/${week.inProgress.id}`} className="btn">
@@ -175,6 +153,9 @@ export default async function OverviewPage() {
   const checkDone = checkParts.filter((c) => c.done).length;
   const checkLeft = checkParts.filter((c) => !c.done).map((c) => c.label);
   const thisWeek = calSessions.filter((x) => x.date >= sunday);
+  // One line from the Coach: the punch from the latest read, else the first pep line.
+  const punchSig = (latest?.signals as { punch?: string | null } | null)?.punch;
+  const coachLine = punchSig ?? pep[0];
   const DAYNAME = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   const stripDays: StripDay[] = DOW.map((letter, i) => {
     const date = addDays(sunday, i);
@@ -218,14 +199,17 @@ export default async function OverviewPage() {
 
       <WeekStrip days={stripDays} />
 
-      <CoachRead read={latest ?? { headline: pep.join(" "), weight: null, recovery: null }} units={units} lead={lead} collapsible padding="14px 16px"
-        label={<span style={{ display: "flex", alignItems: "center", gap: 8 }}><CoachMark size={26} /><span className="lab" style={{ color: "var(--navy)", fontWeight: 800, letterSpacing: ".06em", textTransform: "uppercase" }}>Coach</span></span>}
-        footer={
-          <div style={{ display: "flex", flexDirection: "column", gap: 10, paddingBottom: 6 }}>
-            <p className="disp" style={{ fontSize: 20, lineHeight: 1.25 }}>{pep[0]}</p>
-            <Link prefetch={false} href="/coach" className="pill" style={{ alignSelf: "flex-start" }}>Open Coach</Link>
-          </div>
-        } />
+      <div className="prows">
+        <Link prefetch={false} href="/progress" className="prow" aria-label="Open the Coach on Progress">
+          <CoachMark size={26} />
+          <span style={{ minWidth: 0 }}>
+            <span className="t">{coachLine}</span>
+            <span className="s">Coach · tap for your week</span>
+          </span>
+          <span className="v" />
+          <IconChevron className="chev" />
+        </Link>
+      </div>
 
       <section className="card" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 10 }} aria-label="Today so far">
         <h2 className="sec" style={{ fontSize: 17 }}>Today so far</h2>
