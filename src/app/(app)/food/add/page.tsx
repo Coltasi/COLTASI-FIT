@@ -10,7 +10,7 @@ export default async function AddFoodPage({ searchParams }: { searchParams: Prom
   const { supabase, today } = await getContext();
   const sp = await searchParams;
   const day = sp.day && /^\d{4}-\d{2}-\d{2}$/.test(sp.day) && sp.day <= today && sp.day >= addDays(today, -FOOD_DAYS_BACK) ? sp.day : today;
-  const { data: saved } = await supabase.from("saved_foods").select("id, name, kcal, protein_g, carbs_g, fat_g, base_g, pack_g, last_amount").order("last_used", { ascending: false, nullsFirst: false }).order("name").limit(50);
+  const { data: saved } = await supabase.from("saved_foods").select("id, name, kcal, protein_g, carbs_g, fat_g, base_g, pack_g, last_amount").order("last_used", { ascending: false, nullsFirst: false }).order("name").limit(300);
   return (
     <main className="screen">
       <BackHeader href={day === today ? "/food" : `/food?day=${day}`} label="Food" eyebrow={day === today ? "Today" : day} title="Add food" />

@@ -33,6 +33,11 @@ export function AddFood({ day, back, saved }: { day: string; back: string; saved
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saveIt, setSaveIt] = useState(true);
   const [manage, setManage] = useState(false);
+  // Saved foods: type to filter; with no search, the 8 most recently used show and the rest are one tap away.
+  const [q, setQ] = useState("");
+  const [showAll, setShowAll] = useState(false);
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = words.length ? saved.filter((f) => words.every((w) => f.name.toLowerCase().includes(w))) : showAll ? saved : saved.slice(0, 8);
   const [, startTransition] = useTransition();
   const cameraRef = useRef<HTMLInputElement>(null);
   const galleryRef = useRef<HTMLInputElement>(null);
@@ -176,18 +181,20 @@ export function AddFood({ day, back, saved }: { day: string; back: string; saved
         </button>
       </div>
 
-      <details className="card saved-foods">
-        <summary style={{ listStyle: "none", padding: 16, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, cursor: "pointer" }}>
-          <span>
-            <span className="sec" style={{ display: "block" }}>Saved foods</span>
+      <section className="card" aria-label="Saved foods" style={{ padding: 0 }}>
+        <div style={{ padding: 16, display: "grid", gap: 10 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
+            <span className="sec">Saved foods</span>
             <span className="cap">{saved.length ? `${saved.length} saved` : "None yet"}</span>
-          </span>
-          <svg className="chev" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--ember-text)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6" /></svg>
-        </summary>
-        <div style={{ padding: "0 16px 12px", borderTop: "1px solid var(--line-soft)" }}>
+          </div>
           {saved.length ? (
+            <input className="fld" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search saved foods" aria-label="Search saved foods" />
+          ) : null}
+        </div>
+        <div style={{ padding: "0 16px 12px", borderTop: "1px solid var(--line-soft)" }}>
+          {shown.length ? (
             <div className="list">
-              {saved.map((s) => {
+              {shown.map((s) => {
                 const m = scale(s.label, s.lastAmount ?? (s.label.baseG ?? 1));
                 const amt = portionText(s.label, s.lastAmount ?? (s.label.baseG ?? 1));
                 return (
@@ -209,16 +216,21 @@ export function AddFood({ day, back, saved }: { day: string; back: string; saved
                 );
               })}
             </div>
+          ) : q.trim() ? (
+            <p className="cap" style={{ paddingTop: 12 }}>No saved food matches &ldquo;{q.trim()}&rdquo;.</p>
           ) : (
             <p className="cap" style={{ paddingTop: 12 }}>Your shake and repeat foods go here. Log a food and tick &ldquo;Save for next time&rdquo;.</p>
           )}
+          {!q.trim() && saved.length > shown.length ? (
+            <button type="button" className="btn2" onClick={() => setShowAll(true)} style={{ width: "100%", marginTop: 8 }}>Show all {saved.length}</button>
+          ) : null}
           {saved.length ? (
             <div style={{ display: "flex", justifyContent: "flex-end", paddingTop: 4 }}>
               <button type="button" onClick={() => setManage((m) => !m)} className="pill">{manage ? "Done removing" : "Remove saved foods"}</button>
             </div>
           ) : null}
         </div>
-      </details>
+      </section>
 
       {busy === "estimate" ? (
         <div className="card cream" style={{ padding: "12px 14px", display: "flex", alignItems: "center", gap: 10 }} role="status">

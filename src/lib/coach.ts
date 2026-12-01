@@ -375,7 +375,7 @@ const WEIGHT_TALK = /weigh|weight loss|kg\s*(a|per|\/)\s*week|calori|kcal|defici
  * The model rewords the headline and recovery advice from finished facts. The per-lift calls are
  * never sent through the model: they are written in code, so they can't come out wrong.
  */
-async function polish(s: Signals, base: Read): Promise<{ read: Read; model: string }> {
+async function polish(s: Signals, base: Read): Promise<{ read: Read; model: string; punch?: string | null }> {
   // A support read is never reworded by the model.
   if (s.mind?.support) return { read: base, model: "rules" };
   const facts = {
@@ -411,26 +411,29 @@ async function polish(s: Signals, base: Read): Promise<{ read: Read; model: stri
         ? "This read is after a workout: the headline must be about this workout or recovery and must not mention body weight, calories or the scale. Do not list every lift; pick the one or two things that matter most. "
         : "This read is after a weigh-in or body scan: the headline may mention weight, in one short sentence. ") +
       "Plain words, full exercise names, no gym shorthand, no emoji, no em dashes. " +
-      'Reply with JSON only: {"headline": the coach talking, two or three short sentences, each under 14 words, under 35 words in total, each sentence one separate point (they are shown as bullet points), "recovery": one or two sentences saying whether to push or ease off next session and why, keeping the same call as draftRecovery}.',
+      'Reply with JSON only: {"headline": the coach talking, two or three short sentences, each under 14 words, under 35 words in total, each sentence one separate point (they are shown as bullet points), "recovery": one or two sentences saying whether to push or ease off next session and why, keeping the same call as draftRecovery, "punch": the whole read as ONE punchy line of at most 8 words, with energy, like a trainer shouting across the gym (e.g. "On pace. Lock in your sleep tonight.", "Four lifts up. Keep the fire going."), no numbers}.',
     messages: [{ role: "user", content: factsText }],
   });
   const m = text?.match(/\{[\s\S]*\}/);
   if (!m) return { read: base, model: "rules" };
-  let j: { headline?: unknown; recovery?: unknown };
+  let j: { headline?: unknown; recovery?: unknown; punch?: unknown };
   try { j = JSON.parse(m[0]); } catch { return { read: base, model: "rules" }; }
   const ok = (v: unknown): v is string => typeof v === "string" && v.trim().length > 0 && numbersOk(v, factsText) && !/—/.test(v);
   const headline = ok(j.headline) && !(s.kind === "session" && WEIGHT_TALK.test(j.headline)) ? j.headline.trim() : base.headline;
   const recovery = ok(j.recovery) && !WEIGHT_TALK.test(j.recovery) ? j.recovery.trim() : base.recovery;
   const used = headline !== base.headline || recovery !== base.recovery;
-  return { read: { ...base, headline, recovery }, model: used ? COACH_MODEL : "rules" };
+  // The one-line punch shown big on Progress: short, no numbers, no weight talk after a workout.
+  const punch = typeof j.punch === "string" && j.punch.trim() && j.punch.trim().split(/\s+/).length <= 10 && !/\d|—/.test(j.punch) && !(s.kind === "session" && WEIGHT_TALK.test(j.punch)) ? j.punch.trim() : null;
+  return { read: { ...base, headline, recovery }, model: used ? COACH_MODEL : "rules", punch };
 }
 
 export async function buildCoachRead(supabase: Supa, kind: ReadKind, sourceId?: string) {
   const signals = await gatherSignals(supabase, kind, sourceId);
   const base = ruleRead(signals);
-  let out = { read: base, model: "rules" };
+  let out: { read: Read; model: string; punch?: string | null } = { read: base, model: "rules" };
   try { out = await polish(signals, base); } catch {}
-  return { ...out, signals };
+  // The punch line rides along in signals (no extra column needed).
+  return { read: out.read, model: out.model, signals: { ...signals, punch: out.punch ?? null } };
 }
 
 export async function writeCoachRead(supabase: Supa, { kind, sourceId }: { kind: ReadKind; sourceId?: string }) {
