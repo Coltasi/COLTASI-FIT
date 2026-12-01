@@ -42,10 +42,10 @@ export function CoachReadVisual({ punch, weekOf, weight, lifts, sleep, steps, mo
           ) : <Muted>After your next workout</Muted>}
         </Line>
         <Line label="Sleep" value={aSleep != null ? `${aSleep.toFixed(1)} h` : "–"} tone={aSleep == null ? null : aSleep >= 7}>
-          <Bars days={sleep} max={9} ok={(v) => v >= 7} />
+          {aSleep != null ? <Gauge value={aSleep} max={9} target={7} good={aSleep >= 7} /> : <Muted>Log your sleep</Muted>}
         </Line>
         <Line label="Steps" value={aSteps != null ? `${(aSteps / 1000).toFixed(1)}k` : "–"} tone={aSteps == null ? null : aSteps >= 10000}>
-          <Bars days={steps} max={12000} ok={(v) => v >= 10000} />
+          {stepVals.length ? <span style={{ fontSize: 16, fontWeight: 600 }}>{stepVals.filter((v) => v >= 10000).length} of {stepVals.length} days at 10k+</span> : <Muted>Log your steps</Muted>}
         </Line>
         <Line label="Mood" value={aMood != null ? aMood.toFixed(1) : "–"} tone={aMood == null ? null : aMood >= 6}>
           <span style={{ display: "flex", gap: 7, alignItems: "center", height: 30 }} aria-hidden>
@@ -77,13 +77,15 @@ function Line({ label, value, tone, children }: { label: string; value: string; 
 
 const Muted = ({ children }: { children: React.ReactNode }) => <span style={{ fontSize: 15, color: "var(--on-navy-muted)" }}>{children}</span>;
 
-function Bars({ days, max, ok }: { days: DayVal[]; max: number; ok: (v: number) => boolean }) {
+/** Average against a target: one bar, with a white tick where the target sits. */
+function Gauge({ value, max, target, good }: { value: number; max: number; target: number; good: boolean }) {
   return (
-    <span style={{ display: "flex", gap: 5, alignItems: "flex-end", height: 30 }} aria-hidden>
-      {days.map((x) => (
-        <span key={x.d} style={{ width: 13, borderRadius: 3, height: x.v == null ? "12%" : `${Math.max(15, Math.min(100, (x.v / max) * 100))}%`,
-          background: x.v == null ? EMPTY : ok(x.v) ? "rgba(255,255,255,.9)" : BAD }} />
-      ))}
+    <span style={{ display: "block", maxWidth: 160 }} aria-hidden>
+      <span style={{ position: "relative", display: "block", height: 10, borderRadius: 6, background: EMPTY }}>
+        <span style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${Math.min(100, (value / max) * 100)}%`, borderRadius: 6, background: good ? GOOD : BAD }} />
+        <span style={{ position: "absolute", left: `${(target / max) * 100}%`, top: -4, bottom: -4, width: 2, background: "#fff" }} />
+      </span>
+      <span style={{ display: "block", fontSize: 15, color: "var(--on-navy-muted)", marginTop: 4 }}>target {target} h</span>
     </span>
   );
 }
