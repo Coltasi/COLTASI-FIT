@@ -131,3 +131,9 @@ export const IconTrend = ({ size = 22, ...p }: P) => (
 export const IconLotus = ({ size = 22, ...p }: P) => (
   <svg {...base(size)} strokeWidth={2.1} {...p}><path d="M12 20.5c-4.2 0-8.2-2.1-9.2-6.2 3.1-1 6.2.1 9.2 3.2 3-3.1 6.1-4.2 9.2-3.2-1 4.1-5 6.2-9.2 6.2Z" /><path d="M12 17.5c-2.3-2.2-3.2-5.6-2-9.7 1.1.6 2 1.6 2 1.6s.9-1 2-1.6c1.2 4.1.3 7.5-2 9.7Z" /></svg>
 );
+export const IconScale = ({ size = 22, ...p }: P) => (
+  <svg {...base(size)} strokeWidth={2.1} {...p}><rect x="3.5" y="3.5" width="17" height="17" rx="4" /><path d="M8.5 9a5 5 0 0 1 7 0" /><path d="m12 9.5 1.4-1.9" /></svg>
+);
+export const IconShoe = ({ size = 22, ...p }: P) => (
+  <svg {...base(size)} strokeWidth={2.1} {...p}><path d="M3.5 16.5V9l4 1.5L10 6l3.5 4.5 5 1.6a3 3 0 0 1 2 2.9v1.5Z" /><path d="M3.5 19.5h17" /></svg>
+);

@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { CoachMark, NavRow, PageHeader } from "@/components/ui";
-import { WeekStrip, type StripDay } from "./week-strip";
+import { CoachMark, PageHeader } from "@/components/ui";
+import { TodayLog } from "./today-log";
 import { InstallCard } from "@/components/install-card";
-import { IconChevron } from "@/components/icons";
+import { IconChevron, IconFlame } from "@/components/icons";
 import { getContext, getProgram, getWeekState } from "@/lib/data";
 import { addDays } from "@/lib/dates";
 
@@ -16,7 +16,6 @@ import { breakLabel } from "@/lib/breaks";
 import { getEnergy } from "@/lib/energy";
 import { fmtShort } from "@/lib/dates";
 
-const DOW = ["S", "M", "T", "W", "T", "F", "S"];
 
 /** Today: the Coach's note and today's workout in one card, then quick check-ins and the week. */
 export default async function OverviewPage() {
@@ -32,6 +31,10 @@ export default async function OverviewPage() {
     getOwed(supabase, today),
     supabase.from("sessions").select("id, session_date, kind, title").eq("status", "done").gte("session_date", addDays(today, -400)).order("session_date"),
     supabase.from("food_logs").select("kcal, protein_g").eq("day", today),
+  ]);
+  const [{ data: stepToday }, energy] = await Promise.all([
+    supabase.from("step_logs").select("steps").eq("day", today).maybeSingle(),
+    getEnergy(supabase, today, profile.sex, profile.target_rate_kg_week == null ? null : Number(profile.target_rate_kg_week), profile.burn_kcal ?? null),
   ]);
   // For the Coach's pep talk: yesterday's food, drink-free days, and where the goals stand.
   const [{ data: recentFood }, { data: lastDrink }, { data: firstFood }, { data: lastScan }, { data: lastWeigh }] = await Promise.all([
@@ -58,32 +61,13 @@ export default async function OverviewPage() {
   const day = week.nextDay;
   const brk = week.brk;
   // Same TDEE the Food tab shows (measured from your logs when there's enough data).
-  const maintKcal = brk
-    ? ((await getEnergy(supabase, today, profile.sex, profile.target_rate_kg_week == null ? null : Number(profile.target_rate_kg_week), profile.burn_kcal ?? null)).tdee ?? profile.tdee_kcal ?? null)
-    : null;
+  const maintKcal = brk ? (energy.tdee ?? profile.tdee_kcal ?? null) : null;
   const weekCount = (weekSessions ?? []).length;
 
   // A finished session today (custom or kettlebell included) counts as today's workout.
   const doneToday = !week.inProgress && week.doneToday.length ? week.doneToday : null;
 
 
-  const action = week.inProgress ? (
-    <Link prefetch={false} href={`/train/session/${week.inProgress.id}`} className="btn">
-      Resume {week.inProgress.title}<IconChevron stroke="currentColor" />
-    </Link>
-  ) : doneToday ? (
-    <Link prefetch={false} href={`/train/session/${doneToday[doneToday.length - 1].id}`} className="btn">
-      Review today&apos;s workout<IconChevron stroke="currentColor" />
-    </Link>
-  ) : day ? (
-    <form action={startSession}>
-      <input type="hidden" name="day_id" value={day.id} />
-      <input type="hidden" name="quick" value="1" />
-      <button type="submit" className="btn">
-        Start {day.name}<IconChevron stroke="currentColor" />
-      </button>
-    </form>
-  ) : null;
 
   // Skipped lifts that suit the next workout: the Coach reminds you before you start.
   const owed = !week.inProgress && !doneToday && day ? owedFor(owedAll, day.name, day.exercises.map((x) => x.name)) : [];
@@ -95,12 +79,6 @@ export default async function OverviewPage() {
     </p>
   ) : null;
 
-  const footer = action || owedNote ? (
-    <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 6 }}>
-      {owedNote}
-      {action}
-    </div>
-  ) : null;
 
   const yest = addDays(today, -1);
   const kcalByDay = new Map<string, { kcal: number; protein: number }>();
@@ -135,10 +113,7 @@ export default async function OverviewPage() {
   });
 
   // On a break the calorie target is maintenance (TDEE). Protein stays the same.
-  const tKcal = maintKcal ?? profile.target_kcal ?? null;
   const tProt = profile.protein_g ?? null;
-  const kcalLeft = tKcal ? Math.round(tKcal - foodKcal) : null;
-  const protLeft = tProt ? Math.round(tProt - foodProtein) : null;
 
   // Morning check-in: sleep, mood and supplements in one place, plus the weigh-in on Mon/Wed/Fri.
   const dow = new Date(today + "T12:00:00Z").getUTCDay();
@@ -150,54 +125,88 @@ export default async function OverviewPage() {
     { done: (stackCount ?? 0) === 0 || (tickCount ?? 0) >= (stackCount ?? 0), label: "supplements" },
     ...(weighDay ? [{ done: weighedToday, label: "weigh-in" }] : []),
   ];
-  const checkDone = checkParts.filter((c) => c.done).length;
   const checkLeft = checkParts.filter((c) => !c.done).map((c) => c.label);
-  const thisWeek = calSessions.filter((x) => x.date >= sunday);
   // One line from the Coach: the punch from the latest read, else the first pep line.
   const punchSig = (latest?.signals as { punch?: string | null } | null)?.punch;
   const coachLine = punchSig ?? pep[0];
   const DAYNAME = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-  const stripDays: StripDay[] = DOW.map((letter, i) => {
-    const date = addDays(sunday, i);
-    const isToday = date === today;
-    return {
-      date, letter, name: DAYNAME[i], isToday, future: date > today,
-      done: thisWeek.filter((x) => x.date === date).map((x) => ({ id: x.id, title: x.title })),
-      next: isToday && day && !week.inProgress && !doneToday ? day.name : null,
-      inProgress: isToday ? week.inProgress : null,
-    };
-  });
-  const eyebrow = week.inProgress ? "In progress" : doneToday ? "Done today" : day ? "Next up" : "Rest day";
   const cardTitle = week.inProgress ? week.inProgress.title : doneToday ? doneToday[doneToday.length - 1].title : day ? day.name : "Rest and recover";
   const cardSub = day && !week.inProgress && !doneToday ? `${day.exercises.length} lifts` : null;
 
+  // Bars: green only once the target is hit, otherwise the bar's own colour.
+  const burn = energy.tdee ? Math.round(energy.tdee) : null;
+  const steps = stepToday?.steps == null ? null : Number(stepToday.steps);
+  const sleepH = lastNight?.hours == null ? null : Number(lastNight.hours);
+  const pct = (v: number, max: number) => Math.max(0, Math.min(100, Math.round((v / max) * 100)));
+  const bars: { href: string; label: string; value: string; pct: number; color: string }[] = [];
+  if (tProt) bars.push({ href: "/food", label: "Protein", value: `${Math.round(foodProtein)} / ${tProt} g`, pct: pct(foodProtein, tProt), color: foodProtein >= tProt ? "var(--jade)" : "var(--rust)" });
+  if (burn) {
+    const under = Math.round(burn - foodKcal);
+    bars.push({ href: "/food", label: under >= 0 ? "Under your burn" : "Over your burn", value: `${Math.abs(under).toLocaleString("en-US")} kcal`, pct: pct(foodKcal, burn), color: under >= 0 ? "var(--navy)" : "var(--crimson)" });
+  }
+  bars.push({ href: "/steps", label: "Steps", value: `${(steps ?? 0).toLocaleString("en-US")} / 10k`, pct: pct(steps ?? 0, 10000), color: (steps ?? 0) >= 10000 ? "var(--jade)" : "#5a6f93" });
+  if (sleepH != null) bars.push({ href: "/sleep", label: "Sleep last night", value: `${sleepH} / 7 h`, pct: pct(sleepH, 8), color: sleepH >= 7 ? "var(--jade)" : "#5a6f93" });
+
+  // Streak: weeks in a row (Sunday start) with at least one workout. This week counts once you've trained.
+  const weeksTrained = new Set(calSessions.map((x) => addDays(x.date, -new Date(x.date + "T12:00:00Z").getUTCDay())));
+  let streak = 0;
+  for (let w = weeksTrained.has(sunday) ? sunday : addDays(sunday, -7); weeksTrained.has(w); w = addDays(w, -7)) streak++;
+
+  const lastScanDay = scan?.scanned_on ? fmtShort(scan.scanned_on) : "";
+  const allCheck = checkLeft.filter((c) => c !== "weigh-in").length === 0;
+  const sessionLabel = week.inProgress ? "In progress" : doneToday ? "Done today" : day ? `Session ${Math.min(weekCount + 1, 7)} of ${brk ? brk.workouts_per_week : 5}${cardSub ? ` · ${cardSub}` : ""}` : "Rest day";
+  const sessionBtn = week.inProgress ? (
+    <Link prefetch={false} href={`/train/session/${week.inProgress.id}`} className="btn" style={{ height: 48, padding: "0 18px", boxShadow: "none" }}>Resume</Link>
+  ) : doneToday ? (
+    <Link prefetch={false} href={`/train/session/${doneToday[doneToday.length - 1].id}`} className="btn" style={{ height: 48, padding: "0 18px", boxShadow: "none", background: "rgba(255,255,255,.16)" }}>Review</Link>
+  ) : day ? (
+    <form action={startSession}>
+      <input type="hidden" name="day_id" value={day.id} />
+      <input type="hidden" name="quick" value="1" />
+      <button type="submit" className="btn" style={{ height: 48, padding: "0 20px", boxShadow: "none" }}>Start</button>
+    </form>
+  ) : null;
+
   return (
     <main className="screen" style={{ gap: 20 }}>
-      <PageHeader gear above={DAYNAME[dow]} title={fmtDayMonth(today)} />
+      <PageHeader gear above={`${DAYNAME[dow]} ${fmtDayMonth(today)}`} title="Today"
+        right={streak >= 2 ? <span className="pill" style={{ gap: 6 }}><IconFlame size={18} style={{ color: "var(--rust)" }} />{streak} weeks</span> : undefined} />
 
       <InstallCard />
 
       {brk ? (
-        <section className="card cream" style={{ padding: 18, display: "flex", flexDirection: "column", gap: 12 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-            <p className="lab" style={{ color: "var(--rust)", fontWeight: 700 }}>Holiday mode · {breakLabel(brk)}</p>
-            <p className="cap">{brk.end_date === today ? "Last day" : `Back ${fmtShort(addDays(brk.end_date, 1))}`}</p>
-          </div>
-          <p style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-            <span className="disp" style={{ fontSize: 30, lineHeight: 1 }}>{Math.min(week.breakDone, brk.workouts_per_week)} of {brk.workouts_per_week}</span>
-            <span style={{ fontSize: 16, color: "var(--muted)" }}>workouts this week</span>
-          </p>
+        <section className="card cream" style={{ padding: 16, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+          <p className="lab" style={{ color: "var(--rust)", fontWeight: 700 }}>Holiday mode · {breakLabel(brk)}</p>
+          <p className="cap">{brk.end_date === today ? "Last day" : `Back ${fmtShort(addDays(brk.end_date, 1))}`}</p>
         </section>
       ) : null}
 
-      <section className="feature" aria-label="Next workout">
-        <p className="eyebrow">{eyebrow}</p>
-        <p className="feature-title" style={{ fontSize: 30 }}>{cardTitle}</p>
-        {cardSub ? <p style={{ fontSize: 16, color: "var(--on-navy-muted)" }}>{cardSub}</p> : null}
-        {footer}
-      </section>
+      <TodayLog day={lastScanDay}
+        food={{ done: false, due: false, status: foodKcal ? `${Math.round(foodKcal).toLocaleString("en-US")} kcal` : "Nothing yet" }}
+        body={{ done: weighedToday, due: weighDay && !weighedToday, status: weighedToday ? `${Number(wi!.weight_kg)} kg` : weighDay ? "Due" : "Weigh or scan" }}
+        checkin={{ done: allCheck, due: !allCheck, status: allCheck ? "Done" : `${checkLeft.filter((c) => c !== "weigh-in").length} left` }}
+        steps={{ done: (steps ?? 0) >= 10000, due: false, status: steps ? `${(steps / 1000).toFixed(1)}k` : "Add" }} />
 
-      <WeekStrip days={stripDays} />
+      <section className="feature" aria-label="Today's workout" style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: "14px 14px 14px 18px", borderRadius: 18 }}>
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <span className="eyebrow" style={{ display: "block" }}>{sessionLabel}</span>
+          <span className="disp" style={{ display: "block", fontSize: 24, fontWeight: 800, lineHeight: 1.15 }}>{cardTitle}</span>
+        </span>
+        {sessionBtn}
+      </section>
+      {owedNote && !week.inProgress && !doneToday ? <div style={{ marginTop: -8 }}>{owedNote}</div> : null}
+
+      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        {bars.map((b) => (
+          <Link key={b.label} prefetch={false} href={b.href as never} className="tbar" aria-label={`${b.label}: ${b.value}`}>
+            <i style={{ width: `${b.pct}%`, background: b.color }} />
+            <span>
+              <span style={{ color: b.pct >= 45 ? "#fff" : "var(--navy)" }}>{b.label}</span>
+              <span style={{ color: b.pct >= 85 ? "#fff" : "var(--navy)" }}>{b.value}</span>
+            </span>
+          </Link>
+        ))}
+      </div>
 
       <div className="prows">
         <Link prefetch={false} href="/progress" className="prow" aria-label="Open the Coach on Progress">
@@ -210,16 +219,6 @@ export default async function OverviewPage() {
           <IconChevron className="chev" />
         </Link>
       </div>
-
-      <section className="card" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 10 }} aria-label="Today so far">
-        <h2 className="sec" style={{ fontSize: 17 }}>Today so far</h2>
-        <div className="navlist">
-          <NavRow href="/checkin" dot={checkLeft.length ? "bad" : "ok"} title="Check-in" value={`${checkDone} of ${checkParts.length}`}
-            sub={checkLeft.length ? `${checkLeft.join(", ").replace(/^./, (c) => c.toUpperCase())} left` : "All done"} />
-          {tKcal ? <NavRow href="/food" dot={kcalLeft! >= 0 ? "ok" : "bad"} title="Calories" value={kcalLeft! >= 0 ? `${kcalLeft!.toLocaleString("en-US")} left` : `${Math.abs(kcalLeft!).toLocaleString("en-US")} over`} /> : null}
-          {tProt ? <NavRow href="/food" dot={protLeft! > 0 ? "bad" : "ok"} title="Protein" value={protLeft! > 0 ? `${protLeft} g to go` : "Hit"} /> : null}
-        </div>
-      </section>
     </main>
   );
 }
