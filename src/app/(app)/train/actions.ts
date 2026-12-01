@@ -508,6 +508,13 @@ export async function restartSession(sessionId: string) {
 }
 
 /** Throws away an in-progress workout and goes to the workout picker to start a different one. */
+/** A finished workout reopened for editing: delete it outright (asked for from Options, confirmed once). */
+export async function deleteEditedSession(sessionId: string) {
+  const { supabase } = await ctx();
+  await supabase.from("sessions").delete().eq("id", sessionId).not("edit_snapshot", "is", null);
+  revalidatePath("/", "layout");
+  redirect("/train");
+}
 export async function switchWorkout(sessionId: string) {
   const { supabase } = await ctx();
   await supabase.from("sessions").delete().eq("id", sessionId).eq("status", "in_progress").is("edit_snapshot", null);

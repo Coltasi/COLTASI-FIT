@@ -9,6 +9,7 @@ import { getContext, getFinishers, getLastTimes, getProgram, getWeekState } from
 import { daysBetween, fmtDow, weekStartOf as week0 } from "@/lib/dates";
 import { StartForm } from "./start-form";
 import { WeekPlan } from "./week-plan";
+import { WorkoutOptions } from "./session/[id]/workout-options";
 import { dayColor } from "@/lib/day-colors";
 
 export default async function TrainPage({ searchParams }: PageProps<"/train">) {
@@ -78,13 +79,16 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
       ) : null}
 
       {week.inProgress ? (
-        <Link prefetch={false} href={`/train/session/${week.inProgress.id}`} className="card" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 16px", border: "2px solid var(--rust)", color: "var(--navy)" }}>
+        <section className="card" style={{ display: "flex", flexDirection: "column", gap: 12, padding: "14px 16px", border: "2px solid var(--rust)", color: "var(--navy)" }} aria-label="Open workout">
           <div>
-            <p className="lab" style={{ color: "var(--rust)" }}>In progress</p>
+            <p className="lab" style={{ color: "var(--rust)" }}>{week.inProgress.editing ? "Editing" : "In progress"}</p>
             <p className="ln" style={{ marginTop: 2 }}>{week.inProgress.title}</p>
           </div>
-          <span className="btn small">Resume</span>
-        </Link>
+          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            <Link prefetch={false} href={`/train/session/${week.inProgress.id}`} className="btn small">Resume</Link>
+            <WorkoutOptions sessionId={week.inProgress.id} editing={week.inProgress.editing} label={week.inProgress.editing ? "Cancel edits" : "Restart or cancel"} />
+          </div>
+        </section>
       ) : null}
 
       <WeekPlan
@@ -112,6 +116,11 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
           <h2 className="feature-title" style={{ fontSize: 34 }}>{day.name}</h2>
           <p style={{ fontSize: 17, fontWeight: 600 }}>{day.exercises.length} exercises · {totalSets} sets</p>
           <p style={{ fontSize: 16, color: "rgba(255,255,255,.85)" }}>{lastAgo ? `Last trained ${lastAgo}` : "First time on this day"}</p>
+          {!week.inProgress ? (
+            <div style={{ display: "flex", marginTop: 6 }}>
+              <Link prefetch={false} href="/train/choose" className="pill" style={{ background: "#fff", borderColor: "#fff", color }}>Change workout</Link>
+            </div>
+          ) : null}
           {!suggested && week.nextDay ? (
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", marginTop: 4, paddingTop: 10, borderTop: "1px solid rgba(255,255,255,.25)" }}>
               <span style={{ fontSize: 15, fontWeight: 600 }}>Next in your rotation is {week.nextDay.name}</span>
@@ -159,7 +168,7 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
             ))}
             <form action={startCustom} style={{ display: "contents" }}><CustomButton /></form>
           </div>
-          <p className="cap">Or tap any day in the strip to do it instead of {week.nextDay?.name ?? "the next one"}.</p>
+          <p className="cap">Or tap Change workout to pick any day instead of {week.nextDay?.name ?? "the next one"}.</p>
         </section>
       ) : null}
     </main>

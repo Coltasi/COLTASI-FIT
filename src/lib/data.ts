@@ -161,7 +161,7 @@ export type WeekState = {
    * across weeks (no Monday reset), so a short week never drops the days at the end of the list.
    */
   rotation: ProgramDay[];
-  inProgress: { id: string; title: string } | null;
+  inProgress: { id: string; title: string; editing: boolean } | null;
   /** Every session finished today, any kind (split, kettlebell, custom). */
   doneToday: { id: string; title: string; kind: string }[];
   /** Every workout finished since Monday, any kind. */
@@ -178,7 +178,7 @@ export async function getWeekState(supabase: Supa, today: string, program: Progr
   const monday = mondayOf(today);
   const [{ data }, { data: open }, prog, brk, { data: lastSplit }] = await Promise.all([
     supabase.from("sessions").select("id, title, day_id, session_date, status, kind").gte("session_date", monday).eq("status", "done"),
-    supabase.from("sessions").select("id, title").eq("status", "in_progress").order("started_at", { ascending: false }).limit(1),
+    supabase.from("sessions").select("id, title, edit_snapshot").eq("status", "in_progress").order("started_at", { ascending: false }).limit(1),
     Promise.resolve(program),
     getActiveBreak(supabase, today),
     supabase.from("sessions").select("day_id").eq("status", "done").eq("kind", "split").not("day_id", "is", null).order("session_date", { ascending: false }).order("started_at", { ascending: false }).limit(1),
@@ -187,7 +187,7 @@ export async function getWeekState(supabase: Supa, today: string, program: Progr
   for (const s of ((data ?? []) as WeekRow[]).sort((a, b) => (a.session_date < b.session_date ? 1 : -1))) {
     if (s.kind === "split" && s.day_id && !done.has(s.day_id)) done.set(s.day_id, s.session_date);
   }
-  const inProgress = open?.length ? { id: open[0].id as string, title: open[0].title as string } : null;
+  const inProgress = open?.length ? { id: open[0].id as string, title: open[0].title as string, editing: open[0].edit_snapshot != null } : null;
   const doneToday = ((data ?? []) as WeekRow[])
     .filter((s) => s.session_date === today)
     .map((s) => ({ id: s.id as string, title: s.title as string, kind: s.kind as string }));

@@ -253,7 +253,7 @@ export function SessionView({ session, exercises: initial, candidates, owed: ini
           {session.kind === "custom" ? <p className="cap" style={{ marginTop: 4 }}>No plan. Build it as you go.</p> : null}
         </div>
         <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
-          {editing ? null : <WorkoutOptions sessionId={session.id} />}
+          <WorkoutOptions sessionId={session.id} editing={editing} />
           <Link prefetch={false} href={`/train/session/${session.id}/edit`} className="btn2" style={{ marginTop: 6 }}>Edit</Link>
         </div>
       </div>
@@ -340,7 +340,7 @@ export function SessionView({ session, exercises: initial, candidates, owed: ini
 
       <CheckInCard formId="finish-form" initial={editing ? checkIn : undefined} />
 
-      <form id="finish-form" action={finishSession.bind(null, session.id)} className="dock">
+      <form id="finish-form" action={finishSession.bind(null, session.id)}>
         {editing ? (
           <div style={{ display: "flex", gap: 8 }}>
             <button className="ghost" type="submit" formAction={cancelEdit.bind(null, session.id)} disabled={pending} style={{ flex: 1 }}>Cancel</button>
