@@ -278,3 +278,13 @@ details[open] > summary .chev { transform: rotate(180deg); }
 .tbar > span { position: absolute; left: 0; right: 0; padding: 0 16px; top: 0; bottom: 0; display: flex; justify-content: space-between; align-items: center; font-size: 17px; font-weight: 700; color: var(--navy); }
 .coachcard { display: flex; align-items: center; gap: 14px; padding: 16px 16px 16px 18px; border-radius: 18px; background: var(--tint-ember); color: var(--navy); text-decoration: none; }
 .coachcard:hover { color: var(--navy); }
+
+/* Coach reads */
+.move { border-top: 1px solid var(--line-soft); padding-top: 12px; }
+.move > summary { list-style: none; display: flex; align-items: center; gap: 12px; cursor: pointer; min-height: 44px; }
+.chipc { font-size: 16px; font-weight: 800; padding: 8px 12px; border-radius: 999px; white-space: nowrap; }
+.chipc.up { background: var(--tint-jade); color: var(--jade); }
+.chipc.down { background: var(--tint-ember); color: var(--rust); }
+.readcard { background: #fff; border-radius: 16px; padding: 14px 16px; border: 1px solid var(--line); }
+.readcard > summary { list-style: none; display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
+.readbadge { width: 40px; height: 40px; border-radius: 12px; color: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
