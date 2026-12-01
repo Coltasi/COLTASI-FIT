@@ -5,18 +5,45 @@ import { useRouter } from "next/navigation";
 import { updateFoods, type FoodEdit } from "./actions";
 
 const g1 = (v: number | string | null) => (v == null ? "" : String(Math.round(Number(v) * 10) / 10));
-/** Empty carbs/fat stays "not known" rather than 0. */
-const optNum = (v: string) => (v.trim() ? Number(v.replace(",", ".")) : null);
+const n = (v: string) => { const x = Number(v.replace(",", ".").trim()); return v.trim() && Number.isFinite(x) ? x : null; };
+const r1 = (x: number) => Math.round(x * 10) / 10;
 
-type Row = { id: string; name: string; kcal: string; protein: string; carbs: string; fat: string; day: string; remove: boolean };
+type Item = {
+  id: string; name: string; kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; portion: string | null;
+  saved_foods?: { kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; base_g: number | null } | null;
+};
+/** "g": edit the grams and the per-100 g label (EU order); totals follow. "total": the entry has no weight, edit its totals. */
+type Row = { id: string; name: string; mode: "g" | "total"; grams: string; kcal: string; fat: string; carbs: string; protein: string; day: string; remove: boolean };
 
-/** Food's edit mode: every entry for the day becomes editable (name, numbers, which day), or removable. Saved together. */
-export function EditFoods({ items, day, today, min, exitHref }: {
-  items: { id: string; name: string; kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null }[];
-  day: string; today: string; min: string; exitHref: string;
-}) {
+const GRAMS = /^(\d+(?:[.,]\d+)?)\s*g$/;
+
+/** Builds the editable row: weighed entries get their per-100 g label back (from the saved food, or worked out from the totals). */
+function toRow(r: Item, day: string): Row {
+  const m = r.portion?.match(GRAMS);
+  const grams = m ? Number(m[1].replace(",", ".")) : null;
+  if (grams && grams > 0) {
+    const sf = r.saved_foods;
+    const base = sf?.base_g ? Number(sf.base_g) : null;
+    // Saved food stored per X g: use its exact label. Otherwise back out per 100 g from what was logged.
+    const per = (v: number | null, sv: number | null | undefined) =>
+      base && sv != null ? (Number(sv) * 100) / base : v == null ? null : (Number(v) * 100) / grams;
+    return { id: r.id, name: r.name, mode: "g", grams: g1(grams), day, remove: false,
+      kcal: g1(Math.round(per(r.kcal, sf?.kcal) ?? 0)), fat: g1(per(r.fat_g, sf?.fat_g)), carbs: g1(per(r.carbs_g, sf?.carbs_g)), protein: g1(per(r.protein_g, sf?.protein_g)) };
+  }
+  return { id: r.id, name: r.name, mode: "total", grams: "", day, remove: false, kcal: String(r.kcal), fat: g1(r.fat_g), carbs: g1(r.carbs_g), protein: g1(r.protein_g) };
+}
+
+/** What the row adds up to: per 100 g × grams, or the totals as typed. */
+function totals(r: Row) {
+  const f = r.mode === "g" ? (n(r.grams) ?? 0) / 100 : 1;
+  const kcal = n(r.kcal), fat = n(r.fat), carbs = n(r.carbs), protein = n(r.protein);
+  return { kcal: kcal == null ? NaN : Math.round(kcal * f), fat_g: fat == null ? null : r1(fat * f), carbs_g: carbs == null ? null : r1(carbs * f), protein_g: r1((protein ?? 0) * f) };
+}
+
+/** Edit one entry (or a whole day): grams and label for weighed food, totals otherwise; move it to another day or remove it. */
+export function EditFoods({ items, day, today, min, exitHref }: { items: Item[]; day: string; today: string; min: string; exitHref: string }) {
   const router = useRouter();
-  const start = items.map((r) => ({ id: r.id, name: r.name, kcal: String(r.kcal), protein: String(Math.round(Number(r.protein_g) * 10) / 10), carbs: g1(r.carbs_g), fat: g1(r.fat_g), day, remove: false }));
+  const start = items.map((r) => toRow(r, day));
   const [rows, setRows] = useState<Row[]>(start);
   const [err, setErr] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -26,7 +53,12 @@ export function EditFoods({ items, day, today, min, exitHref }: {
   async function save() {
     setErr(null);
     if (!changed.length) { router.push(exitHref); return; }
-    const edits: FoodEdit[] = changed.map((r) => ({ id: r.id, name: r.name, kcal: Number(r.kcal.replace(",", ".")), protein_g: Number((r.protein || "0").replace(",", ".")), carbs_g: optNum(r.carbs), fat_g: optNum(r.fat), day: r.day, remove: r.remove }));
+    for (const r of changed) if (!r.remove && r.mode === "g" && !(n(r.grams) && n(r.grams)! > 0)) { setErr(`${r.name}: enter the grams.`); return; }
+    const edits: FoodEdit[] = changed.map((r) => {
+      const t = totals(r);
+      return { id: r.id, name: r.name, kcal: t.kcal, protein_g: t.protein_g, carbs_g: t.carbs_g, fat_g: t.fat_g, day: r.day, remove: r.remove,
+        ...(r.mode === "g" ? { portion: `${Math.round(n(r.grams)!)} g` } : {}) };
+    });
     setSaving(true);
     const res = await updateFoods(edits);
     setSaving(false);
@@ -35,38 +67,59 @@ export function EditFoods({ items, day, today, min, exitHref }: {
     router.refresh();
   }
 
-  if (!items.length) {
-    return <p className="cap" style={{ fontSize: 15 }}>Nothing logged this day, so nothing to edit. Pick another day above.</p>;
-  }
+  if (!items.length) return <p className="cap" style={{ fontSize: 15 }}>Nothing logged this day, so nothing to edit. Pick another day above.</p>;
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-      {rows.map((r, i) => (
-        <div key={r.id} className="card" style={{ padding: 12, display: "grid", gap: 8, border: "1.5px solid var(--ember)", opacity: r.remove ? 0.55 : 1 }}>
-          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-            <input className="fld" aria-label="Name" value={r.name} disabled={r.remove} onChange={(e) => set(i, { name: e.target.value })}
-              style={{ flexGrow: 1, height: 40, textDecoration: r.remove ? "line-through" : undefined }} />
-            <button type="button" onClick={() => set(i, { remove: !r.remove })} aria-label={r.remove ? `Keep ${r.name}` : `Remove ${r.name}`}
-              style={{ height: 40, padding: "0 12px", borderRadius: 10, border: "1.5px solid var(--rust)", background: r.remove ? "var(--rust)" : "transparent", color: r.remove ? "#fff" : "var(--rust)", fontWeight: 700, fontSize: 15, cursor: "pointer" }}>
-              {r.remove ? "Undo" : "Remove"}
-            </button>
-          </div>
-          {!r.remove ? (
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0,1fr))", gap: 8 }}>
-              <label><span className="flab" style={{ fontSize: 15 }}>kcal</span><input className="fld" inputMode="numeric" value={r.kcal} onChange={(e) => set(i, { kcal: e.target.value })} style={{ height: 40 }} /></label>
-              <label><span className="flab" style={{ fontSize: 15 }}>Protein</span><input className="fld" inputMode="decimal" value={r.protein} onChange={(e) => set(i, { protein: e.target.value })} style={{ height: 40 }} /></label>
-              <label><span className="flab" style={{ fontSize: 15 }}>Carbs</span><input className="fld" inputMode="decimal" value={r.carbs} onChange={(e) => set(i, { carbs: e.target.value })} style={{ height: 40 }} /></label>
-              <label><span className="flab" style={{ fontSize: 15 }}>Fat</span><input className="fld" inputMode="decimal" value={r.fat} onChange={(e) => set(i, { fat: e.target.value })} style={{ height: 40 }} /></label>
-              <label style={{ gridColumn: "1 / -1" }}><span className="flab" style={{ fontSize: 15 }}>Day</span><input className="fld" type="date" min={min} max={today} value={r.day} onChange={(e) => set(i, { day: e.target.value })} style={{ height: 40, padding: "0 6px" }} /></label>
+    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      {rows.map((r, i) => {
+        const t = totals(r);
+        const fld = (label: string, key: "kcal" | "fat" | "carbs" | "protein", numeric = false) => (
+          <label><span className="flab" style={{ fontSize: 15 }}>{label}</span>
+            <input className="fld" inputMode={numeric ? "numeric" : "decimal"} value={r[key]} onChange={(e) => set(i, { [key]: e.target.value } as Partial<Row>)} /></label>
+        );
+        return (
+          <div key={r.id} className="card" style={{ padding: 14, display: "grid", gap: 12, border: "1.5px solid var(--ember)", opacity: r.remove ? 0.55 : 1 }}>
+            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              <input className="fld" aria-label="Name" value={r.name} disabled={r.remove} onChange={(e) => set(i, { name: e.target.value })}
+                style={{ flexGrow: 1, textDecoration: r.remove ? "line-through" : undefined }} />
+              <button type="button" onClick={() => set(i, { remove: !r.remove })} aria-label={r.remove ? `Keep ${r.name}` : `Remove ${r.name}`}
+                style={{ height: 50, padding: "0 14px", borderRadius: 12, border: "1.5px solid var(--rust)", background: r.remove ? "var(--rust)" : "transparent", color: r.remove ? "#fff" : "var(--rust)", fontWeight: 700, fontSize: 15, cursor: "pointer" }}>
+                {r.remove ? "Undo" : "Remove"}
+              </button>
             </div>
-          ) : null}
-        </div>
-      ))}
+            {!r.remove ? (
+              <>
+                {r.mode === "g" ? (
+                  <label style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                    <span className="ln" style={{ minWidth: 110 }}>You had</span>
+                    <input className="fld" inputMode="decimal" aria-label="Grams eaten" value={r.grams} onChange={(e) => set(i, { grams: e.target.value })} style={{ width: 110 }} />
+                    <span className="ln">g</span>
+                  </label>
+                ) : null}
+                <div style={{ display: "grid", gap: 8 }}>
+                  <span className="flab" style={{ margin: 0 }}>{r.mode === "g" ? "Per 100 g, as on the label" : "Totals for this entry"}</span>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 10 }}>
+                    {fld("Energy (kcal)", "kcal", true)}{fld("Fat (g)", "fat")}{fld("Carbohydrate (g)", "carbs")}{fld("Protein (g)", "protein")}
+                  </div>
+                </div>
+                {r.mode === "g" ? (
+                  <div role="status" style={{ background: "var(--tint-neutral)", borderRadius: 12, padding: "12px 14px", display: "flex", justifyContent: "space-between", gap: 10, alignItems: "baseline" }}>
+                    <span className="ln">Counts as</span>
+                    <span className="num" style={{ fontSize: 18, fontWeight: 800 }}>{Number.isFinite(t.kcal) ? `${t.kcal} kcal` : "–"}</span>
+                  </div>
+                ) : null}
+                <label><span className="flab" style={{ fontSize: 15 }}>Day</span>
+                  <input className="fld" type="date" min={min} max={today} value={r.day} onChange={(e) => set(i, { day: e.target.value })} style={{ padding: "0 8px" }} /></label>
+              </>
+            ) : null}
+          </div>
+        );
+      })}
       {err ? <p className="err">{err}</p> : null}
       <div className="dock"><div style={{ display: "flex", gap: 8 }}>
         <button type="button" className="btn2" style={{ height: 50, flex: 1 }} onClick={() => router.push(exitHref)} disabled={saving}>Cancel</button>
-        <button type="button" className="btn" style={{ height: 50, flex: 2, background: "var(--ember)", boxShadow: "none" }} onClick={save} disabled={saving}>
-          {saving ? "Saving…" : changed.length ? `Save ${changed.length} change${changed.length === 1 ? "" : "s"}` : "Done"}
+        <button type="button" className="btn" style={{ height: 50, flex: 2, boxShadow: "none" }} onClick={save} disabled={saving}>
+          {saving ? "Saving…" : changed.length ? `Save ${changed.length === 1 ? "change" : `${changed.length} changes`}` : "Done"}
         </button>
       </div></div>
     </div>

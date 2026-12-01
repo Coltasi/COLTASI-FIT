@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { CoachMark } from "@/components/ui";
-import { FRACTIONS, fractionLabel, macroLine, scale, type Label } from "@/lib/portion";
+import { FRACTIONS, fractionLabel, kcalMismatch, macroLine, scale, type Label } from "@/lib/portion";
 
 /** A food being logged: the label's numbers (as typed) and how much of it was eaten. */
 export type Draft = {
@@ -16,6 +16,8 @@ export type Draft = {
   amount: string;
   source: "manual" | "photo" | "text" | "barcode" | "saved";
   note?: string | null;
+  /** The photo estimate read a printed label (vs guessing from the food). */
+  fromLabel?: boolean;
   /** The estimate's guess at the grams shown, as a hint next to the grams box. */
   guessG?: number | null;
   /** Set when logging from a saved food: its label is fixed, only the amount changes. */
@@ -75,7 +77,8 @@ export function Portion({ draft: d, onChange, saveIt, onSaveIt, busy, onSubmit }
   return (
     <div ref={ref} className="card" style={{ padding: 16, display: "grid", gap: 14, border: "2px solid var(--lagoon)", scrollMarginTop: 16 }}>
       {d.source === "photo" || d.source === "text" ? (
-        <p style={{ fontSize: 15, display: "flex", gap: 8, alignItems: "flex-start" }}><CoachMark size={18} /><span>{d.note ? `${d.note} ` : ""}Numbers are per 100 g. {d.source === "photo" ? "Weigh it and enter the grams below." : "Adjust if it looks off."}</span></p>
+        <p style={{ fontSize: 15, display: "flex", gap: 8, alignItems: "flex-start" }}><CoachMark size={18} />
+          <span><b>{d.fromLabel ? "Read from the label." : "Estimated, not from a label: check it."}</b> {d.note ? `${d.note} ` : ""}{d.source === "photo" ? "Weigh it and enter the grams below." : ""}</span></p>
       ) : null}
 
       {saved ? (
@@ -96,16 +99,21 @@ export function Portion({ draft: d, onChange, saveIt, onSaveIt, busy, onSubmit }
             <span className="flab" style={{ margin: 0 }}>Nutrition on the label</span>
             <div className="segc" role="group" aria-label="Label numbers are for">
               <button type="button" className={grams ? "on" : ""} aria-pressed={grams}
-                onClick={() => { if (!grams) set({ per: "100g", amount: pack ? fmt(pack) : "" }); }}>Per 100 g</button>
+                onClick={() => { if (!grams) set({ per: "100g", amount: pack ? fmt(pack) : "" }); }}>Per 100 g (label)</button>
               <button type="button" className={!grams ? "on" : ""} aria-pressed={!grams}
                 onClick={() => { if (grams) set({ per: "pack", amount: "1" }); }}>Per pack or serving</button>
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 10 }}>
-              <Num label="Calories" value={d.kcal} onChange={(v) => set({ kcal: v })} numeric />
-              <Num label="Protein (g)" value={d.protein} onChange={(v) => set({ protein: v })} />
-              <Num label="Carbs (g)" value={d.carbs} onChange={(v) => set({ carbs: v })} />
+              <Num label="Energy (kcal)" value={d.kcal} onChange={(v) => set({ kcal: v })} numeric />
               <Num label="Fat (g)" value={d.fat} onChange={(v) => set({ fat: v })} />
+              <Num label="Carbohydrate (g)" value={d.carbs} onChange={(v) => set({ carbs: v })} />
+              <Num label="Protein (g)" value={d.protein} onChange={(v) => set({ protein: v })} />
             </div>
+            {label && kcalMismatch(label) != null ? (
+              <p role="alert" style={{ fontSize: 15, fontWeight: 600, color: "var(--rust)", lineHeight: 1.4 }}>
+                These don&apos;t add up: fat, carbs and protein come to about {kcalMismatch(label)} kcal, not {label.kcal}. Check the numbers against the label.
+              </p>
+            ) : null}
             {grams ? (
               <Num label="Pack size (g), for quick picks" value={d.packG} onChange={(v) => set({ packG: v })} />
             ) : null}

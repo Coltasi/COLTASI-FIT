@@ -30,10 +30,19 @@ export function portionText(label: Label, amount: number): string | null {
   return Math.abs(amount - 1) < 0.005 ? null : `${fractionLabel(amount)} ${amount > 1 ? "packs" : "pack"}`;
 }
 
-/** "18 P · 30 C · 6 F" style macro line. Unknown carbs/fat are left out. */
+/** Macro line in EU label order: fat, carbs, protein. Unknown carbs/fat are left out. */
 export function macroLine(m: { protein_g: number | string; carbs_g?: number | string | null; fat_g?: number | string | null }) {
-  const p = [`${Math.round(Number(m.protein_g))} g protein`];
-  if (m.carbs_g != null) p.push(`${Math.round(Number(m.carbs_g))} g carbs`);
+  const p: string[] = [];
   if (m.fat_g != null) p.push(`${Math.round(Number(m.fat_g))} g fat`);
+  if (m.carbs_g != null) p.push(`${Math.round(Number(m.carbs_g))} g carbs`);
+  p.push(`${Math.round(Number(m.protein_g))} g protein`);
   return p.join(" · ");
+}
+
+/** Checks a label adds up: kcal should be close to 9 × fat + 4 × carbs + 4 × protein. Returns the expected kcal when it's well off. */
+export function kcalMismatch(l: { kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null }): number | null {
+  if (l.carbs_g == null || l.fat_g == null) return null;
+  const expect = 9 * l.fat_g + 4 * l.carbs_g + 4 * l.protein_g;
+  if (expect < 20 && l.kcal < 20) return null;
+  return Math.abs(l.kcal - expect) > Math.max(25, expect * 0.15) ? Math.round(expect) : null;
 }

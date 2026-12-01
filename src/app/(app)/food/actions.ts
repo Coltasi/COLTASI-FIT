@@ -13,7 +13,7 @@ import { portionText, scale, type Label } from "@/lib/portion";
 
 type Source = "manual" | "saved" | "barcode" | "photo" | "text";
 /** Nutrition per 100 g, plus a guess at the grams shown (null when unsure, e.g. a closed pack). */
-export type Estimate = { name: string; kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; grams: number | null; note?: string | null };
+export type Estimate = { name: string; kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; grams: number | null; note?: string | null; fromLabel?: boolean };
 
 async function ctx() {
   const supabase = await createClient();
@@ -145,10 +145,16 @@ export async function applySuggestedTarget(fd: FormData) {
 }
 
 const ESTIMATE_PROMPT =
-  "Give the calories, protein, carbohydrates and fat of this food PER 100 GRAMS. The user weighs their food on a scale, so per-100 g values are what matter. " +
-  "If the photo shows a nutrition label or packaging, read the label's per-100 g column exactly; if it only lists per serving, convert using the serving weight. " +
-  "Otherwise use typical values for that food as prepared. Also estimate the grams of food shown or described, or null if you can't tell. " +
-  'Reply with ONLY JSON: {"name": short name (max 5 words), "kcal": number, "protein_g": number, "carbs_g": number, "fat_g": number, "grams": number or null, "note": one short sentence on where the numbers came from, or null}. All nutrition numbers are per 100 g.';
+  "Give the energy, fat, carbohydrate and protein of this food PER 100 GRAMS. The user weighs their food, so per-100 g values are what matter. " +
+  "If the photo shows a nutrition label (usually an EU-style table: Energy kJ/kcal, Fat, of which saturates, Carbohydrate, of which sugars, Fibre, Protein, Salt), " +
+  "copy the per-100 g column exactly as printed: use the kcal figure, never kJ; use total Fat and total Carbohydrate, not the 'of which' rows; ignore the per-portion column. " +
+  "If the label only gives per-portion values, convert using the portion weight. If there is no label, use typical values for that food as prepared. " +
+  "Also estimate the grams of food shown or described, or null if you can't tell (null for a pack or a label). " +
+  'Reply with ONLY JSON: {"name": short name (max 5 words), "kcal": number, "fat_g": number, "carbs_g": number, "protein_g": number, "grams": number or null, ' +
+  '"from_label": true if the numbers were read from a printed label, else false, "note": one short sentence on where the numbers came from, or null}. All nutrition numbers are per 100 g.';
+
+/** Food photos are read with the stronger model (labels are small print); the Coach's model is the fallback. */
+const FOOD_MODEL = "claude-sonnet-5-5";
 
 function parseEstimate(text: string | null): Estimate | null {
   const m = text?.match(/\{[\s\S]*\}/);
@@ -157,7 +163,7 @@ function parseEstimate(text: string | null): Estimate | null {
     const j = JSON.parse(m[0]);
     const kcal = Number(j.kcal), protein_g = Number(j.protein_g);
     if (!Number.isFinite(kcal) || !Number.isFinite(protein_g)) return null;
-    return { name: String(j.name ?? "Meal").slice(0, 60), kcal: clampKcal(kcal), protein_g: clampP(protein_g), carbs_g: optG(j.carbs_g == null ? null : Number(j.carbs_g)), fat_g: optG(j.fat_g == null ? null : Number(j.fat_g)), grams: okG(j.grams == null ? null : Number(j.grams)), note: typeof j.note === "string" ? j.note.slice(0, 160) : null };
+    return { name: String(j.name ?? "Meal").slice(0, 60), kcal: clampKcal(kcal), protein_g: clampP(protein_g), carbs_g: optG(j.carbs_g == null ? null : Number(j.carbs_g)), fat_g: optG(j.fat_g == null ? null : Number(j.fat_g)), grams: okG(j.grams == null ? null : Number(j.grams)), note: typeof j.note === "string" ? j.note.slice(0, 160) : null, fromLabel: j.from_label === true };
   } catch { return null; }
 }
 
@@ -174,11 +180,13 @@ export async function estimateFood(input: { photo?: string | null; text?: string
   if (!content.length && !text) return { error: "Take a photo or describe what you ate." };
   content.push({ type: "text", text: `${ESTIMATE_PROMPT}${text ? `\n\nWhat I ate: ${text}` : ""}` });
   let est: Estimate | null = null;
-  try { est = parseEstimate(await callClaude({ max_tokens: 300, messages: [{ role: "user", content }] })); } catch {}
+  const ask = (model?: string) => callClaude({ model, max_tokens: 300, messages: [{ role: "user", content }] });
+  try { est = parseEstimate(await ask(input.photo ? FOOD_MODEL : undefined)); } catch {}
+  if (!est && input.photo) { try { est = parseEstimate(await ask()); } catch {} }
   return est ?? { error: "Couldn't estimate that right now. Enter the numbers yourself below." };
 }
 
-export type FoodEdit = { id: string; name: string; kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; day: string; remove?: boolean };
+export type FoodEdit = { id: string; name: string; kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; day: string; remove?: boolean; portion?: string | null };
 
 /** Saves every change made in Food's edit mode at once: renames, new numbers, moves to another day, removals. */
 export async function updateFoods(edits: FoodEdit[]): Promise<{ error: string | null }> {
@@ -193,7 +201,7 @@ export async function updateFoods(edits: FoodEdit[]): Promise<{ error: string | 
     const bad = badMacro(`${name}: carbs`, e.carbs_g) ?? badMacro(`${name}: fat`, e.fat_g);
     if (bad) return { error: bad };
     if (!/^\d{4}-\d{2}-\d{2}$/.test(e.day) || e.day > today || e.day < addDays(today, -FOOD_DAYS_BACK)) return { error: `${name}: pick a day in the last ${FOOD_DAYS_BACK} days.` };
-    const { error } = await supabase.from("food_logs").update({ name, kcal: clampKcal(e.kcal), protein_g: clampP(e.protein_g), carbs_g: optG(e.carbs_g), fat_g: optG(e.fat_g), day: e.day }).eq("id", e.id);
+    const { error } = await supabase.from("food_logs").update({ name, kcal: clampKcal(e.kcal), protein_g: clampP(e.protein_g), carbs_g: optG(e.carbs_g), fat_g: optG(e.fat_g), day: e.day, ...(e.portion !== undefined ? { portion: e.portion?.slice(0, 24) || null } : {}) }).eq("id", e.id);
     if (error) return { error: error.message };
   }
   revalidatePath("/", "layout");

@@ -62,8 +62,8 @@ export function AddFood({ day, back, saved }: { day: string; back: string; saved
   const logged = (name: string, kcal: number, protein: number) => {
     setAdded((a) => [...a, { name, kcal, protein }]);
     setDraft(null); setDesc(""); setPhoto(null); setSaveIt(true); setErr(null);
+    // Stay where you are: no jump back to the top after each entry.
     router.refresh();
-    window.scrollTo({ top: 0, behavior: "smooth" });
   };
   const finish = () => { router.push(back); router.refresh(); };
 
@@ -111,10 +111,10 @@ export function AddFood({ day, back, saved }: { day: string; back: string; saved
   }
 
   /** Estimates come back per 100 g. From a photo you weigh it, so grams start empty; from a description we use the guess. */
-  function fromEstimate(e: { name: string; kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; grams: number | null; note?: string | null }, source: "photo" | "text"): Draft {
+  function fromEstimate(e: { name: string; kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; grams: number | null; note?: string | null; fromLabel?: boolean }, source: "photo" | "text"): Draft {
     setSaveIt(true);
     return { name: e.name, kcal: str(e.kcal), protein: str(e.protein_g), carbs: str(e.carbs_g), fat: str(e.fat_g), per: "100g", baseG: 100, packG: "",
-      amount: source === "text" ? str(e.grams) : "", source, note: e.note, guessG: e.grams };
+      amount: source === "text" ? str(e.grams) : "", source, note: e.note, fromLabel: e.fromLabel, guessG: e.grams };
   }
 
   async function submit() {
