@@ -30,10 +30,19 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
   const items = (rows ?? []) as unknown as { id: string; name: string; kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; portion: string | null; source: string; saved_foods: { kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; base_g: number | null } | null }[];
   const kcal = items.reduce((s, r) => s + Number(r.kcal), 0);
   const protein = items.reduce((s, r) => s + Number(r.protein_g), 0);
+  const carbs = items.reduce((s, r) => s + Number(r.carbs_g ?? 0), 0);
+  const fat = items.reduce((s, r) => s + Number(r.fat_g ?? 0), 0);
   // On a break day the calorie target is maintenance (TDEE, measured when available). Protein stays the same.
   const brkDay = activeBreak(breaks, day);
   const maintKcal = brkDay ? (energy.tdee ? Math.round(energy.tdee) : profile.tdee_kcal ?? null) : null;
   const tK = maintKcal ?? profile.target_kcal ?? null, tP = profile.protein_g ?? null;
+  const kcalLeft = tK != null ? Math.round(tK - kcal) : null;
+  // EU label order: fat, carbs, protein.
+  const macros = [
+    { name: "Fat", eaten: fat, target: profile.fat_g ?? null, color: "#aebad0" },
+    { name: "Carbs", eaten: carbs, target: profile.carbs_g ?? null, color: "#7fc4dc" },
+    { name: "Protein", eaten: protein, target: tP, color: "#e8834f" },
+  ];
   const totals = new Map(dayTotals((week ?? []) as FoodRow[]).map((d) => [d.day, d]));
 
   // Latest known body weight: newest of the last weigh-in and the last scan.
@@ -52,10 +61,9 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
   const viewHref = q(view === "week" ? { view: "week" } : {});
   const showSuggest = !brkDay && (energy.source === "measured" || energy.source === "watch") && energy.suggestedTarget != null && tK != null && Math.abs(energy.suggestedTarget - tK) >= 100;
 
-  // Option B: lead with how far under (or over) your burn you are. Burn = watch number when set.
+  // Burn (watch number when set) drives the weekly deficit strip only.
   const burn = energy.tdee ? Math.round(energy.tdee) : null;
-  const under = burn != null ? Math.round(burn - kcal) : 0;
-  const GOOD = "#4fc59f", BAD = "#f08a7a";
+  const BAD = "#f08a7a";
   const wkStart = sundayOf(today);
   const LETTERS = ["S", "M", "T", "W", "T", "F", "S"], NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   const wkDays = LETTERS.map((letter, i) => {
@@ -106,31 +114,47 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
         </>
       ) : (
       <>
-      <section className="feature" aria-label="Today against your burn" style={{ padding: 20, gap: 14, borderRadius: 20 }}>
-        {burn != null ? (
-          <>
-            <p style={{ fontSize: 16, color: "var(--on-navy-muted)", fontWeight: 600 }}>{under >= 0 ? "Under" : "Over"} your burn{day === today ? " today" : ""}</p>
-            <p className="num" style={{ display: "flex", alignItems: "center", gap: 12, fontSize: 40, fontWeight: 800, lineHeight: 1 }}>
-              <span aria-hidden style={{ width: 14, height: 14, borderRadius: "50%", background: under >= 0 ? GOOD : BAD, flexShrink: 0 }} />
-              {Math.abs(under).toLocaleString("en-US")} <span style={{ fontSize: 18, fontWeight: 700 }}>kcal</span>
-            </p>
-          </>
-        ) : (
-          <p style={{ fontSize: 18, fontWeight: 700 }}>Add your watch burn in Settings to see your deficit.</p>
-        )}
-        <div style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: "10px 12px", fontSize: 17, borderTop: "1px solid var(--navy-2)", paddingTop: 14 }}>
-          {burn != null ? <><span>You burn{energy.source === "watch" ? " (watch)" : energy.source === "measured" ? " (measured)" : " (estimate)"}</span><span className="num" style={{ fontWeight: 700 }}>{burn.toLocaleString("en-US")}</span></> : null}
-          <span>You ate</span><span className="num" style={{ fontWeight: 700 }}>{loggedKcal}</span>
-          {tP ? <><span style={{ display: "flex", alignItems: "center", gap: 8 }}><span aria-hidden style={{ width: 10, height: 10, borderRadius: "50%", background: protein >= tP ? GOOD : BAD }} />Protein</span><span className="num" style={{ fontWeight: 700 }}>{Math.round(protein)} / {tP} g</span></> : null}
-          {brkDay ? <span style={{ gridColumn: "1 / -1", fontSize: 15, color: "var(--on-navy-muted)" }}>Holiday mode: eat to maintenance.</span> : null}
+      <section className="feature" aria-label="Calories and macros" style={{ padding: 20, gap: 16, borderRadius: 20 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+          <div>
+            <p style={{ fontSize: 16, color: "var(--on-navy-muted)", fontWeight: 600 }}>Eaten</p>
+            <p className="num" style={{ fontSize: 36, fontWeight: 800, lineHeight: 1.1 }}>{loggedKcal}</p>
+            <p style={{ fontSize: 16, fontWeight: 600 }}>kcal</p>
+          </div>
+          <div>
+            <p style={{ fontSize: 16, color: "var(--on-navy-muted)", fontWeight: 600 }}>{kcalLeft != null && kcalLeft < 0 ? "Over" : "Left"}</p>
+            <p className="num" style={{ fontSize: 36, fontWeight: 800, lineHeight: 1.1, color: kcalLeft != null && kcalLeft < 0 ? BAD : undefined }}>{kcalLeft != null ? Math.abs(kcalLeft).toLocaleString("en-US") : "–"}</p>
+            <p style={{ fontSize: 16, fontWeight: 600 }}>{tK ? `of ${tK.toLocaleString("en-US")} kcal` : "Set a target in Settings"}</p>
+          </div>
         </div>
+        {tK ? <Bar value={kcal} target={tK} color={kcal > tK ? BAD : "#fff"} /> : null}
+        <div style={{ display: "grid", gap: 14, borderTop: "1px solid var(--navy-2)", paddingTop: 16 }}>
+          {macros.map((m) => {
+            const left = m.target != null ? Math.round(m.target - m.eaten) : null;
+            return (
+              <div key={m.name}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, fontSize: 17 }}>
+                  <span style={{ fontWeight: 700 }}>{m.name}</span>
+                  <span className="num" style={{ fontWeight: 700 }}>{Math.round(m.eaten)}{m.target != null ? ` / ${m.target}` : ""} g</span>
+                </div>
+                {m.target != null ? (
+                  <>
+                    <Bar value={m.eaten} target={m.target} color={m.color} />
+                    <p style={{ fontSize: 15, color: "var(--on-navy-muted)", fontWeight: 600, marginTop: 6 }}>{left! >= 0 ? `${left} g left` : `${Math.abs(left!)} g over`}</p>
+                  </>
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
+        {brkDay ? <p style={{ fontSize: 15, color: "var(--on-navy-muted)" }}>Holiday mode: target is maintenance.</p> : null}
       </section>
 
       <section className="card" aria-label="This week" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
         <Link prefetch={false} href={q({ view: "week" })} className="navbtn">
           <span style={{ flex: 1, minWidth: 0 }}>
             <span className="t" style={{ display: "block" }}>This week</span>
-            <span className="s" style={{ display: "block" }}>{weekUnder == null ? "Log full days to see your deficit" : `${Math.abs(weekUnder).toLocaleString("en-US")} kcal ${weekUnder >= 0 ? "under" : "over"} so far`}</span>
+            <span className="s" style={{ display: "block" }}>{weekUnder == null ? "Log full days to see your deficit" : `${Math.abs(weekUnder).toLocaleString("en-US")} kcal ${weekUnder >= 0 ? "deficit" : "surplus"} vs your burn`}</span>
           </span>
           <IconChevron className="chev" />
         </Link>
@@ -222,6 +246,15 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
 const dropCard = { padding: 0, overflow: "hidden", borderRadius: 16 } as const;
 const dropSummary = { listStyle: "none", cursor: "pointer", minHeight: 64, padding: "12px 20px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, color: "var(--navy)" } as const;
 const dropSub = { display: "block", fontSize: 15, color: "var(--muted)", marginTop: 4 } as const;
+
+function Bar({ value, target, color }: { value: number; target: number; color: string }) {
+  const pct = Math.min(100, Math.max(0, (value / target) * 100));
+  return (
+    <div role="progressbar" aria-valuenow={Math.round(value)} aria-valuemax={target} style={{ height: 10, borderRadius: 5, background: "rgba(255,255,255,.18)", overflow: "hidden", marginTop: 8 }}>
+      <i style={{ display: "block", height: "100%", width: `${pct}%`, background: color, borderRadius: 5 }} />
+    </div>
+  );
+}
 
 function Chevron() {
   return (
