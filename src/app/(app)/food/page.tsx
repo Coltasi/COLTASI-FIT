@@ -39,9 +39,9 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
   const kcalLeft = tK != null ? Math.round(tK - kcal) : null;
   // EU label order: fat, carbs, protein.
   const macros = [
-    { name: "Fat", eaten: fat, target: profile.fat_g ?? null, color: "#aebad0" },
-    { name: "Carbs", eaten: carbs, target: profile.carbs_g ?? null, color: "#7fc4dc" },
-    { name: "Protein", eaten: protein, target: tP, color: "#e8834f" },
+    { name: "Fat", eaten: fat, target: profile.fat_g ?? null, bg: "var(--cream)", fg: "#5a3b2a" },
+    { name: "Carbs", eaten: carbs, target: profile.carbs_g ?? null, bg: "var(--kingfisher)", fg: "#fff" },
+    { name: "Protein", eaten: protein, target: tP, bg: "var(--rust)", fg: "#fff" },
   ];
   const totals = new Map(dayTotals((week ?? []) as FoodRow[]).map((d) => [d.day, d]));
 
@@ -128,21 +128,13 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
           </div>
         </div>
         {tK ? <Bar value={kcal} target={tK} color={kcal > tK ? BAD : "#fff"} /> : null}
-        <div style={{ display: "grid", gap: 14, borderTop: "1px solid var(--navy-2)", paddingTop: 16 }}>
+        <div style={{ display: "grid", gap: 8 }}>
           {macros.map((m) => {
             const left = m.target != null ? Math.round(m.target - m.eaten) : null;
             return (
-              <div key={m.name}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, fontSize: 17 }}>
-                  <span style={{ fontWeight: 700 }}>{m.name}</span>
-                  <span className="num" style={{ fontWeight: 700 }}>{Math.round(m.eaten)}{m.target != null ? ` / ${m.target}` : ""} g</span>
-                </div>
-                {m.target != null ? (
-                  <>
-                    <Bar value={m.eaten} target={m.target} color={m.color} />
-                    <p style={{ fontSize: 15, color: "var(--on-navy-muted)", fontWeight: 600, marginTop: 6 }}>{left! >= 0 ? `${left} g left` : `${Math.abs(left!)} g over`}</p>
-                  </>
-                ) : null}
+              <div key={m.name} style={{ background: m.bg, color: m.fg, borderRadius: 12, padding: "12px 14px", display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, fontSize: 17, fontWeight: 700 }}>
+                <span>{m.name}</span>
+                <span className="num">{left == null ? `${Math.round(m.eaten)} g eaten` : left >= 0 ? `${left} g left` : `${Math.abs(left)} g over`}</span>
               </div>
             );
           })}
