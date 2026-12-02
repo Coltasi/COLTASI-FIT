@@ -28,18 +28,18 @@ export function daysBetween(a: string, b: string): number {
 const fmt = (iso: string, o: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat("en-US", { timeZone: "UTC", ...o }).format(new Date(iso + "T12:00:00Z"));
 
-/** "Thu Oct 1" */
-export const fmtDay = (iso: string) => fmt(iso, { weekday: "short", month: "short", day: "numeric" });
-/** "Oct 1" */
-export const fmtShort = (iso: string) => fmt(iso, { month: "short", day: "numeric" });
-/** "Thursday, Oct 1" */
-export const fmtLong = (iso: string) => fmt(iso, { weekday: "long", month: "short", day: "numeric" });
+/** Month-day-year with dashes, e.g. 11-29-2026. The one date format used across the app. */
+export const fmtMDY = (iso: string) => `${iso.slice(5, 7)}-${iso.slice(8, 10)}-${iso.slice(0, 4)}`;
+/** "Thu 11-29-2026" */
+export const fmtDay = (iso: string) => `${fmt(iso, { weekday: "short" })} ${fmtMDY(iso)}`;
+/** "11-29-2026" */
+export const fmtShort = (iso: string) => fmtMDY(iso);
+/** "Thursday, 11-29-2026" */
+export const fmtLong = (iso: string) => `${fmt(iso, { weekday: "long" })}, ${fmtMDY(iso)}`;
 /** "Thu" */
 export const fmtDow = (iso: string) => fmt(iso, { weekday: "short" });
-/** "Oct" */
+/** "Oct" (chart month labels only) */
 export const fmtMonth = (iso: string) => fmt(iso, { month: "short" });
 
-/** Day-month-year with dashes, e.g. 29-11-2026. */
-export const fmtDMY = (iso: string) => `${iso.slice(8, 10)}-${iso.slice(5, 7)}-${iso.slice(0, 4)}`;
-/** Rewrites any YYYY-MM-DD inside a piece of text as DD-MM-YYYY (older Coach reads stored raw dates). */
-export const dmyText = (text: string) => text.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, "$3-$2-$1");
+/** Rewrites any YYYY-MM-DD inside a piece of text as MM-DD-YYYY (Coach reads store raw dates). */
+export const mdyText = (text: string) => text.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, "$2-$3-$1");

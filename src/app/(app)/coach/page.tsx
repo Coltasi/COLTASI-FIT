@@ -1,11 +1,10 @@
 import { BackHeader, CoachMark } from "@/components/ui";
-import { IconCamera, IconKettlebell, IconScale } from "@/components/icons";
 import { liftChange, type PlanSignals } from "@/components/coach-plan";
 import { headline } from "@/lib/points";
 import type { LiftSignal } from "@/lib/coach-signals";
 import { RefreshRead } from "./refresh-read";
 import { getContext, getProgram, getWeekState } from "@/lib/data";
-import { addDays, dmyText, fmtDMY } from "@/lib/dates";
+import { addDays, mdyText, fmtMDY, weekStartOf } from "@/lib/dates";
 
 
 /** A Coach read as stored. `signals` is what the read was built from (older reads may lack parts of it). */
@@ -13,13 +12,6 @@ type ReadRow = {
   id: string; kind: string; source_id: string | null; headline: string; lifting: string | null; weight: string | null;
   recovery: string | null; next_session?: string | null; model: string | null; created_at: string;
   signals: (PlanSignals & { lifts?: LiftSignal[] }) | null;
-};
-
-/** Each kind of read gets its own badge colour and icon, all from the brand palette. */
-const KIND = {
-  session: { label: "Workout", color: "var(--rust)", fg: "var(--rust)", icon: <IconKettlebell size={20} /> },
-  weigh_in: { label: "Weigh-in", color: "var(--navy)", fg: "var(--navy)", icon: <IconScale size={20} /> },
-  scan: { label: "Body scan", color: "#5a6f93", fg: "#5a6f93", icon: <IconCamera size={20} /> },
 };
 
 export default async function CoachPage() {
@@ -54,9 +46,20 @@ export default async function CoachPage() {
 
   const when = (r: ReadRow) => {
     const d = dayIso(r.created_at);
-    return d === today ? time(r.created_at) : d === addDays(today, -1) ? "Yesterday" : fmtDMY(d).slice(0, 5);
+    return d === today ? time(r.created_at) : d === addDays(today, -1) ? "Yesterday" : fmtMDY(d);
   };
-  const rest = all.slice(1);
+  // History: drop repeats of the line just above, then group by Sunday-start week.
+  const rest: ReadRow[] = [];
+  for (const r of all.slice(1)) if (!rest.length || punchOf(rest[rest.length - 1]) !== punchOf(r)) rest.push(r);
+  const thisWk = weekStartOf(today);
+  const weekLabel = (wk: string) => (wk === thisWk ? "This week" : wk === addDays(thisWk, -7) ? "Last week" : `Week of ${fmtMDY(wk)}`);
+  const groups: [string, ReadRow[]][] = [];
+  for (const r of rest) {
+    const wk = weekStartOf(dayIso(r.created_at));
+    if (groups.length && groups[groups.length - 1][0] === wk) groups[groups.length - 1][1].push(r);
+    else groups.push([wk, [r]]);
+  }
+  const SHOW = 2;
 
   return (
     <main className="screen" style={{ paddingBottom: 220, gap: 20 }}>
@@ -67,15 +70,17 @@ export default async function CoachPage() {
 
       {latest ? (
         <section className="feature" aria-label="Latest Coach read" style={{ padding: "22px 18px 20px", borderRadius: 22, gap: 0 }}>
-          <p className="eyebrow" style={{ display: "flex", alignItems: "center", gap: 8 }}><CoachMark size={22} />Coach · {dayIso(latest.created_at) === today ? `today ${time(latest.created_at)}` : fmtDMY(dayIso(latest.created_at))}</p>
-          <p className="disp" style={{ fontSize: 30, fontWeight: 800, lineHeight: 1.08, marginTop: 12 }}>{dmyText(punchOf(latest))}</p>
+          <p className="eyebrow" style={{ display: "flex", alignItems: "center", gap: 8 }}><CoachMark size={22} />Coach · {dayIso(latest.created_at) === today ? `today ${time(latest.created_at)}` : fmtMDY(dayIso(latest.created_at))}</p>
+          <p className="disp" style={{ fontSize: 30, fontWeight: 800, lineHeight: 1.08, marginTop: 12 }}>{mdyText(punchOf(latest))}</p>
           {recs.length ? (
             <>
               {latest !== sigRead ? <p style={{ fontSize: 15, color: "var(--on-navy-muted)", marginTop: 16 }}>{recWhen}</p> : null}
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: latest !== sigRead ? 8 : 18 }}>
-                {recs.map(({ l, c }) => <span key={l.name} className={`chipn ${c!.tone === "up" ? "up" : "down"}`}>{l.name} {c!.short}</span>)}
-                {holds > 0 ? <span className="chipn same">{holds} same</span> : null}
+              <div style={{ display: "grid", gap: 8, marginTop: latest !== sigRead ? 8 : 18 }}>
+                {recs.map(({ l, c }) => (
+                  <span key={l.name} style={{ display: "block", borderRadius: 12, padding: "12px 14px", fontSize: 17, fontWeight: 700, lineHeight: 1.3, color: "var(--navy)", background: c!.tone === "up" ? "#4fc59f" : "#f08a7a" }}>{l.name} {c!.short}</span>
+                ))}
               </div>
+              {holds > 0 ? <p style={{ fontSize: 16, color: "var(--on-navy-muted)", marginTop: 12 }}>Everything else stays the same</p> : null}
             </>
           ) : sig ? <p style={{ fontSize: 16, color: "var(--on-navy-muted)", marginTop: 16 }}>Same weights next time. Chase one more rep.</p> : null}
         </section>
@@ -86,27 +91,39 @@ export default async function CoachPage() {
         </div>
       )}
 
-      {rest.length ? (
-        <section aria-label="Earlier reads">
-          <p className="lab" style={{ marginBottom: 2 }}>EARLIER</p>
-          <div className="prows">
-            {rest.map((r) => {
-              const k = KIND[r.kind as keyof typeof KIND] ?? KIND.weigh_in;
-              return (
-                <details key={r.id} className="readrow">
-                  <summary>
-                    <span aria-label={k.label} style={{ width: 11, height: 11, borderRadius: "50%", background: k.color, flexShrink: 0 }} />
-                    <span style={{ flex: 1, minWidth: 0, fontSize: 17, fontWeight: 700, lineHeight: 1.3 }}>{dmyText(punchOf(r))}</span>
-                    <span className="cap" style={{ fontSize: 15, whiteSpace: "nowrap" }}>{when(r)}</span>
-                  </summary>
-                  <ReadDetail r={r} units={units} />
-                </details>
-              );
-            })}
-          </div>
+      {groups.length ? (
+        <section aria-label="Earlier reads" style={{ display: "grid", gap: 18 }}>
+          {groups.slice(0, SHOW).map(([wk, rs]) => <ReadGroup key={wk} label={weekLabel(wk)} rows={rs} when={when} punchOf={punchOf} units={units} />)}
+          {groups.length > SHOW ? (
+            <details className="older">
+              <summary className="btn2" style={{ width: "100%", height: 52, fontSize: 17, color: "var(--navy)" }}>Show older reads</summary>
+              <div style={{ display: "grid", gap: 18, marginTop: 18 }}>
+                {groups.slice(SHOW).map(([wk, rs]) => <ReadGroup key={wk} label={weekLabel(wk)} rows={rs} when={when} punchOf={punchOf} units={units} />)}
+              </div>
+            </details>
+          ) : null}
         </section>
       ) : null}
     </main>
+  );
+}
+
+function ReadGroup({ label, rows, when, punchOf, units }: { label: string; rows: ReadRow[]; when: (r: ReadRow) => string; punchOf: (r: ReadRow) => string; units: "metric" | "imperial" }) {
+  return (
+    <div>
+      <p className="lab" style={{ marginBottom: 2 }}>{label}</p>
+      <div className="prows">
+        {rows.map((r) => (
+          <details key={r.id} className="readrow">
+            <summary>
+              <span style={{ flex: 1, minWidth: 0, fontSize: 17, fontWeight: 500, lineHeight: 1.35, color: "var(--navy)" }}>{mdyText(punchOf(r))}</span>
+              <span className="cap" style={{ fontSize: 15, whiteSpace: "nowrap" }}>{when(r)}</span>
+            </summary>
+            <ReadDetail r={r} units={units} />
+          </details>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -122,6 +139,6 @@ function ReadDetail({ r, units }: { r: ReadRow; units: "metric" | "imperial" }) 
       </div>
     );
   }
-  const line = dmyText((r.weight ?? r.headline).split(/(?<=[.!?])\s/).slice(0, 2).join(" "));
+  const line = mdyText((r.weight ?? r.headline).split(/(?<=[.!?])\s/).slice(0, 2).join(" "));
   return <p style={{ marginTop: 10, fontSize: 16, lineHeight: 1.45 }}>{line}</p>;
 }

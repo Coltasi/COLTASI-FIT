@@ -37,7 +37,7 @@ function suggestions(scan: LatestScan | null, sex: string | null, phase: string,
   return opts;
 }
 
-const fmtScan = (iso: string) => new Date(iso + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+const fmtScan = (iso: string) => `${iso.slice(5, 7)}-${iso.slice(8, 10)}-${iso.slice(0, 4)}`;
 
 function GoalPicker({ units, scan, sex, phase, initialKg }: { units: Units; scan: LatestScan | null; sex: string | null; phase: string; initialKg: number | null }) {
   const [val, setVal] = useState(initialKg == null ? "" : w(initialKg, units));

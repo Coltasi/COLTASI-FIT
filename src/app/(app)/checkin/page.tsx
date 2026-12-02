@@ -25,7 +25,7 @@ export default async function CheckinPage() {
   }));
   const dow = new Date(today + "T12:00:00Z").getUTCDay();
   const lastWi = wi?.[0] as { measured_on: string; weight_kg: number } | undefined;
-  const dateLabel = new Date(today + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+  const dateLabel = `${new Date(today + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" })} ${today.slice(5, 7)}-${today.slice(8, 10)}-${today.slice(0, 4)}`;
 
   return (
     <main className="screen no-tabs" style={{ gap: 16 }}>

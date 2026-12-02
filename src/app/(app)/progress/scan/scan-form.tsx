@@ -34,7 +34,7 @@ async function shrink(file: File): Promise<Blob> {
 
 const MAX = 8;
 
-const fmtDay = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const fmtDay = (d: string) => `${d.slice(5, 7)}-${d.slice(8, 10)}-${d.slice(0, 4)}`;
 
 export function ScanForm({ userId, today }: { userId: string; today: string }) {
   const [state, action, pending] = useActionState<FormState, FormData>(saveScan, { error: null });

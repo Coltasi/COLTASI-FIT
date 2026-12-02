@@ -9,7 +9,7 @@ export function RefreshRead() {
   return (
     <div>
       <button type="button" className="btn2" title="Rewrites the latest insight using everything you have logged since" disabled={pending} onClick={() => start(() => refreshRead())}>
-        {pending ? "Updating…" : "Update with new data"}
+        {pending ? "Updating…" : "Update"}
       </button>
     </div>
   );

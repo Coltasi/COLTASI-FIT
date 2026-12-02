@@ -14,7 +14,7 @@ import { daysBetween } from "@/lib/dates";
 import { pepTalk } from "@/lib/pep";
 import { breakLabel } from "@/lib/breaks";
 import { getEnergy } from "@/lib/energy";
-import { fmtShort } from "@/lib/dates";
+import { fmtShort, fmtMDY } from "@/lib/dates";
 
 
 /** Today: the Coach's note and today's workout in one card, then quick check-ins and the week. */
@@ -221,5 +221,5 @@ export default async function OverviewPage() {
 }
 
 function fmtDayMonth(d: string) {
-  return new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
+  return fmtMDY(d);
 }

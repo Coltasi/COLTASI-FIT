@@ -1,4 +1,4 @@
-import { dmyText } from "@/lib/dates";
+import { mdyText } from "@/lib/dates";
 /** Coach read sections, shared by server pages and the client card. */
 
 // Order is priority: training, then recovery, then weight (weight only appears on weigh-in and scan reads).
@@ -16,7 +16,7 @@ export type ReadParts = { headline: string; next_session?: string | null; liftin
 export function ReadText({ text }: { text: string }) {
   return (
     <>
-      {dmyText(text).split(/\n\s*\n/).map((para, i) => (
+      {mdyText(text).split(/\n\s*\n/).map((para, i) => (
         <p key={i} style={{ fontSize: 15, lineHeight: 1.45, marginTop: i ? 8 : 0 }}>
           {para.split("\n").map((line, j) => <span key={j} style={{ display: "block", marginTop: j ? 4 : 0 }}>{line}</span>)}
         </p>

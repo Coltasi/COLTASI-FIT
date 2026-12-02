@@ -258,7 +258,7 @@ function Chevron() {
 
 const legend = { display: "inline-flex", alignItems: "center", gap: 6 } as const;
 const sw = { display: "inline-block", width: 14, height: 14, borderRadius: 4 } as const;
-const fmtShortDay = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+const fmtShortDay = (d: string) => `${d.slice(5, 7)}-${d.slice(8, 10)}-${d.slice(0, 4)}`;
 
 /** Sunday that starts the week containing `iso` (week strips are Sunday-first). */
 const RANGES = ["week", "1m", "3m", "6m", "ytd", "1y"] as const;
@@ -318,7 +318,7 @@ function TdeeBlock({ energy, sub }: { energy: Energy; sub: string | null }) {
   );
 }
 
-const fmtDM = (iso: string) => new Date(iso + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+const fmtDM = (iso: string) => `${iso.slice(5, 7)}-${iso.slice(8, 10)}-${iso.slice(0, 4)}`;
 
 /** This week (Sun to Sat): deficit vs TDEE, the chart, then weight, protein and goal rows. */
 function WeekView({ today, day, range, totals, energy, proteinTarget, currentKg, goalKg, units }: {

@@ -282,7 +282,7 @@ details[open] > summary .chev { transform: rotate(180deg); }
 /* Coach reads */
 .move { border-top: 1px solid var(--line-soft); padding-top: 12px; }
 .move > summary { list-style: none; display: flex; align-items: center; gap: 12px; cursor: pointer; min-height: 44px; }
-.chipc { font-size: 16px; font-weight: 800; padding: 8px 12px; border-radius: 999px; white-space: nowrap; }
+.chipc { font-size: 16px; font-weight: 800; padding: 8px 12px; border-radius: 14px; white-space: normal; max-width: 100%; }
 .chipc.up { background: var(--tint-jade); color: var(--jade); }
 .chipc.down { background: var(--tint-ember); color: var(--rust); }
 .readcard { background: #fff; border-radius: 16px; padding: 14px 16px; border: 1px solid var(--line); }
@@ -295,3 +295,7 @@ details[open] > summary .chev { transform: rotate(180deg); }
 .readrow { border-top: 1px solid var(--line-strong); padding: 12px 2px; }
 .prows > .readrow:first-child { border-top: 0; }
 .readrow > summary { list-style: none; display: flex; align-items: center; gap: 12px; cursor: pointer; min-height: 44px; }
+
+.older > summary { list-style: none; }
+.older > summary::-webkit-details-marker { display: none; }
+.older[open] > summary { display: none; }

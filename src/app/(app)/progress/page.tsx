@@ -5,7 +5,7 @@ import { getContext, getProgram } from "@/lib/data";
 import { addDays, fmtShort, weekStartOf } from "@/lib/dates";
 import { signed, unit, w } from "@/lib/units";
 import { onPace, trendRate } from "@/lib/coach";
-import { dayTotals, getEnergy } from "@/lib/energy";
+import { dayTotals } from "@/lib/energy";
 import { headline } from "@/lib/points";
 import { liftChange } from "@/components/coach-plan";
 import type { LiftSignal } from "@/lib/coach-signals";
@@ -19,7 +19,7 @@ export default async function ProgressPage() {
   const { supabase, today, units, profile } = await getContext();
   const wk = weekStartOf(today);
   const days = Array.from({ length: 7 }, (_, i) => addDays(wk, i));
-  const [{ data: wi }, { data: sc }, { count: weekDone }, program, { data: food }, { data: moods }, { data: sleeps }, { data: steps }, { data: reads }, { data: lastLift }, energy] = await Promise.all([
+  const [{ data: wi }, { data: sc }, { count: weekDone }, program, { data: food }, { data: moods }, { data: sleeps }, { data: reads }] = await Promise.all([
     supabase.from("weigh_ins").select("measured_on, weight_kg").gte("measured_on", addDays(today, -60)).order("measured_on"),
     supabase.from("scans").select("scanned_on, weight_kg").gte("scanned_on", addDays(today, -60)).order("scanned_on"),
     supabase.from("sessions").select("id", { count: "exact", head: true }).eq("status", "done").gte("session_date", wk),
@@ -27,10 +27,7 @@ export default async function ProgressPage() {
     supabase.from("food_logs").select("day, kcal, protein_g").gte("day", wk).lt("day", today),
     supabase.from("mind_checkins").select("day, mood").gte("day", wk),
     supabase.from("sleep_logs").select("night_of, hours").gte("night_of", addDays(wk, -1)),
-    supabase.from("step_logs").select("day, steps").gte("day", wk),
     supabase.from("coach_reads").select("kind, headline, signals, created_at").order("created_at", { ascending: false }).limit(10),
-    supabase.from("sessions").select("session_date").eq("status", "done").order("session_date", { ascending: false }).limit(1),
-    getEnergy(supabase, today, profile.sex, profile.target_rate_kg_week == null ? null : Number(profile.target_rate_kg_week), profile.burn_kcal ?? null),
   ]);
 
   // Weight: last ~8 weeks of weigh-ins and scans, rate against the target.
@@ -56,7 +53,6 @@ export default async function ProgressPage() {
 
   // This week, Sunday to Saturday. Sleep is filed under the night before (night_of = day - 1).
   const sleepBy = new Map(((sleeps ?? []) as { night_of: string; hours: number | string | null }[]).map((r) => [addDays(r.night_of, 1), r.hours == null ? null : Number(r.hours)]));
-  const stepBy = new Map(((steps ?? []) as { day: string; steps: number | string }[]).map((r) => [r.day, Number(r.steps)]));
   const moodBy = new Map(((moods ?? []) as { day: string; mood: number | null }[]).map((r) => [r.day, r.mood]));
   const series = (m: Map<string, number | null>): DayVal[] => days.map((d) => ({ d, v: d > today ? null : m.get(d) ?? null, future: d > today }));
 
@@ -65,15 +61,8 @@ export default async function ProgressPage() {
   const dow = new Date(today + "T12:00:00Z").getUTCDay();
   const expected = Math.floor((splitDays * dow) / 7);
   const done = weekDone ?? 0;
-  const burn = energy.tdee ? Math.round(energy.tdee) : null;
+  const tK = profile.target_kcal ?? null;
   const full = dayTotals((food ?? []) as { day: string; kcal: number; protein_g: number }[]).filter((d) => d.kcal >= 1000);
-  const under = burn != null ? full.filter((d) => d.kcal <= burn).length : null;
-  const sleepVals = [...sleepBy.entries()].filter(([d, v]) => d >= wk && d <= today && v != null).map(([, v]) => v as number);
-  const sleepAvg = sleepVals.length ? sleepVals.reduce((a, b) => a + b, 0) / sleepVals.length : null;
-  const moodVals = [...moodBy.values()].filter((v): v is number => v != null);
-  const moodAvg = moodVals.length ? moodVals.reduce((a, b) => a + b, 0) / moodVals.length : null;
-  const lastWorkout = ((lastLift ?? []) as { session_date: string }[])[0]?.session_date ?? null;
-  const ups = tiles.filter((t) => t === "up").length;
 
   return (
     <main className="screen" style={{ gap: 22 }}>
@@ -82,24 +71,13 @@ export default async function ProgressPage() {
       <CoachReadVisual
         punch={punch}
         weekOf={fmtShort(wk)}
-        weight={rate != null || pts.length > 1 ? { pts: pts.slice(-12).map((p) => conv(p.weight_kg)), label: rate != null ? `${signed(conv(rate))}/wk` : "–", good: paced } : null}
+        weight={rate != null || pts.length > 1 ? { pts: pts.slice(-12).map((p) => conv(p.weight_kg)), label: latestKg != null ? `${w(latestKg, units)} ${unit(units)}` : rate != null ? `${signed(conv(rate))}/wk` : "–", good: paced } : null}
         lifts={tiles}
-        sleep={series(sleepBy)} steps={series(stepBy as Map<string, number | null>)} mood={series(moodBy)}
+        workouts={{ done, of: splitDays, good: done >= expected }}
+        sleep={series(sleepBy)} mood={series(moodBy)}
+        food={tK != null ? { hit: full.filter((d) => d.kcal <= tK).length, of: full.length } : null}
         next={nextLift ? { text: `${nextLift.l.name} ${nextLift.c!.short}` } : null}
       />
-
-      <section aria-label="How you're doing">
-        <h2 className="lab" style={{ marginBottom: 4 }}>How you&apos;re doing</h2>
-        <div className="prows">
-          <Row href="/progress/body" title="Body" sub={rate != null ? `${signed(conv(rate))} ${unit(units)} a week${paced == null ? "" : paced ? " · on pace" : " · behind target"}` : "Weigh-ins, scans and body comp"}
-            value={latestKg != null ? `${w(latestKg, units)} ${unit(units)}` : undefined} ok={paced} />
-          <Row href="/progress/lifting" title="Strength" sub={tiles.length ? `${ups} ${ups === 1 ? "lift" : "lifts"} going up next time` : lastWorkout ? `Last lifted ${fmtShort(lastWorkout)}` : "Your lifts and best sets"} ok={tiles.length ? ups > 0 : null} />
-          <Row href="/train/history" title="Workouts" sub={`${done} of ${splitDays} this week`} ok={done >= expected} />
-          <Row href="/progress/habits" title="Sleep and steps" sub={sleepAvg != null ? `${sleepAvg.toFixed(1)} h sleep a night this week` : "Your daily habits"} ok={sleepAvg == null ? null : sleepAvg >= 7} />
-          <Row href="/mind" title="Mood" sub={moodAvg != null ? `${moodAvg.toFixed(1)} average this week` : "Do your morning check-in"} ok={moodAvg == null ? null : moodAvg >= 6} />
-          <Row href="/food?view=week" title="Food" sub={under != null && full.length ? `${under} of ${full.length} days under your burn` : "Log full days to see your deficit"} ok={under != null && full.length ? under >= Math.ceil(full.length * 0.7) : null} />
-        </div>
-      </section>
 
       <section aria-label="Ask Coach" style={{ display: "grid", gap: 10 }}>
         <h2 className="lab">Ask Coach</h2>
