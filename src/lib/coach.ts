@@ -6,7 +6,7 @@ import { getSteps, stepSummary } from "@/lib/steps";
 import { fetchAll } from "@/lib/fetch-all";
 import { groupExercises, type ExerciseRow } from "@/lib/exercise-match";
 import { SKIP_LABEL, type SkipReason } from "@/lib/owed";
-import { FEEL_LABEL, PAIN_LABEL, type Feel, type PainArea } from "@/lib/check-in";
+import { FEEL_LABEL, PAIN_AREAS, PAIN_LABEL, type Feel, type PainArea } from "@/lib/check-in";
 import { praise } from "@/lib/praise";
 import { kg, liftSignal, sleepSignal, splitDue, type DayDue, type LiftSignal, type Night, type Perf, type SleepSignal } from "@/lib/coach-signals";
 import type { FoodRow, HistoryRow, Num, NightRow, WeighRow } from "@/lib/rows";
@@ -211,6 +211,35 @@ export async function gatherSignals(supabase: Supa, kind: ReadKind, sourceId?: s
     liftsFor = day?.name ?? null;
     plan = (day?.exercises ?? []).map((x) => ({ exercise_id: x.exercise_id, name: x.name, rep_range: x.rep_range || null }));
   }
+  // Morning check-in: feeling sick (today or yesterday) eases the next session; today's sore spots join any from the workout.
+  const { data: body } = await supabase.from("mind_checkins").select("day, sick, pain_areas, body_note").gte("day", daysAgo(today, 1)).order("day", { ascending: false });
+  const bodyRows = (body ?? []) as { day: string; sick: boolean | null; pain_areas: string[] | null; body_note: string | null }[];
+  const morning = bodyRows.find((r) => r.day === today) ?? null;
+  if (bodyRows.some((r) => r.sick)) { ease = true; easeWhy = "sick"; }
+  const morningPains = (morning?.pain_areas ?? []).filter((p) => (PAIN_AREAS as string[]).includes(p));
+  if (morning?.sick || morningPains.length) {
+    const allPains = [...new Set([...(checkIn ? Object.entries(PAIN_LABEL).filter(([, l]) => checkIn!.pains.includes(l)).map(([k]) => k) : []), ...morningPains])];
+    let repeats: { area: string; times30d: number }[] = [];
+    if (allPains.length) {
+      const since = daysAgo(today, 30);
+      const [{ data: sp }, { data: mp }] = await Promise.all([
+        supabase.from("sessions").select("session_date, pain_areas").eq("status", "done").gte("session_date", since).overlaps("pain_areas", allPains),
+        supabase.from("mind_checkins").select("day, pain_areas").gte("day", since).overlaps("pain_areas", allPains),
+      ]);
+      // One flag per area per day, whether it came from a workout or a morning check-in.
+      const days = new Map<string, Set<string>>();
+      for (const r of [...((sp ?? []) as { session_date: string; pain_areas: string[] | null }[]).map((x) => ({ d: x.session_date, a: x.pain_areas })), ...((mp ?? []) as { day: string; pain_areas: string[] | null }[]).map((x) => ({ d: x.day, a: x.pain_areas }))])
+        for (const a of r.a ?? []) { if (!days.has(a)) days.set(a, new Set()); days.get(a)!.add(r.d); }
+      repeats = allPains.map((p) => ({ area: PAIN_LABEL[p as PainArea] ?? p, times30d: Math.max(1, days.get(p)?.size ?? 0) }));
+    }
+    checkIn = {
+      feel: morning?.sick ? "sick" : checkIn?.feel ?? null,
+      pains: allPains.map((p) => PAIN_LABEL[p as PainArea] ?? p),
+      note: [checkIn?.note, morning?.body_note].filter(Boolean).join(" / ") || null,
+      repeats,
+    };
+  }
+
   const lifts = plan
     .map((p) => liftSignal({ name: p.name, modality: modality.get(p.exercise_id) ?? null, repRange: p.rep_range, history: perfs.get(keyOf(p.exercise_id)) ?? [] }, kettlebells, ease, easeWhy))
     .filter((x): x is LiftSignal => x != null);
@@ -309,7 +338,14 @@ const SUPPORT_LINE = "Rough stretch. Please talk to someone you trust today, or 
 /** Two short coach-voice sentences reacting to the session, built in code. */
 function ruleNote(s: Signals, up: LiftSignal[], stalled: LiftSignal[]): string | null {
   if (s.mind?.support) return SUPPORT_LINE;
-  if (s.kind !== "session") return null;
+  if (s.kind !== "session") {
+    // Morning check-in said sick or sore: that comes before anything about weight.
+    const bits: string[] = [];
+    if (s.checkIn?.feel === "sick") bits.push("Rest today, or keep it very light. Don't chase weights until you're over it.");
+    const pain = painLine(s.checkIn);
+    if (pain) bits.push(pain);
+    return bits.length ? bits.slice(0, 2).join(" ") : null;
+  }
   const { heavier, lighter } = moves(s);
   const first: string[] = [];
   const ci = s.checkIn;
@@ -402,7 +438,7 @@ async function polish(s: Signals, base: Read): Promise<{ read: Read; model: stri
       "If something slipped (a lighter lift, a skipped lift, a missed day), never guilt them: tell them they can get back on track and to just start now. " +
       "Tie praise to something they actually did, and don't use the same rally phrase twice in one read. " +
       "If `skipped` has lifts, say briefly that you'll remind them to come back to it (if sore, tell them to let it recover first). " +
-      "`checkIn` is what they told you at the end of this workout (how they felt, any pain, a note). If they were sick or low on energy, acknowledge it warmly, praise them for showing up, and do NOT ask why a lift was lighter: you already know. If they flagged pain, name the area and tell them to go easy on it; if painRepeats shows 3 or more times in 30 days, suggest a physio or doctor. Never diagnose. Respond to anything specific in the note. " +
+      "`checkIn` is what they told you at the end of this workout or in this morning's check-in (how they felt, any pain, a note). If they are sick, put rest first and don't talk about weight. If they were sick or low on energy, acknowledge it warmly, praise them for showing up, and do NOT ask why a lift was lighter: you already know. If they flagged pain, name the area and tell them to go easy on it; if painRepeats shows 3 or more times in 30 days, suggest a physio or doctor. Never diagnose. Respond to anything specific in the note. " +
       "If `drinksLastNight` is set, mention once, without lecturing, that they trained after drinking, and if a lift is in `lighter` that the drinks likely explain it (so don't ask why). " +
       "If a lift is in `lighter` and they didn't explain it in checkIn, ask about it kindly, e.g. \"I noticed you went lighter on Seated Row today. Everything okay?\". If lifts are in `heavier`, call out the best one. " +
       "You are given conclusions that are already worked out. Never compare numbers yourself, never add numbers that are not in the facts, never change a call (up, hold, back_off, ease, push). " +

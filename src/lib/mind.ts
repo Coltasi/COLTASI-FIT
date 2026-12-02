@@ -38,6 +38,7 @@ export const TIMING_LABEL: Record<string, string> = Object.fromEntries(TIMINGS.m
 export type CheckInRow = {
   day: string; mood: number; energy: number; anxiety: number; depression: number; appetite: number; sex_drive: number | null;
   breathwork: boolean; journaling: boolean; side_effects: string[]; notes: string | null;
+  sick?: boolean; pain_areas?: string[]; body_note?: string | null;
 };
 export type StackItem = {
   id: string; name: string; kind: "medication" | "supplement"; dose: number | null; unit: string | null;

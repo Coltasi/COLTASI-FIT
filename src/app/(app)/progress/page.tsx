@@ -25,7 +25,7 @@ export default async function ProgressPage() {
     supabase.from("sessions").select("id", { count: "exact", head: true }).eq("status", "done").gte("session_date", wk),
     getProgram(supabase),
     supabase.from("food_logs").select("day, kcal, protein_g").gte("day", wk).lt("day", today),
-    supabase.from("mind_checkins").select("day, mood").gte("day", wk),
+    supabase.from("mind_checkins").select("day, mood, sick").gte("day", wk),
     supabase.from("sleep_logs").select("night_of, hours").gte("night_of", addDays(wk, -1)),
     supabase.from("coach_reads").select("kind, headline, signals, created_at").order("created_at", { ascending: false }).limit(10),
   ]);
@@ -59,7 +59,9 @@ export default async function ProgressPage() {
   // Rows.
   const splitDays = program.filter((d) => d.program === "split").length || 4;
   const dow = new Date(today + "T12:00:00Z").getUTCDay();
-  const expected = Math.floor((splitDays * dow) / 7);
+  // Days marked sick in the morning check-in don't count against the week.
+  const sickDays = ((moods ?? []) as { day: string; sick: boolean | null }[]).filter((r) => r.sick && r.day <= today).length;
+  const expected = Math.max(0, Math.floor((splitDays * dow) / 7) - sickDays);
   const done = weekDone ?? 0;
   const tK = profile.target_kcal ?? null;
   const full = dayTotals((food ?? []) as { day: string; kcal: number; protein_g: number }[]).filter((d) => d.kcal >= 1000);

@@ -5,6 +5,7 @@ import { SCALES, type CheckInRow, type ScaleKey } from "@/lib/mind";
 import { Scale } from "../mind/checkin/checkin-form";
 import { StackTicks, type TickItem } from "../mind/stack-ticks";
 import { saveMorning } from "./actions";
+import { PAIN_AREAS, PAIN_LABEL, NOTE_MAX } from "@/lib/check-in";
 
 const WAKE = [
   { v: "energetic", l: "Energetic" }, { v: "rested", l: "Rested" }, { v: "groggy", l: "Groggy" },
@@ -35,6 +36,17 @@ export function MorningForm({ night, today, sleep, mind, last, stack, weighDay, 
   const [more, setMore] = useState(false);
   const [breath, setBreath] = useState(mind?.breathwork ?? false);
   const [journal, setJournal] = useState(mind?.journaling ?? false);
+  // Body: only today's answers, never carried over from a previous day.
+  const [sick, setSick] = useState(mind?.sick ?? false);
+  const [pains, setPains] = useState<string[]>(mind?.pain_areas ?? []);
+  const [noPain, setNoPain] = useState(false);
+  const togglePain = (p: string) => { setNoPain(false); setPains((xs) => (xs.includes(p) ? xs.filter((x) => x !== p) : [...xs, p])); };
+  const painNames = pains.filter((p) => p !== "other").map((p) => PAIN_LABEL[p as keyof typeof PAIN_LABEL].toLowerCase());
+  const coachLine = sick
+    ? `Rest today, or keep it very light. Your next session runs lighter${painNames.length ? `, and go easy on anything that loads your ${painNames.join(" or ")}` : ""}. Missed days this week won't count against you.`
+    : pains.length
+      ? `Train if you feel up to it, but go easy on anything that loads your ${painNames.length ? painNames.join(" or ") : "sore spot"}. If it keeps coming back, get it checked.`
+      : null;
   const missing = SCALES.filter((s) => s.k !== "sex_drive" && vals[s.k] == null);
   const step = (d: number) => setHours((h) => Math.min(14, Math.max(0, Math.round((h + d) * 2) / 2)));
   const wakeBtn = (w: (typeof WAKE)[number]) => {
@@ -58,6 +70,8 @@ export function MorningForm({ night, today, sleep, mind, last, stack, weighDay, 
       {SCALES.map((s) => (vals[s.k] != null ? <input key={s.k} type="hidden" name={s.k} value={vals[s.k]!} /> : null))}
       {breath ? <input type="hidden" name="breathwork" value="on" /> : null}
       {journal ? <input type="hidden" name="journaling" value="on" /> : null}
+      {sick ? <input type="hidden" name="sick" value="on" /> : null}
+      {pains.map((p) => <input key={p} type="hidden" name="pain" value={p} />)}
 
       <section className="card" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 14 }}>
         <h2 className="sec" style={{ fontSize: 17 }}>Sleep</h2>
@@ -107,6 +121,30 @@ export function MorningForm({ night, today, sleep, mind, last, stack, weighDay, 
         )) : <p className="cap" style={{ textAlign: "center" }}>These carry over from your last check-in unless you change them.</p>}
       </section>
 
+      <section className="card" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
+        <h2 className="sec" style={{ fontSize: 17 }}>Body</h2>
+        <button type="button" role="switch" aria-checked={sick} onClick={() => setSick(!sick)}
+          style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, minHeight: 56, padding: "0 16px", borderRadius: 14, border: "1px solid var(--line-strong)", background: "#fff", fontSize: 17, fontWeight: 700, color: "var(--navy)", cursor: "pointer", fontFamily: "inherit" }}>
+          <span>Feeling sick</span>
+          <span aria-hidden style={{ width: 50, height: 30, borderRadius: 15, background: sick ? "var(--rust)" : "#d9d5cc", position: "relative", flexShrink: 0, transition: "background .15s" }}>
+            <span style={{ position: "absolute", top: 3, left: sick ? 23 : 3, width: 24, height: 24, borderRadius: "50%", background: "#fff", transition: "left .15s" }} />
+          </span>
+        </button>
+        <p style={{ fontSize: 16, fontWeight: 700, color: "var(--navy)", marginTop: 4 }}>Anything hurting?</p>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+          <button type="button" aria-pressed={noPain && !pains.length} onClick={() => { setPains([]); setNoPain(true); }} style={painChip(noPain && !pains.length)}>None</button>
+          {PAIN_AREAS.map((p) => <button key={p} type="button" aria-pressed={pains.includes(p)} onClick={() => togglePain(p)} style={painChip(pains.includes(p))}>{PAIN_LABEL[p]}</button>)}
+        </div>
+        {sick || pains.length ? (
+          <>
+            <textarea name="body_note" className="fld" maxLength={NOTE_MAX} defaultValue={mind?.body_note ?? ""} placeholder="Note (optional): sinus flare, day 2" aria-label="Note for the Coach" />
+            <div style={{ background: "var(--navy)", color: "#fff", borderRadius: 14, padding: "14px 16px", fontSize: 16, lineHeight: 1.45 }}>
+              <span style={{ fontWeight: 800 }}>Coach: </span>{coachLine}
+            </div>
+          </>
+        ) : null}
+      </section>
+
       {stack.length ? (
         <section className="card" style={{ padding: "14px 16px", display: "flex", flexDirection: "column", gap: 4 }}>
           <h2 className="sec" style={{ fontSize: 17 }}>Supplements</h2>
@@ -134,6 +172,11 @@ export function MorningForm({ night, today, sleep, mind, last, stack, weighDay, 
     </form>
   );
 }
+
+const painChip = (on: boolean): CSSProperties => ({
+  minHeight: 44, padding: "0 14px", borderRadius: 12, fontSize: 16, fontWeight: 700, cursor: "pointer", fontFamily: "inherit",
+  background: on ? "var(--rust)" : "#fff", color: on ? "#fff" : "var(--navy)", border: on ? "1.5px solid var(--rust)" : "1.5px solid var(--line-strong)",
+});
 
 const round: CSSProperties = {
   width: 52, height: 52, borderRadius: "50%", border: "1px solid var(--line-strong)", background: "#fff",

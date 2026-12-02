@@ -10,7 +10,7 @@ export default async function CheckinPage() {
   const night = addDays(today, -1);
   const [{ data: sleep }, { data: rows }, { data: items }, { data: ticks }, { data: wi }] = await Promise.all([
     supabase.from("sleep_logs").select("hours, wake_feeling, flags").eq("night_of", night).maybeSingle(),
-    supabase.from("mind_checkins").select("day, mood, energy, anxiety, depression, appetite, sex_drive, breathwork, journaling, side_effects, notes").order("day", { ascending: false }).limit(2),
+    supabase.from("mind_checkins").select("day, mood, energy, anxiety, depression, appetite, sex_drive, breathwork, journaling, side_effects, notes, sick, pain_areas, body_note").order("day", { ascending: false }).limit(2),
     supabase.from("stack_items").select("id, name, kind, dose, unit, timing, started_on, stopped_on").is("stopped_on", null).order("kind").order("created_at"),
     supabase.from("stack_ticks").select("item_id").eq("day", today),
     supabase.from("weigh_ins").select("measured_on, weight_kg").order("measured_on", { ascending: false }).limit(1),
