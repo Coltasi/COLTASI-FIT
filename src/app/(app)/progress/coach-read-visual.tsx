@@ -10,8 +10,8 @@ export type LiftTile = "up" | "hold" | "down";
 export type RowHref = "/progress/body" | "/progress/lifting" | "/train/history" | "/progress/habits" | "/mind" | "/food?view=week";
 
 /** Progress: the Coach's week as one punchy line, then one tappable row per area (picture + number), then the next move. */
-export function CoachReadVisual({ punch, weekOf, weight, lifts, workouts, sleep, mood, food, next }: {
-  punch: string; weekOf: string;
+export function CoachReadVisual({ punch, weight, lifts, workouts, sleep, mood, food, next }: {
+  punch: string;
   weight: { pts: number[]; label: string; good: boolean | null } | null;
   lifts: LiftTile[];
   workouts: { done: number; of: number; good: boolean };
@@ -27,8 +27,8 @@ export function CoachReadVisual({ punch, weekOf, weight, lifts, workouts, sleep,
   const foodGood = food && food.of ? food.hit >= Math.ceil(food.of * 0.7) : null;
 
   return (
-    <section className="feature" aria-label="Coach this week" style={{ padding: 20, gap: 0, borderRadius: 20 }}>
-      <p className="eyebrow" style={{ display: "flex", alignItems: "center", gap: 8 }}><CoachMark size={22} />Coach · week of {weekOf}</p>
+    <section className="feature clines" aria-label="Coach this week" style={{ padding: 20, gap: 0, borderRadius: 20 }}>
+      <p className="eyebrow" style={{ display: "flex", alignItems: "center", gap: 8 }}><CoachMark size={22} />Coach · this week</p>
       <p className="disp" style={{ fontSize: 28, lineHeight: 1.15, fontWeight: 800, marginTop: 8, marginBottom: 12 }}>{punch}</p>
 
       <Line href="/progress/body" label="Weight" value={weight?.label ?? "–"} tone={weight?.good}>
@@ -39,21 +39,21 @@ export function CoachReadVisual({ punch, weekOf, weight, lifts, workouts, sleep,
       </Line>
       <Line href="/train/history" label="Workouts" value={`${workouts.done} of ${workouts.of}`} tone={workouts.good}>
         <span style={{ display: "flex", gap: 5 }} aria-hidden>
-          {Array.from({ length: workouts.of }, (_, i) => <span key={i} style={{ width: 16, height: 16, borderRadius: 5, background: i < workouts.done ? GOOD : EMPTY }} />)}
+          {Array.from({ length: workouts.of }, (_, i) => <span key={i} style={{ width: 16, height: 16, flexShrink: 0, borderRadius: 5, background: i < workouts.done ? GOOD : EMPTY }} />)}
         </span>
       </Line>
       <Line href="/progress/habits" label="Sleep" value={aSleep != null ? `${aSleep.toFixed(1)} h` : "–"} tone={aSleep == null ? null : aSleep >= 7}>
         {aSleep != null ? <Gauge value={aSleep} max={9} target={7} good={aSleep >= 7} /> : <Muted>Log your sleep</Muted>}
       </Line>
       <Line href="/mind" label="Mood" value={aMood != null ? aMood.toFixed(1) : "–"} tone={aMood == null ? null : aMood >= 6}>
-        <span style={{ display: "flex", gap: 7, alignItems: "center" }} aria-hidden>
+        <span style={{ display: "flex", gap: 5, alignItems: "center" }} aria-hidden>
           {mood.map((x) => (
-            <span key={x.d} style={{ width: 13, height: 13, borderRadius: "50%", background: x.v == null ? "transparent" : x.v >= 6 ? GOOD : BAD, boxShadow: x.v == null ? "inset 0 0 0 1.5px rgba(255,255,255,.3)" : "none" }} />
+            <span key={x.d} style={{ width: 12, height: 12, flexShrink: 0, borderRadius: "50%", background: x.v == null ? "transparent" : x.v >= 6 ? GOOD : BAD, boxShadow: x.v == null ? "inset 0 0 0 1.5px rgba(255,255,255,.3)" : "none" }} />
           ))}
         </span>
       </Line>
       <Line href="/food?view=week" label="Food" value={foodGood == null ? "–" : foodGood ? "✓" : "✗"} tone={foodGood}>
-        <span style={{ fontSize: 16, fontWeight: 600 }}>{food && food.of ? `${food.hit} of ${food.of} days on target` : <Muted>Log full days</Muted>}</span>
+        <span style={{ fontSize: 16, fontWeight: 600 }}>{food && food.of ? `${food.hit} of ${food.of} days` : <Muted>Log full days</Muted>}</span>
       </Line>
 
       {next ? (
@@ -67,11 +67,11 @@ export function CoachReadVisual({ punch, weekOf, weight, lifts, workouts, sleep,
 
 function Line({ href, label, value, tone, children }: { href: RowHref; label: string; value: string; tone: boolean | null | undefined; children: React.ReactNode }) {
   return (
-    <Link prefetch={false} href={href as never} style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 52, padding: "8px 0", borderTop: "1px solid var(--navy-2)", color: "#fff", textDecoration: "none" }}>
-      <span style={{ width: 76, flexShrink: 0, fontSize: 15, color: "var(--on-navy-muted)", fontWeight: 600 }}>{label}</span>
-      <span style={{ flex: 1, minWidth: 0 }}>{children}</span>
-      <span className="num" style={{ fontSize: 17, fontWeight: 800, whiteSpace: "nowrap", color: tone == null ? "#fff" : tone ? GOOD : BAD }}>{value}</span>
-      <IconChevron size={18} stroke="var(--on-navy-muted)" />
+    <Link prefetch={false} href={href as never} className="cline">
+      <span className="cl-l">{label}</span>
+      <span className="cl-v">{children}</span>
+      <span className="num cl-n" style={{ color: tone == null ? "#fff" : tone ? GOOD : BAD }}>{value}</span>
+      <IconChevron size={18} stroke="var(--on-navy-muted)" className="cl-c" />
     </Link>
   );
 }
@@ -95,8 +95,8 @@ function Spark({ pts, color }: { pts: number[]; color: string }) {
   const xy = pts.map((v, i) => [3 + (i * (W - 6)) / (pts.length - 1), 3 + ((max - v) / span) * (H - 6)]);
   const last = xy[xy.length - 1];
   return (
-    <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} aria-hidden>
-      <polyline points={xy.map((p) => p.join(",")).join(" ")} fill="none" stroke={color} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+    <svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" style={{ display: "block", maxWidth: W, overflow: "visible" }} aria-hidden>
+      <polyline points={xy.map((p) => p.join(",")).join(" ")} fill="none" stroke={color} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
       <circle cx={last[0]} cy={last[1]} r={3.5} fill={color} />
     </svg>
   );

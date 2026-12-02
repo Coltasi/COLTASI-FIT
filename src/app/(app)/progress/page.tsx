@@ -2,7 +2,7 @@ import Link from "next/link";
 import { PageHeader } from "@/components/ui";
 import { IconChevron } from "@/components/icons";
 import { getContext, getProgram } from "@/lib/data";
-import { addDays, fmtShort, weekStartOf } from "@/lib/dates";
+import { addDays, weekStartOf } from "@/lib/dates";
 import { signed, unit, w } from "@/lib/units";
 import { onPace, trendRate } from "@/lib/coach";
 import { dayTotals } from "@/lib/energy";
@@ -70,7 +70,6 @@ export default async function ProgressPage() {
 
       <CoachReadVisual
         punch={punch}
-        weekOf={fmtShort(wk)}
         weight={rate != null || pts.length > 1 ? { pts: pts.slice(-12).map((p) => conv(p.weight_kg)), label: latestKg != null ? `${w(latestKg, units)} ${unit(units)}` : rate != null ? `${signed(conv(rate))}/wk` : "–", good: paced } : null}
         lifts={tiles}
         workouts={{ done, of: splitDays, good: done >= expected }}
