@@ -59,6 +59,19 @@ export const needsSupport = (c: Pick<CheckInRow, "notes" | "depression"> | null 
 /** A rough day: mood 4 or under, or low mood 7 or over. */
 export const lowDay = (c: Pick<CheckInRow, "mood" | "depression">) => c.mood <= 4 || c.depression >= 7;
 
+/** The evening check-in: four taps, no typing. Three yes/no questions and one three-way. */
+export const EVENING_YN = [
+  { k: "enjoyed", q: "Enjoyed something today?" },
+  { k: "connected", q: "Real connection with someone?" },
+  { k: "spoke_up", q: "Spoke up for what you wanted?" },
+] as const;
+export type EveningYN = (typeof EVENING_YN)[number]["k"];
+export const STRESS = [
+  { v: "badly", l: "Badly" }, { v: "ok", l: "OK" }, { v: "well", l: "Well" },
+] as const;
+export type Stress = (typeof STRESS)[number]["v"];
+export type EveningRow = { day: string; enjoyed: boolean | null; connected: boolean | null; spoke_up: boolean | null; stress: Stress | null };
+
 /** What the Coach knows from Mind. Scores only: private notes and medication names never leave the app this way. */
 export type MindSignal = {
   checkIns7: number;
@@ -70,19 +83,31 @@ export type MindSignal = {
   support: boolean;
   /** Supplements started in the last 3 weeks (creatine shifts water weight; the Coach warns about the scale). */
   newSupplements: { name: string; since: string; creatine: boolean }[];
+  /** Evening check-ins in the last 7 days: how many logged, and how many yeses / bad-stress days. */
+  evening: { logged: number; enjoyed: number; connected: number; spokeUp: number; stressBadly: number } | null;
 };
 
 const avg = (xs: number[]) => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10 : null);
 
 export async function mindSignal(supabase: Supa, today: string): Promise<MindSignal | null> {
-  const [{ data: rows }, { data: items }] = await Promise.all([
+  const [{ data: rows }, { data: items }, { data: eves }] = await Promise.all([
     supabase.from("mind_checkins").select("day, mood, energy, anxiety, depression, notes").gte("day", addDays(today, -13)).lte("day", today).order("day", { ascending: false }),
     supabase.from("stack_items").select("name, kind, started_on, stopped_on").eq("kind", "supplement").gte("started_on", addDays(today, -21)).is("stopped_on", null),
+    // Fails soft: if the evening table isn't there yet, the Coach just doesn't see it.
+    supabase.from("mind_evenings").select("day, enjoyed, connected, spoke_up, stress").gt("day", addDays(today, -7)).lte("day", today),
   ]);
+  const ev = (eves ?? []) as EveningRow[];
+  const evening = ev.length ? {
+    logged: ev.length,
+    enjoyed: ev.filter((e) => e.enjoyed).length,
+    connected: ev.filter((e) => e.connected).length,
+    spokeUp: ev.filter((e) => e.spoke_up).length,
+    stressBadly: ev.filter((e) => e.stress === "badly").length,
+  } : null;
   const cs = (rows ?? []) as (Pick<CheckInRow, "day" | "mood" | "energy" | "anxiety" | "depression" | "notes">)[];
   const newSupplements = ((items ?? []) as { name: string; started_on: string }[])
     .map((i) => ({ name: i.name, since: i.started_on, creatine: /creatin/i.test(i.name) }));
-  if (!cs.length && !newSupplements.length) return null;
+  if (!cs.length && !newSupplements.length && !evening) return null;
   const wk = cs.filter((c) => c.day > addDays(today, -7));
   const prev = cs.filter((c) => c.day <= addDays(today, -7));
   let lowStreak = 0;
@@ -95,5 +120,6 @@ export async function mindSignal(supabase: Supa, today: string): Promise<MindSig
     lowStreak,
     support: !!latest && latest.day >= addDays(today, -1) && needsSupport(latest),
     newSupplements,
+    evening,
   };
 }

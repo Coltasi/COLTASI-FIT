@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { currentUser } from "@/lib/supabase/user";
 import { getContext } from "@/lib/data";
-import { SCALES, SIDE_EFFECTS, TIMINGS, needsSupport } from "@/lib/mind";
+import { SCALES, SIDE_EFFECTS, STRESS, TIMINGS, needsSupport } from "@/lib/mind";
 
 const scale = (fd: FormData, k: string) => {
   const n = Math.round(Number(fd.get(k)));
@@ -95,4 +95,18 @@ export async function stopItem(fd: FormData) {
   await supabase.from("stack_items").update(restart ? { stopped_on: null } : { stopped_on: today }).eq("id", id);
   revalidatePath("/mind");
   redirect("/mind/stack");
+}
+
+/** One tap on the evening check-in saves that one answer. Tapping the chosen answer again clears it. */
+export async function saveEvening(day: string, field: "enjoyed" | "connected" | "spoke_up" | "stress", value: boolean | string | null) {
+  const supabase = await createClient();
+  const user = await currentUser(supabase);
+  if (!user) redirect("/login");
+  const { today } = await getContext();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day > today) return;
+  if (!["enjoyed", "connected", "spoke_up", "stress"].includes(field)) return;
+  if (field === "stress") { if (value !== null && !STRESS.some((s) => s.v === value)) return; }
+  else if (value !== null && typeof value !== "boolean") return;
+  await supabase.from("mind_evenings").upsert({ day, [field]: value, updated_at: new Date().toISOString() }, { onConflict: "user_id,day" });
+  revalidatePath("/mind");
 }

@@ -57,7 +57,7 @@ async function buildFor(userId: string, monday: string) {
   const histStart = addDays(monday, -90);
   const fourWkStart = addDays(monday, -21);
 
-  const [sessQ, sleepQ, stepQ, weighQ, scanQ, coachQ, mindQ] = await Promise.all([
+  const [sessQ, sleepQ, stepQ, weighQ, scanQ, coachQ, mindQ, eveQ] = await Promise.all([
     admin.from("sessions").select("id, kind, title, session_date, status")
       .eq("user_id", userId).gte("session_date", histStart).lte("session_date", sunday).order("session_date"),
     admin.from("sleep_logs").select("night_of, hours, wake_feeling")
@@ -68,6 +68,7 @@ async function buildFor(userId: string, monday: string) {
     admin.from("coach_reads").select("next_session, created_at").eq("user_id", userId).order("created_at", { ascending: false }).limit(1),
     // Mind: scores only. Medication, side effects and notes never go in the email.
     admin.from("mind_checkins").select("day, mood, energy, anxiety").eq("user_id", userId).gte("day", addDays(monday, -7)).lte("day", sunday),
+    admin.from("mind_evenings").select("day, enjoyed, connected, spoke_up, stress").eq("user_id", userId).gte("day", monday).lte("day", sunday),
   ]);
   const sessions = (sessQ.data ?? []).filter((s) => s.status === "done");
   const ids = sessions.map((s) => s.id);
@@ -176,13 +177,27 @@ async function buildFor(userId: string, monday: string) {
     byDay: Array.from({ length: 7 }, (_, i) => mindWeek.find((m) => m.day === addDays(monday, i))?.mood ?? null),
   } : null;
 
+  // Evening check-in: counts only, never a score. Plus one pattern: mood on training days vs rest days.
+  const eves = (eveQ.data ?? []) as { day: string; enjoyed: boolean | null; connected: boolean | null; spoke_up: boolean | null; stress: string | null }[];
+  const trainedDays = new Set(sessions.map((x) => x.session_date));
+  const moodTrain = mindWeek.filter((m) => trainedDays.has(m.day)).map((m) => m.mood);
+  const moodRest = mindWeek.filter((m) => !trainedDays.has(m.day)).map((m) => m.mood);
+  const evening = eves.length ? {
+    days: eves.length,
+    enjoyed: eves.filter((e) => e.enjoyed).length,
+    connected: eves.filter((e) => e.connected).length,
+    spokeUp: eves.filter((e) => e.spoke_up).length,
+    stressWell: eves.filter((e) => e.stress === "well").length,
+  } : null;
+  const moodSplit = moodTrain.length >= 2 && moodRest.length >= 2 ? { train: avgOf(moodTrain)!, rest: avgOf(moodRest)! } : null;
+
   // Next split day, from the latest Coach read.
   const nextLine = (coachQ.data?.[0]?.next_session ?? "").split("\n")[0].trim();
   const nextUp = nextLine.startsWith("Next up:") ? nextLine.replace(/^Next up:\s*/, "").replace(/\.$/, "") : null;
 
   return {
     monday, sunday, thisWeek, lastWeek, volThis, volLast, ups, downs, news, owed,
-    sleepWeek, avgSleep, avgSleepLast, shortNights, logged, roughMornings, weeks, avgSteps, avgStepsLast, stepDays, latestW, prevW, weighedThisWeek, nextUp, mind,
+    sleepWeek, avgSleep, avgSleepLast, shortNights, logged, roughMornings, weeks, avgSteps, avgStepsLast, stepDays, latestW, prevW, weighedThisWeek, nextUp, mind, evening, moodSplit,
   };
 }
 
@@ -289,9 +304,18 @@ function moodChart(d: Awaited<ReturnType<typeof buildFor>>) {
     },
   }, 520, 160);
 }
+function eveningLines(d: Awaited<ReturnType<typeof buildFor>>) {
+  const e = d.evening, ms = d.moodSplit;
+  const lines: string[] = [];
+  if (e) lines.push(`Evenings (${e.days} logged): enjoyed something ${e.enjoyed}, real connection ${e.connected}, spoke up ${e.spokeUp}, handled stress well ${e.stressWell}.`);
+  if (ms) lines.push(ms.train > ms.rest ? `Mood ran higher on training days (${ms.train} vs ${ms.rest}).` : ms.train < ms.rest ? `Mood ran higher on rest days (${ms.rest} vs ${ms.train}).` : `Mood was the same on training and rest days.`);
+  return lines;
+}
 function mindBlock(d: Awaited<ReturnType<typeof buildFor>>) {
   const m = d.mind;
-  if (!m) return "";
+  const ev = eveningLines(d);
+  const evHtml = ev.length ? `<div style="font-size:13px;color:${C.navy};margin-top:10px;padding:0 4px;line-height:1.5;">${ev.join("<br>")}</div>` : "";
+  if (!m) return ev.length ? `<tr><td style="padding:20px 20px 0;"><div style="font-size:14px;font-weight:700;color:${C.navy};padding:0 4px;">Mind this week</div>${evHtml}</td></tr>` : "";
   const md = m.moodLast != null ? delta(r1(m.mood! - m.moodLast)) : { t: `${m.days}/7 days logged`, c: C.stone };
   return `<tr><td style="padding:20px 20px 0;">
 <div style="font-size:14px;font-weight:700;color:${C.navy};padding:0 4px;">Mind this week</div>
@@ -302,6 +326,7 @@ ${statCell("Anxiety", `${m.anxiety}/10`, "lower is better", C.stone, "34%")}
 </tr></table>
 <div style="font-size:11px;color:${C.stone};margin-top:6px;padding:0 4px;">Mood by day · green = 6 or more · grey = no check-in</div>
 <img src="${moodChart(d)}" width="512" alt="Mood each day this week, out of 10" style="display:block;width:100%;max-width:512px;height:auto;margin-top:6px;border:0;">
+${evHtml}
 </td></tr>`;
 }
 
@@ -408,7 +433,7 @@ ${mindBlock(d)}
   const text = [
     `${test ? "[Test] " : ""}Coltasi Fit, week of ${range}`, headline(d), "",
     `Workouts: ${n} (${wDelta.t})`, `Avg sleep: ${d.avgSleep != null ? r1(d.avgSleep) + "h" : "not logged"}`,
-    `Weight: ${wtVal}`, ...(d.mind ? [`Mood: ${d.mind.mood}/10 (energy ${d.mind.energy}, anxiety ${d.mind.anxiety})`] : []), "", "This week, focus on:", ...recs.map((r, i) => `${i + 1}. ${r}`), "", APP,
+    `Weight: ${wtVal}`, ...(d.mind ? [`Mood: ${d.mind.mood}/10 (energy ${d.mind.energy}, anxiety ${d.mind.anxiety})`] : []), ...eveningLines(d), "", "This week, focus on:", ...recs.map((r, i) => `${i + 1}. ${r}`), "", APP,
   ].join("\n");
   return { html, text, subject: `${test ? "[Test] " : ""}Your week: ${headline(d)}` };
 }

@@ -35,11 +35,12 @@ function addDays(iso: string, n: number) {
 const toMin = (t: string) => { const [h, m] = t.split(":"); return Number(h) * 60 + Number(m); };
 const due = (now: number, at: number) => now >= at && now < at + CATCH_UP_MIN;
 
-type Kind = "sleep" | "weigh_in" | "weigh_in_nudge";
+type Kind = "sleep" | "weigh_in" | "weigh_in_nudge" | "evening";
 const MESSAGES: Record<Kind, { title: string; body: string; url: string }> = {
   sleep: { title: "Log last night's sleep", body: "Ten seconds: hours and how you woke up.", url: "/sleep" },
   weigh_in: { title: "Weigh-in day", body: "Before you eat or drink: step on the scale, then log it.", url: "/progress" },
   weigh_in_nudge: { title: "No weigh-in logged this week", body: "Log it now so the trend stays honest.", url: "/progress" },
+  evening: { title: "Evening check-in", body: "Four taps: how did today go?", url: "/mind" },
 };
 
 type Sub = { id: string; user_id: string; endpoint: string; p256dh: string; auth: string };
@@ -92,7 +93,7 @@ Deno.serve(async (req) => {
 
     const { data: profiles } = await admin
       .from("profiles")
-      .select("id, notify_sleep, sleep_time, notify_weigh_in, weigh_in_time")
+      .select("id, notify_sleep, sleep_time, notify_weigh_in, weigh_in_time, notify_evening, evening_time")
       .in("id", [...byUser.keys()]);
 
     const sent: string[] = [];
@@ -109,10 +110,14 @@ Deno.serve(async (req) => {
         // Three a week (Mon, Wed, Fri) so the food log can measure TDEE from a real trend.
         if (dow === "Mon" || dow === "Wed" || dow === "Fri") kinds.push("weigh_in");
       }
+      if (p.notify_evening && due(minutes, toMin(p.evening_time))) kinds.push("evening");
 
       for (const kind of kinds) {
         // Skip when already logged.
-        if (kind === "sleep") {
+        if (kind === "evening") {
+          const { data } = await admin.from("mind_evenings").select("day").eq("user_id", p.id).eq("day", date).maybeSingle();
+          if (data) continue;
+        } else if (kind === "sleep") {
           const { data } = await admin.from("sleep_logs").select("id").eq("user_id", p.id).eq("night_of", addDays(date, -1)).maybeSingle();
           if (data) continue;
         } else {
@@ -133,7 +138,7 @@ Deno.serve(async (req) => {
         if (!claimed?.length) continue;
 
         const m = MESSAGES[kind];
-        const payload = JSON.stringify({ ...m, tag: kind.startsWith("weigh") ? "weigh-in" : "sleep" });
+        const payload = JSON.stringify({ ...m, tag: kind.startsWith("weigh") ? "weigh-in" : kind });
         const r = await sendToDevices(userSubs, payload);
         if (r.ok === 0) {
           // Nothing reached a device: release the claim so it isn't recorded as sent

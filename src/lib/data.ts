@@ -18,6 +18,7 @@ export type Profile = {
   protein_g: number | null; carbs_g: number | null; fat_g: number | null; kettlebells_kg: number[];
   notify_weigh_in: boolean; weigh_in_time: string; notify_workout: boolean; workout_time: string;
   notify_sleep: boolean; sleep_time: string;
+  notify_evening?: boolean; evening_time?: string;
 };
 
 /**

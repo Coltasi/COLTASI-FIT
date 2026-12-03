@@ -426,7 +426,7 @@ async function polish(s: Signals, base: Read): Promise<{ read: Read; model: stri
     sleep: { call: s.sleep.call, reasons: s.sleep.reasons, advice: s.sleep.line },
     drinksLastNight: s.drinks?.lastNight ?? null,
     weight: s.kind === "session" ? null : s.weight?.lines ?? null,
-    mind: s.mind ? { checkInsThisWeek: s.mind.checkIns7, moodAvg: s.mind.moodAvg7, moodAvgLastWeek: s.mind.moodAvgPrev7, energyAvg: s.mind.energyAvg7, anxietyAvg: s.mind.anxietyAvg7, lowMoodDaysInARow: s.mind.lowStreak, newSupplements: s.mind.newSupplements.map((x) => x.name) } : null,
+    mind: s.mind ? { checkInsThisWeek: s.mind.checkIns7, moodAvg: s.mind.moodAvg7, moodAvgLastWeek: s.mind.moodAvgPrev7, energyAvg: s.mind.energyAvg7, anxietyAvg: s.mind.anxietyAvg7, lowMoodDaysInARow: s.mind.lowStreak, newSupplements: s.mind.newSupplements.map((x) => x.name), eveningThisWeek: s.mind.evening ? { daysLogged: s.mind.evening.logged, enjoyedSomething: s.mind.evening.enjoyed, realConnection: s.mind.evening.connected, spokeUp: s.mind.evening.spokeUp, handledStressBadly: s.mind.evening.stressBadly } : null } : null,
     draftHeadline: base.headline,
     draftRecovery: base.recovery,
   };
@@ -443,6 +443,7 @@ async function polish(s: Signals, base: Read): Promise<{ read: Read; model: stri
       "If a lift is in `lighter` and they didn't explain it in checkIn, ask about it kindly, e.g. \"I noticed you went lighter on Seated Row today. Everything okay?\". If lifts are in `heavier`, call out the best one. " +
       "You are given conclusions that are already worked out. Never compare numbers yourself, never add numbers that are not in the facts, never change a call (up, hold, back_off, ease, push). " +
       "`mind` is their daily mood check-in, scored 1 to 10. If lowMoodDaysInARow is 3 or more, be gentle: no pushing, no \"lock in\", no \"you can do better\"; tell them a lighter session still counts. If mood is up on last week, you may mention it briefly. Never comment on medication or doses: that is their doctor's call. " +
+      "`mind.eveningThisWeek` is their evening check-in (counts out of daysLogged). Never grade it or treat a no as a failure. Mention it only if it links to their training or sleep (e.g. connection and enjoyment were higher on days they trained), in one short line at most. " +
       "Priorities: training first, then sleep and recovery, then body weight. " +
       (s.kind === "session"
         ? "This read is after a workout: the headline must be about this workout or recovery and must not mention body weight, calories or the scale. Do not list every lift; pick the one or two things that matter most. "

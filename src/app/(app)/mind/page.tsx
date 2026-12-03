@@ -2,7 +2,8 @@ import Link from "next/link";
 import { BackHeader } from "@/components/ui";
 import { getContext } from "@/lib/data";
 import { addDays, fmtLong } from "@/lib/dates";
-import { TIMING_LABEL, doseText, needsSupport, lowDay, tone, type CheckInRow, type ScaleKey, type StackItem } from "@/lib/mind";
+import { TIMING_LABEL, doseText, needsSupport, lowDay, tone, type CheckInRow, type EveningRow, type ScaleKey, type StackItem } from "@/lib/mind";
+import { EveningCard } from "./evening-card";
 import { MindChart, type MindDay } from "./mind-chart";
 import { StackTicks } from "./stack-ticks";
 import { SupportCard } from "./support-card";
@@ -10,11 +11,20 @@ import { SupportCard } from "./support-card";
 export default async function MindPage({ searchParams }: { searchParams: Promise<{ saved?: string; support?: string }> }) {
   const { supabase, today } = await getContext();
   const sp = await searchParams;
-  const [{ data: rows }, { data: items }, { data: ticks }] = await Promise.all([
+  const [{ data: rows }, { data: items }, { data: ticks }, { data: eves }] = await Promise.all([
     supabase.from("mind_checkins").select("day, mood, energy, anxiety, depression, appetite, sex_drive, breathwork, journaling, side_effects, notes").gte("day", addDays(today, -730)).order("day"),
     supabase.from("stack_items").select("id, name, kind, dose, unit, timing, started_on, stopped_on").is("stopped_on", null).order("kind").order("created_at"),
     supabase.from("stack_ticks").select("item_id").eq("day", today),
+    supabase.from("mind_evenings").select("day, enjoyed, connected, spoke_up, stress").gt("day", addDays(today, -7)).lte("day", today),
   ]);
+  const evenings = (eves ?? []) as EveningRow[];
+  const eveningWeek = {
+    logged: evenings.length,
+    enjoyed: evenings.filter((e) => e.enjoyed).length,
+    connected: evenings.filter((e) => e.connected).length,
+    spoke_up: evenings.filter((e) => e.spoke_up).length,
+    stressWell: evenings.filter((e) => e.stress === "well").length,
+  };
   const checkIns = (rows ?? []) as CheckInRow[];
   const todays = checkIns.find((c) => c.day === today) ?? null;
   const last7 = checkIns.filter((c) => c.day > addDays(today, -7));
@@ -60,6 +70,8 @@ export default async function MindPage({ searchParams }: { searchParams: Promise
           <Link prefetch={false} href="/mind/checkin" className="btn">Start check-in</Link>
         </section>
       )}
+
+      <EveningCard day={today} row={evenings.find((e) => e.day === today) ?? null} week={eveningWeek} />
 
       <section className="card" style={{ padding: 16, display: "grid", gap: 6 }} aria-label="Today's stack">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
