@@ -3,8 +3,7 @@ import { CoachMark, PageHeader } from "@/components/ui";
 import { TodayLog } from "./today-log";
 import { StoicCard } from "./stoic-card";
 import { stoicFor } from "@/lib/stoic";
-import { EveningCard } from "./mind/evening-card";
-import { EVENING_COLS, eveningWeek as weekOf, type EveningRow } from "@/lib/mind";
+import { EVENING_COLS, eveningDone, type EveningRow } from "@/lib/mind";
 import { InstallCard } from "@/components/install-card";
 import { IconChevron, IconFlame } from "@/components/icons";
 import { getContext, getProgram, getWeekState } from "@/lib/data";
@@ -58,8 +57,9 @@ export default async function OverviewPage() {
   const evenings = (eveRows ?? []) as EveningRow[];
   const eveToday = evenings.find((e) => e.day === today) ?? null;
   const localHour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", hourCycle: "h23" }).format(new Date()));
-  const showEvening = localHour >= 17;
-  const eveningWeek = weekOf(evenings);
+  // After 17:00 the Check-in button on Today opens the evening check-in instead of the morning one.
+  const evening = localHour >= 17;
+  const eveDone = eveningDone(eveToday);
   const food = (foodRows ?? []) as { kcal: number; protein_g: Num }[];
   const foodKcal = food.reduce((s, r) => s + Number(r.kcal), 0);
   const foodProtein = food.reduce((s, r) => s + Number(r.protein_g), 0);
@@ -203,12 +203,12 @@ export default async function OverviewPage() {
         </section>
       ) : null}
 
-      {showEvening ? <EveningCard day={today} row={eveToday} week={eveningWeek} /> : null}
-
       <TodayLog day={lastScanDay}
         food={{ done: false, due: false, status: foodKcal ? `${Math.round(foodKcal).toLocaleString("en-US")} kcal` : "Nothing yet" }}
         body={{ done: weighedToday, due: weighDay && !weighedToday, status: weighedToday ? `${Number(wi!.weight_kg)} kg` : weighDay ? "Due" : "Weigh or scan" }}
-        checkin={{ done: allCheck, due: !allCheck, status: allCheck ? "Done" : `${checkLeft.filter((c) => c !== "weigh-in").length} left` }}
+        checkin={evening
+          ? { done: eveDone, due: !eveDone, status: eveDone ? "Done" : "Evening", href: "/mind#evening" }
+          : { done: allCheck, due: !allCheck, status: allCheck ? "Done" : `${checkLeft.filter((c) => c !== "weigh-in").length} left`, href: "/checkin" }}
         steps={{ done: (steps ?? 0) >= 10000, due: false, status: steps ? `${(steps / 1000).toFixed(1)}k` : "Add" }} />
 
       <section className="feature" aria-label="Today's workout" style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: "14px 14px 14px 18px", borderRadius: 18 }}>
