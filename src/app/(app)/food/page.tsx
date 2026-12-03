@@ -114,6 +114,11 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
         </>
       ) : (
       <>
+      <Link prefetch={false} href={`/food/add${day === today ? "" : `?day=${day}`}`} className="btn"
+        style={{ height: 60, borderRadius: 16, fontSize: 18, boxShadow: "0 6px 16px rgba(180,72,36,.28)" }}>
+        <IconPlus size={22} />Add food
+      </Link>
+
       <section className="feature" aria-label="Calories and macros" style={{ padding: 20, gap: 16, borderRadius: 20 }}>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
           <div>
@@ -162,11 +167,6 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
           ))}
         </div>
       </section>
-
-      <Link prefetch={false} href={`/food/add${day === today ? "" : `?day=${day}`}`} className="btn"
-        style={{ height: 60, borderRadius: 16, fontSize: 18, boxShadow: "0 6px 16px rgba(180,72,36,.28)" }}>
-        <IconPlus size={22} />Add food
-      </Link>
 
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         <details className="card" style={dropCard}>

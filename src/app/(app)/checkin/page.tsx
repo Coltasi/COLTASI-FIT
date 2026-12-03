@@ -8,12 +8,11 @@ import { MorningForm } from "./morning-form";
 export default async function CheckinPage() {
   const { supabase, today } = await getContext();
   const night = addDays(today, -1);
-  const [{ data: sleep }, { data: rows }, { data: items }, { data: ticks }, { data: wi }] = await Promise.all([
+  const [{ data: sleep }, { data: rows }, { data: items }, { data: ticks }] = await Promise.all([
     supabase.from("sleep_logs").select("hours, wake_feeling, flags").eq("night_of", night).maybeSingle(),
     supabase.from("mind_checkins").select("day, mood, energy, anxiety, depression, appetite, sex_drive, breathwork, journaling, side_effects, notes, sick, pain_areas, body_note").order("day", { ascending: false }).limit(2),
     supabase.from("stack_items").select("id, name, kind, dose, unit, timing, started_on, stopped_on").is("stopped_on", null).order("kind").order("created_at"),
     supabase.from("stack_ticks").select("item_id").eq("day", today),
-    supabase.from("weigh_ins").select("measured_on, weight_kg").order("measured_on", { ascending: false }).limit(1),
   ]);
   const checks = (rows ?? []) as CheckInRow[];
   const todays = checks.find((c) => c.day === today) ?? null;
@@ -23,8 +22,6 @@ export default async function CheckinPage() {
     id: i.id, name: i.name, kind: i.kind, done: done.has(i.id), timing: i.timing,
     sub: [doseText(i), i.timing ? TIMING_LABEL[i.timing]?.toLowerCase() : null].filter(Boolean).join(" · "),
   }));
-  const dow = new Date(today + "T12:00:00Z").getUTCDay();
-  const lastWi = wi?.[0] as { measured_on: string; weight_kg: number } | undefined;
   const dateLabel = `${new Date(today + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" })} ${today.slice(5, 7)}-${today.slice(8, 10)}-${today.slice(0, 4)}`;
 
   return (
@@ -43,9 +40,6 @@ export default async function CheckinPage() {
         mind={todays}
         last={last}
         stack={stack}
-        weighDay={dow === 1 || dow === 3 || dow === 5}
-        weighedToday={lastWi?.measured_on === today ? Number(lastWi.weight_kg) : null}
-        lastKg={lastWi ? Number(lastWi.weight_kg) : null}
       />
     </main>
   );

@@ -21,7 +21,7 @@ export function TodayLog({ food, body, checkin, steps, day }: { food: Btn; body:
       {bodyOpen ? (
         <Sheet title="Body" onClose={() => setBodyOpen(false)}>
           <div className="navlist">
-            <Link prefetch={false} href="/checkin#weigh-in" className="navbtn" onClick={() => setBodyOpen(false)}>
+            <Link prefetch={false} href="/progress/body#weigh-in" className="navbtn" onClick={() => setBodyOpen(false)}>
               <IconScale size={24} />
               <span style={{ flex: 1 }}><span className="t" style={{ display: "block" }}>Weigh-in</span><span className="s" style={{ display: "block" }}>Type your weight{body.due ? " · due today" : ""}</span></span>
             </Link>

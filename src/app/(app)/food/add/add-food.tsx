@@ -36,6 +36,8 @@ export function AddFood({ day, back, saved }: { day: string; back: string; saved
   // Saved foods: type to filter; with no search, the 8 most recently used show and the rest are one tap away.
   const [q, setQ] = useState("");
   const [showAll, setShowAll] = useState(false);
+  // The saved list starts folded away; the search box always shows, and searching opens the matches.
+  const [open, setOpen] = useState(false);
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const shown = words.length ? saved.filter((f) => words.every((w) => f.name.toLowerCase().includes(w))) : showAll ? saved : saved.slice(0, 8);
   const [, startTransition] = useTransition();
@@ -181,17 +183,32 @@ export function AddFood({ day, back, saved }: { day: string; back: string; saved
         </button>
       </div>
 
+      {busy === "estimate" ? (
+        <div className="card cream" style={{ padding: "12px 14px", display: "flex", alignItems: "center", gap: 10 }} role="status">
+          <CoachMark /><span style={{ fontSize: 15, fontWeight: 600 }}>Estimating…</span>
+        </div>
+      ) : null}
+      {err ? <p className="err">{err}</p> : null}
+
+      {draft ? (
+        <Portion draft={draft} onChange={setDraft} saveIt={saveIt} onSaveIt={setSaveIt} busy={busy === "log"} onSubmit={submit} />
+      ) : null}
+
       <section className="card" aria-label="Saved foods" style={{ padding: 0 }}>
         <div style={{ padding: 16, display: "grid", gap: 10 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
+          <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open}
+            style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, background: "none", border: 0, padding: 0, cursor: "pointer", font: "inherit", color: "inherit", textAlign: "left", minHeight: 44 }}>
             <span className="sec">Saved foods</span>
-            <span className="cap">{saved.length ? `${saved.length} saved` : "None yet"}</span>
-          </div>
+            <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <span className="cap">{saved.length ? `${saved.length} saved` : "None yet"}</span>
+              <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--ember-text)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ transform: open ? "rotate(180deg)" : undefined, transition: "transform .15s" }}><path d="m6 9 6 6 6-6" /></svg>
+            </span>
+          </button>
           {saved.length ? (
             <input className="fld" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search saved foods" aria-label="Search saved foods" />
           ) : null}
         </div>
-        <div style={{ padding: "0 16px 12px", borderTop: "1px solid var(--line-soft)" }}>
+        {open || q.trim() ? <div style={{ padding: "0 16px 12px", borderTop: "1px solid var(--line-soft)" }}>
           {shown.length ? (
             <div className="list">
               {shown.map((s) => {
@@ -229,19 +246,8 @@ export function AddFood({ day, back, saved }: { day: string; back: string; saved
               <button type="button" onClick={() => setManage((m) => !m)} className="pill">{manage ? "Done removing" : "Remove saved foods"}</button>
             </div>
           ) : null}
-        </div>
+        </div> : null}
       </section>
-
-      {busy === "estimate" ? (
-        <div className="card cream" style={{ padding: "12px 14px", display: "flex", alignItems: "center", gap: 10 }} role="status">
-          <CoachMark /><span style={{ fontSize: 15, fontWeight: 600 }}>Estimating…</span>
-        </div>
-      ) : null}
-      {err ? <p className="err">{err}</p> : null}
-
-      {draft ? (
-        <Portion draft={draft} onChange={setDraft} saveIt={saveIt} onSaveIt={setSaveIt} busy={busy === "log"} onSubmit={submit} />
-      ) : null}
 
       {added.length && !draft ? (
         <div className="dock">
