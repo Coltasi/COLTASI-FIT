@@ -17,12 +17,11 @@ const FLAGS = [
 ];
 const FRONT: ScaleKey[] = ["mood", "energy", "anxiety"];
 
-/** Sleep, weigh-in, how you feel, supplements and habits on one screen with one Save. */
-export function MorningForm({ night, today, sleep, mind, last, stack, weighDay, weighedToday, lastKg }: {
+/** Sleep, how you feel, body, supplements and habits on one screen with one Save. Weigh-ins live on Progress → Body. */
+export function MorningForm({ night, today, sleep, mind, last, stack }: {
   night: string; today: string;
   sleep: { hours: number; wake_feeling: string | null; flags: string[] } | null;
   mind: CheckInRow | null; last: CheckInRow | null; stack: TickItem[];
-  weighDay: boolean; weighedToday: number | null; lastKg: number | null;
 }) {
   const [state, action, pending] = useActionState(saveMorning, { error: null as string | null });
   const [hours, setHours] = useState(sleep?.hours ?? 7.5);
@@ -94,18 +93,6 @@ export function MorningForm({ night, today, sleep, mind, last, stack, weighDay, 
             })}
           </div>
         ) : null}
-      </section>
-
-      <section id="weigh-in" className="card" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 10 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
-          <h2 className="sec" style={{ fontSize: 17 }}>Weigh-in</h2>
-          <span className="cap">{weighedToday != null ? `Logged ${weighedToday} kg` : weighDay ? "Today's a weigh-in day" : "Optional today"}</span>
-        </div>
-        <label style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <span className="sr-only">Weight in kg</span>
-          <input name="weight_kg" className="fld" inputMode="decimal" placeholder={lastKg ? String(lastKg) : "Weight"} defaultValue={weighedToday ?? ""} />
-          <span style={{ fontSize: 16, fontWeight: 700 }}>kg</span>
-        </label>
       </section>
 
       <section className="card" style={{ padding: "14px 16px", display: "flex", flexDirection: "column", gap: 6 }}>

@@ -21,7 +21,7 @@ const LOG: { href: string; title: string; sub: string; icon: ReactNode; hero?: b
   { href: "/food/add", title: "Food", sub: "Photo, search or saved", icon: <IconFood size={22} />, hero: true },
   { href: "/train", title: "Workout", sub: "Start or resume", icon: <IconKettlebell size={22} /> },
   { href: "/checkin", title: "Check-in", sub: "Sleep, mood, supplements", icon: <IconSun size={22} /> },
-  { href: "/checkin#weigh-in", title: "Weigh-in", sub: "Mon, Wed, Fri", icon: <IconBolt size={22} /> },
+  { href: "/progress/body#weigh-in", title: "Weigh-in", sub: "Mon, Wed, Fri", icon: <IconBolt size={22} /> },
   { href: "/progress/scan", title: "Tanita scan", sub: "Photo of the screen", icon: <IconCamera size={22} /> },
   { href: "/steps", title: "Steps", sub: "Today's total", icon: <IconTrend size={22} /> },
   { href: "/sleep", title: "Sleep only", sub: "Last night", icon: <IconMoon size={22} /> },

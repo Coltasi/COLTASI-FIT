@@ -15,7 +15,7 @@ export function WeighInForm({ units, today, placeholder, due, label }: {
   }, { error: null });
 
   return (
-    <form action={action} className="card" style={{ padding: "16px 18px", border: due ? "2px solid var(--rust)" : undefined }}>
+    <form id="weigh-in" action={action} className="card" style={{ padding: "16px 18px", scrollMarginTop: 16, border: due ? "2px solid var(--rust)" : undefined }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
         <p className="sec" style={{ color: due ? "var(--rust)" : undefined }}>Weigh-in</p>
         <p className="cap">{label}</p>
