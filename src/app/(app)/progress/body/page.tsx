@@ -70,6 +70,15 @@ export default async function BodyPage() {
   const GOOD = "#4fc59f", BAD = "#f08a7a";
   const totalGood = goingRight(total);
 
+  // Trend line: the last 8 weeks of weights (one per day, weigh-in wins over a scan), against the target pace from the first point.
+  const byDay = new Map<string, number>();
+  for (const p of series) if (p.d >= addDays(today, -56) && (!byDay.has(p.d) || p.src === "weigh-in")) byDay.set(p.d, p.kg);
+  const trend = [...byDay].sort(([a], [b]) => (a < b ? -1 : 1)).map(([d, kg]) => ({ d, kg }));
+  const fmtRate = (v: number) => `${Math.abs(Math.round(conv(v) * 10) / 10)} ${unit(units)} a week`;
+  const paceLine = rate == null
+    ? "A few more weigh-ins and your weekly rate shows here."
+    : `${rate === 0 ? "Holding steady" : `${rate < 0 ? "Losing" : "Gaining"} ${fmtRate(rate)}`}.${target != null && target !== 0 ? ` Target is ${Math.abs(Math.round(conv(target) * 10) / 10)}.` : ""}`;
+
   return (
     <main className="screen" style={{ gap: 22 }}>
       <BackHeader href="/progress" label="Progress" eyebrow={phase ? `Phase: ${phase}` : undefined} title="Body" />
@@ -80,26 +89,21 @@ export default async function BodyPage() {
           <p className="eyebrow">Current weight</p>
           <p className="feature-title" style={{ fontSize: 40 }}>{w(latest.kg, units)} {unit(units)}</p>
           {total != null ? <p style={{ fontSize: 17 }}><b style={{ color: totalGood == null ? undefined : totalGood ? GOOD : BAD }}>{signed(total)} {unit(units)}</b> since {fmtDay(firstPt.d)}</p> : null}
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 6 }}>
-            <div style={{ background: paced == null ? "var(--navy-2)" : paced ? "var(--jade)" : "var(--crimson)", borderRadius: 14, padding: "12px 14px" }}>
-              <p style={{ fontSize: 15, color: paced == null ? "var(--on-navy-muted)" : "#fff" }}>Recent rate</p>
-              <p className="num" style={{ fontSize: 20 }}>{rate != null ? `${signed(conv(rate))} ${unit(units)}/wk` : "Need more weigh-ins"}</p>
+          {trend.length >= 2 ? <TrendLine pts={trend} target={target} /> : null}
+          {trend.length >= 2 ? (
+            <div style={{ display: "flex", gap: 16, fontSize: 15, color: "var(--on-navy-muted)" }}>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><span style={{ width: 16, height: 3, borderRadius: 2, background: GOOD }} />You</span>
+              {target ? <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><span style={{ width: 16, borderTop: "2px dashed var(--on-navy-muted)" }} />Target pace</span> : null}
             </div>
-            <div style={{ background: "var(--navy-2)", borderRadius: 14, padding: "12px 14px" }}>
-              <p style={{ fontSize: 15, color: "var(--on-navy-muted)" }}>Target rate</p>
-              <p className="num" style={{ fontSize: 20 }}>{target != null ? `${signed(conv(target))} ${unit(units)}/wk` : "Not set"}</p>
-            </div>
-          </div>
-          {paced != null ? (
-            <p style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 16, fontWeight: 600, color: paced ? GOOD : BAD }}>
-              <span aria-hidden="true" style={{ width: 24, height: 24, borderRadius: "50%", background: paced ? GOOD : BAD, color: "var(--navy)", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">{paced ? <path d="m5 12 5 5 9-10" /> : <path d="M12 7v6M12 17h.01" />}</svg>
-              </span>
-              {!paced
-                ? (Math.sign(rate!) !== Math.sign(target!) ? "Moving the wrong way over the last six weeks." : "Behind your target over the last six weeks.")
-                : Math.abs(rate!) > Math.abs(target!) * 1.3 ? "Ahead of your target over the last six weeks." : "On pace with your target over the last six weeks."}
-            </p>
           ) : null}
+          <p style={{ display: "flex", alignItems: "flex-start", gap: 8, fontSize: 17, lineHeight: 1.4 }}>
+            {paced != null ? (
+              <span aria-hidden="true" style={{ width: 22, height: 22, marginTop: 1, borderRadius: "50%", background: paced ? GOOD : BAD, color: "var(--navy)", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">{paced ? <path d="m5 12 5 5 9-10" /> : <path d="M12 7v6M12 17h.01" />}</svg>
+              </span>
+            ) : null}
+            <span>{paceLine}</span>
+          </p>
         </section>
       ) : (
         <section className="card" style={{ padding: 18 }}>
@@ -140,5 +144,27 @@ export default async function BodyPage() {
         ) : <p className="cap" style={{ padding: "0 18px 12px", fontSize: 15 }}>No scans yet.</p>}
       </details>
     </main>
+  );
+}
+
+/** Your weight over the last 8 weeks (solid) against the target pace from where the window starts (dashed). */
+function TrendLine({ pts, target }: { pts: { d: string; kg: number }[]; target: number | null }) {
+  const W = 320, H = 110, pad = 8;
+  const t0 = new Date(pts[0].d + "T12:00:00Z").getTime();
+  const days = (d: string) => (new Date(d + "T12:00:00Z").getTime() - t0) / 864e5;
+  const span = Math.max(1, days(pts.at(-1)!.d));
+  const targetEnd = target ? pts[0].kg + (target * span) / 7 : null;
+  const all = [...pts.map((p) => p.kg), ...(targetEnd != null ? [targetEnd] : [])];
+  const lo = Math.min(...all) - 0.3, hi = Math.max(...all) + 0.3;
+  const x = (d: number) => pad + (d / span) * (W - pad * 2);
+  const y = (kg: number) => pad + ((hi - kg) / (hi - lo)) * (H - pad * 2);
+  const line = pts.map((p) => `${x(days(p.d)).toFixed(1)},${y(p.kg).toFixed(1)}`).join(" ");
+  const last = pts.at(-1)!;
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Weight over the last 8 weeks against your target pace" style={{ display: "block", marginTop: 6 }}>
+      {targetEnd != null ? <line x1={x(0)} y1={y(pts[0].kg)} x2={x(span)} y2={y(targetEnd)} stroke="#c3cfe0" strokeWidth={1.5} strokeDasharray="5 5" /> : null}
+      <polyline points={line} fill="none" stroke="#4fc59f" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx={x(days(last.d))} cy={y(last.kg)} r={5} fill="#4fc59f" />
+    </svg>
   );
 }
