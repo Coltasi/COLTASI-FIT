@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { CoachMark, PageHeader } from "@/components/ui";
 import { TodayLog } from "./today-log";
+import { StoicCard } from "./stoic-card";
+import { stoicFor } from "@/lib/stoic";
 import { EveningCard } from "./mind/evening-card";
 import { EVENING_COLS, eveningWeek as weekOf, type EveningRow } from "@/lib/mind";
 import { InstallCard } from "@/components/install-card";
@@ -180,6 +182,8 @@ export default async function OverviewPage() {
     <main className="screen" style={{ gap: 20 }}>
       <PageHeader gear above={`${DAYNAME[dow]} ${fmtDayMonth(today)}`} title="Today"
         right={streak >= 2 ? <span className="pill" style={{ gap: 6 }}><IconFlame size={18} style={{ color: "var(--rust)" }} />{streak} weeks</span> : undefined} />
+
+      <StoicCard line={stoicFor(today)} />
 
       <Link prefetch={false} href="/progress" className="coachcard" aria-label="Open the Coach on Progress">
         <CoachMark size={34} />
