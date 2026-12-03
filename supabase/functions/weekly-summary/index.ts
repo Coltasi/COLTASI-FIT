@@ -178,16 +178,17 @@ async function buildFor(userId: string, monday: string) {
   } : null;
 
   // Evening check-in: counts only, never a score. Plus one pattern: mood on training days vs rest days.
-  const eves = (eveQ.data ?? []) as { day: string; enjoyed: boolean | null; connected: boolean | null; spoke_up: boolean | null; stress: string | null }[];
+  const eves = (eveQ.data ?? []) as { day: string; enjoyed: number | null; connected: number | null; spoke_up: number | null; stress: number | null }[];
+  const good = (v: number | null) => (v ?? 0) >= 3; // answers are 1-4; "Mostly"/"Yes" (or "OK"/"Well" for stress) count
   const trainedDays = new Set(sessions.map((x) => x.session_date));
   const moodTrain = mindWeek.filter((m) => trainedDays.has(m.day)).map((m) => m.mood);
   const moodRest = mindWeek.filter((m) => !trainedDays.has(m.day)).map((m) => m.mood);
   const evening = eves.length ? {
     days: eves.length,
-    enjoyed: eves.filter((e) => e.enjoyed).length,
-    connected: eves.filter((e) => e.connected).length,
-    spokeUp: eves.filter((e) => e.spoke_up).length,
-    stressWell: eves.filter((e) => e.stress === "well").length,
+    enjoyed: eves.filter((e) => good(e.enjoyed)).length,
+    connected: eves.filter((e) => good(e.connected)).length,
+    spokeUp: eves.filter((e) => good(e.spoke_up)).length,
+    stressWell: eves.filter((e) => good(e.stress)).length,
   } : null;
   const moodSplit = moodTrain.length >= 2 && moodRest.length >= 2 ? { train: avgOf(moodTrain)!, rest: avgOf(moodRest)! } : null;
 
@@ -307,7 +308,7 @@ function moodChart(d: Awaited<ReturnType<typeof buildFor>>) {
 function eveningLines(d: Awaited<ReturnType<typeof buildFor>>) {
   const e = d.evening, ms = d.moodSplit;
   const lines: string[] = [];
-  if (e) lines.push(`Evenings (${e.days} logged): enjoyed something ${e.enjoyed}, real connection ${e.connected}, spoke up ${e.spokeUp}, handled stress well ${e.stressWell}.`);
+  if (e) lines.push(`Evenings (${e.days} logged), days that went mostly or fully well: enjoyed something ${e.enjoyed}, real connection ${e.connected}, spoke up ${e.spokeUp}, handled stress ${e.stressWell}.`);
   if (ms) lines.push(ms.train > ms.rest ? `Mood ran higher on training days (${ms.train} vs ${ms.rest}).` : ms.train < ms.rest ? `Mood ran higher on rest days (${ms.rest} vs ${ms.train}).` : `Mood was the same on training and rest days.`);
   return lines;
 }

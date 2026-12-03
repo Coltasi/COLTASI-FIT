@@ -2,7 +2,7 @@ import Link from "next/link";
 import { CoachMark, PageHeader } from "@/components/ui";
 import { TodayLog } from "./today-log";
 import { EveningCard } from "./mind/evening-card";
-import type { EveningRow } from "@/lib/mind";
+import { EVENING_COLS, eveningWeek as weekOf, type EveningRow } from "@/lib/mind";
 import { InstallCard } from "@/components/install-card";
 import { IconChevron, IconFlame } from "@/components/icons";
 import { getContext, getProgram, getWeekState } from "@/lib/data";
@@ -50,21 +50,14 @@ export default async function OverviewPage() {
     supabase.from("mind_checkins").select("day").eq("day", today).maybeSingle(),
     supabase.from("stack_items").select("id", { count: "exact", head: true }).is("stopped_on", null),
     supabase.from("stack_ticks").select("item_id", { count: "exact", head: true }).eq("day", today),
-    supabase.from("mind_evenings").select("day, enjoyed, connected, spoke_up, stress").gt("day", addDays(today, -7)).lte("day", today),
+    supabase.from("mind_evenings").select(EVENING_COLS).gt("day", addDays(today, -7)).lte("day", today),
   ]);
-  // Evening check-in shows on Today from 17:00 local until all four are answered.
+  // Evening check-in shows on Today from 17:00 local, and stays for the evening so the Coach's reply shows too.
   const evenings = (eveRows ?? []) as EveningRow[];
   const eveToday = evenings.find((e) => e.day === today) ?? null;
   const localHour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", hourCycle: "h23" }).format(new Date()));
-  const eveDone = !!eveToday && eveToday.enjoyed != null && eveToday.connected != null && eveToday.spoke_up != null && eveToday.stress != null;
-  const showEvening = localHour >= 17 && !eveDone;
-  const eveningWeek = {
-    logged: evenings.length,
-    enjoyed: evenings.filter((e) => e.enjoyed).length,
-    connected: evenings.filter((e) => e.connected).length,
-    spoke_up: evenings.filter((e) => e.spoke_up).length,
-    stressWell: evenings.filter((e) => e.stress === "well").length,
-  };
+  const showEvening = localHour >= 17;
+  const eveningWeek = weekOf(evenings);
   const food = (foodRows ?? []) as { kcal: number; protein_g: Num }[];
   const foodKcal = food.reduce((s, r) => s + Number(r.kcal), 0);
   const foodProtein = food.reduce((s, r) => s + Number(r.protein_g), 0);

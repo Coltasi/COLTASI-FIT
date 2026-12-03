@@ -333,7 +333,7 @@ function painLine(ci: Signals["checkIn"]): string | null {
 }
 
 /** When a Mind check-in suggests the person may be thinking about harming themselves: no coaching, just this. */
-const SUPPORT_LINE = "Rough stretch. Please talk to someone you trust today, or call 024 (Spain) or 988 (US). That matters more than any lift.";
+export const SUPPORT_LINE = "Rough stretch. Please talk to someone you trust today, or call 024 (Spain) or 988 (US). That matters more than any lift.";
 
 /** Two short coach-voice sentences reacting to the session, built in code. */
 function ruleNote(s: Signals, up: LiftSignal[], stalled: LiftSignal[]): string | null {
@@ -426,7 +426,7 @@ async function polish(s: Signals, base: Read): Promise<{ read: Read; model: stri
     sleep: { call: s.sleep.call, reasons: s.sleep.reasons, advice: s.sleep.line },
     drinksLastNight: s.drinks?.lastNight ?? null,
     weight: s.kind === "session" ? null : s.weight?.lines ?? null,
-    mind: s.mind ? { checkInsThisWeek: s.mind.checkIns7, moodAvg: s.mind.moodAvg7, moodAvgLastWeek: s.mind.moodAvgPrev7, energyAvg: s.mind.energyAvg7, anxietyAvg: s.mind.anxietyAvg7, lowMoodDaysInARow: s.mind.lowStreak, newSupplements: s.mind.newSupplements.map((x) => x.name), eveningThisWeek: s.mind.evening ? { daysLogged: s.mind.evening.logged, enjoyedSomething: s.mind.evening.enjoyed, realConnection: s.mind.evening.connected, spokeUp: s.mind.evening.spokeUp, handledStressBadly: s.mind.evening.stressBadly } : null } : null,
+    mind: s.mind ? { checkInsThisWeek: s.mind.checkIns7, moodAvg: s.mind.moodAvg7, moodAvgLastWeek: s.mind.moodAvgPrev7, energyAvg: s.mind.energyAvg7, anxietyAvg: s.mind.anxietyAvg7, lowMoodDaysInARow: s.mind.lowStreak, newSupplements: s.mind.newSupplements.map((x) => x.name), evenings: s.mind.evening } : null,
     draftHeadline: base.headline,
     draftRecovery: base.recovery,
   };
@@ -443,7 +443,7 @@ async function polish(s: Signals, base: Read): Promise<{ read: Read; model: stri
       "If a lift is in `lighter` and they didn't explain it in checkIn, ask about it kindly, e.g. \"I noticed you went lighter on Seated Row today. Everything okay?\". If lifts are in `heavier`, call out the best one. " +
       "You are given conclusions that are already worked out. Never compare numbers yourself, never add numbers that are not in the facts, never change a call (up, hold, back_off, ease, push). " +
       "`mind` is their daily mood check-in, scored 1 to 10. If lowMoodDaysInARow is 3 or more, be gentle: no pushing, no \"lock in\", no \"you can do better\"; tell them a lighter session still counts. If mood is up on last week, you may mention it briefly. Never comment on medication or doses: that is their doctor's call. " +
-      "`mind.eveningThisWeek` is their evening check-in (counts out of daysLogged). Never grade it or treat a no as a failure. Mention it only if it links to their training or sleep (e.g. connection and enjoyment were higher on days they trained), in one short line at most. " +
+      "`mind.evenings` is their evening check-in for the last week, newest first: did they enjoy something, connect with someone, speak up for what they wanted, and how they handled stress, each on a four-step scale, with their own notes. Read it like a trainer who cares about the whole person: if it links to their training, sleep or effort (a stressful day before a flat session, better days after training), say so in one short line. Never grade it, never treat a low answer as a failure, never diagnose. " +
       "Priorities: training first, then sleep and recovery, then body weight. " +
       (s.kind === "session"
         ? "This read is after a workout: the headline must be about this workout or recovery and must not mention body weight, calories or the scale. Do not list every lift; pick the one or two things that matter most. "
@@ -498,7 +498,7 @@ export async function askCoach(supabase: Supa, question: string): Promise<string
   const foodLast7 = { targets: prof ?? null, days: [...byDay].sort().map(([day, t]) => ({ day, ...t })), drinks: drinksLast7 };
   const text = await callClaude({
     max_tokens: 500,
-    system: "You are the coach in a personal training app. Answer in under 120 words, plainly and encouragingly, using the user's data. Be on their side: their goal is to lose fat and build muscle; if they slipped, tell them they can get back on track and to just start now. The lift calls, sleep call and weight trend are already worked out: use them as given and never redo the math or invent numbers. Training and sleep come before body weight. No emoji, no em dashes. You are not a doctor; for pain or injury, say to see one. Never advise on medication or doses: that is their prescriber's call. If mind.lowStreak is 3 or more, be gentle and don't push. If mind.support is true, don't coach: tell them to talk to someone they trust today or call 024 (Spain) or 988 (US).",
+    system: "You are the coach in a personal training app. Answer in under 120 words, plainly and encouragingly, using the user's data. Be on their side: their goal is to lose fat and build muscle; if they slipped, tell them they can get back on track and to just start now. The lift calls, sleep call and weight trend are already worked out: use them as given and never redo the math or invent numbers. Training and sleep come before body weight. No emoji, no em dashes. You are not a doctor; for pain or injury, say to see one. Never advise on medication or doses: that is their prescriber's call. If mind.lowStreak is 3 or more, be gentle and don't push. If mind.support is true, don't coach: tell them to talk to someone they trust today or call 024 (Spain) or 988 (US). mind.evenings is their evening check-in with their own notes: use it when it helps answer, kindly, without grading or diagnosing.",
     messages: [{ role: "user", content: `My data: ${JSON.stringify({ ...signals, recentSessions: recent, foodLast7 })}\n\nQuestion: ${question}` }],
   });
   return text ?? "Coach couldn't answer just now. Try again in a minute.";
