@@ -5,7 +5,7 @@ import { StoicCard } from "./stoic-card";
 import { stoicFor } from "@/lib/stoic";
 import { EVENING_COLS, eveningDone, type EveningRow } from "@/lib/mind";
 import { InstallCard } from "@/components/install-card";
-import { IconChevron, IconFlame } from "@/components/icons";
+import { IconChevron } from "@/components/icons";
 import { getContext, getProgram, getWeekState } from "@/lib/data";
 import { addDays } from "@/lib/dates";
 
@@ -158,11 +158,6 @@ export default async function OverviewPage() {
   bars.push({ href: "/steps", label: "Steps", value: `${(steps ?? 0).toLocaleString("en-US")} / 10k`, pct: pct(steps ?? 0, 10000), color: (steps ?? 0) >= 10000 ? "var(--jade)" : "#5a6f93" });
   if (sleepH != null) bars.push({ href: "/sleep", label: "Sleep last night", value: `${sleepH} / 7 h`, pct: pct(sleepH, 7), color: sleepH >= 7 ? "var(--jade)" : "#5a6f93" });
 
-  // Streak: weeks in a row (Sunday start) with at least one workout. This week counts once you've trained.
-  const weeksTrained = new Set(calSessions.map((x) => addDays(x.date, -new Date(x.date + "T12:00:00Z").getUTCDay())));
-  let streak = 0;
-  for (let w = weeksTrained.has(sunday) ? sunday : addDays(sunday, -7); weeksTrained.has(w); w = addDays(w, -7)) streak++;
-
   const lastScanDay = scan?.scanned_on ? fmtShort(scan.scanned_on) : "";
   const allCheck = checkLeft.filter((c) => c !== "weigh-in").length === 0;
   const sessionLabel = week.inProgress ? "In progress" : doneToday ? "Done today ✓" : day ? `Session ${Math.min(weekCount + 1, 7)} of ${brk ? brk.workouts_per_week : 5}${cardSub ? ` · ${cardSub}` : ""}` : "Rest day";
@@ -180,8 +175,7 @@ export default async function OverviewPage() {
 
   return (
     <main className="screen" style={{ gap: 20 }}>
-      <PageHeader gear above={`${DAYNAME[dow]} ${fmtDayMonth(today)}`} title="Today"
-        right={streak >= 2 ? <span className="pill" style={{ gap: 6 }}><IconFlame size={18} style={{ color: "var(--rust)" }} />{streak} weeks</span> : undefined} />
+      <PageHeader gear above={`${DAYNAME[dow]} ${fmtDayMonth(today)}`} title="Today" />
 
       <StoicCard line={stoicFor(today)} />
 
