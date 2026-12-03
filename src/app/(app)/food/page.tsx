@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { PageHeader } from "@/components/ui";
-import { IconBack, IconChevron, IconPen, IconPlus } from "@/components/icons";
+import { IconBack, IconCheck, IconChevron, IconCoach, IconPen, IconPlus } from "@/components/icons";
 import { getContext } from "@/lib/data";
 import { addDays, fmtLong } from "@/lib/dates";
 import { getEnergy, dayTotals, FOOD_DAYS_BACK, KCAL_PER_KG, type Energy, type DayTotal } from "@/lib/energy";
@@ -11,9 +11,11 @@ import { EditFoods } from "./edit-foods";
 import { macroLine } from "@/lib/portion";
 import type { FoodRow } from "@/lib/rows";
 import { activeBreak, getBreaks } from "@/lib/breaks";
+import { todayLine, liftTrend, muscleCheck, type DayFull } from "@/lib/food-coach";
+import { trendPoints, trendRate } from "@/lib/coach";
 
 export default async function FoodPage({ searchParams }: { searchParams: Promise<{ day?: string; edit?: string; view?: string; range?: string; item?: string }> }) {
-  const { supabase, today, profile, units } = await getContext();
+  const { supabase, today, profile, units, tz } = await getContext();
   const sp = await searchParams;
   const day = sp.day && /^\d{4}-\d{2}-\d{2}$/.test(sp.day) && sp.day <= today && sp.day >= addDays(today, -FOOD_DAYS_BACK) ? sp.day : today;
   const view = sp.view === "week" ? "week" : "day";
@@ -26,6 +28,14 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
     supabase.from("weigh_ins").select("measured_on, weight_kg").order("measured_on", { ascending: false }).limit(1),
     supabase.from("scans").select("scanned_on, weight_kg").not("weight_kg", "is", null).order("scanned_on", { ascending: false }).limit(1),
     getBreaks(supabase),
+  ]);
+  const checkFrom = addDays(today, -7);
+  const [{ data: last7 }, points, { data: doneToday }, { data: liftRows }] = await Promise.all([
+    supabase.from("food_logs").select("day, kcal, protein_g").gte("day", checkFrom).lt("day", today),
+    trendPoints(supabase, today),
+    supabase.from("sessions").select("id").eq("status", "done").eq("session_date", today).limit(1),
+    supabase.from("session_exercises").select("exercise_id, sessions!inner(session_date, status), session_sets(weight_kg, done)")
+      .eq("sessions.status", "done").gte("sessions.session_date", addDays(today, -42)),
   ]);
   const items = (rows ?? []) as unknown as { id: string; name: string; kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; portion: string | null; source: string; saved_foods: { kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; base_g: number | null } | null }[];
   const kcal = items.reduce((s, r) => s + Number(r.kcal), 0);
@@ -49,6 +59,21 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
   const wi = lastWeigh?.[0] as { measured_on: string; weight_kg: number } | undefined;
   const sc = lastScan?.[0] as { scanned_on: string; weight_kg: number } | undefined;
   const currentKg = wi && (!sc || wi.measured_on >= sc.scanned_on) ? Number(wi.weight_kg) : sc ? Number(sc.weight_kg) : null;
+
+  // Coach: one line for today, plus the weekly muscle check.
+  const hour = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone: tz }).format(new Date()));
+  const coachLine = day === today ? todayLine({ hour, trained: (doneToday ?? []).length > 0, kcal, targetKcal: tK, protein, targetProtein: tP, holiday: !!brkDay }) : null;
+  const liftMap = new Map<string, { top: number | null; date: string }[]>();
+  for (const r of (liftRows ?? []) as unknown as { exercise_id: string; sessions: { session_date: string }; session_sets: { weight_kg: number | null; done: boolean }[] | null }[]) {
+    const ws = (r.session_sets ?? []).filter((x) => x.done).map((x) => Number(x.weight_kg)).filter((x) => x > 0);
+    if (!liftMap.has(r.exercise_id)) liftMap.set(r.exercise_id, []);
+    liftMap.get(r.exercise_id)!.push({ date: r.sessions.session_date, top: ws.length ? Math.max(...ws) : null });
+  }
+  const check = brkDay ? null : muscleCheck({
+    fullDays: dayTotals((last7 ?? []) as FoodRow[]).filter((d) => d.kcal >= FULL_DAY_KCAL).map((d): DayFull => ({ day: d.day, kcal: d.kcal, protein: d.protein })),
+    rateKgWeek: trendRate(points, today), currentKg, lifts: liftTrend([...liftMap.values()], checkFrom),
+    burn: energy.tdee ? Math.round(energy.tdee) : null, targetKcal: tK, targetProtein: tP,
+  });
 
   const yesterday = addDays(today, -1);
   const edit = sp.edit === "1";
@@ -136,16 +161,30 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
         <div style={{ display: "grid", gap: 8 }}>
           {macros.map((m) => {
             const left = m.target != null ? Math.round(m.target - m.eaten) : null;
+            // Protein is a floor: reaching it is a win, never "over".
+            const hit = m.name === "Protein" && left != null && left <= 0;
             return (
-              <div key={m.name} style={{ background: m.bg, color: m.fg, borderRadius: 12, padding: "12px 14px", display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, fontSize: 17, fontWeight: 700 }}>
+              <div key={m.name} style={{ background: hit ? "var(--jade)" : m.bg, color: hit ? "#fff" : m.fg, borderRadius: 12, padding: "12px 14px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, fontSize: 17, fontWeight: 700 }}>
                 <span>{m.name}</span>
-                <span className="num">{left == null ? `${Math.round(m.eaten)} g eaten` : left >= 0 ? `${left} g left` : `${Math.abs(left)} g over`}</span>
+                {hit ? (
+                  <span className="num" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><IconCheck size={18} />Hit, {Math.round(m.eaten)} g</span>
+                ) : (
+                  <span className="num">{left == null ? `${Math.round(m.eaten)} g eaten` : left >= 0 ? `${left} g left` : `${Math.abs(left)} g over`}</span>
+                )}
               </div>
             );
           })}
         </div>
+        {coachLine ? (
+          <div style={{ background: "var(--bg)", color: "var(--navy)", borderRadius: 14, padding: "12px 14px", display: "flex", gap: 10, alignItems: "flex-start" }}>
+            <span style={{ color: "var(--rust)", flexShrink: 0, marginTop: 2 }}><IconCoach size={22} /></span>
+            <p style={{ fontSize: 16, fontWeight: 600, lineHeight: 1.45, margin: 0 }}>{coachLine}</p>
+          </div>
+        ) : null}
         {brkDay ? <p style={{ fontSize: 15, color: "var(--on-navy-muted)" }}>Holiday mode: target is maintenance.</p> : null}
       </section>
+
+      {check ? <MuscleCard c={check} units={units} /> : null}
 
       <section className="card" aria-label="This week" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
         <Link prefetch={false} href={q({ view: "week" })} className="navbtn">
@@ -506,4 +545,32 @@ function Row({ title, sub, value, color }: { title: string; sub: string | null; 
   );
 }
 
+const fmtRate = (r: number, units: Units) => `${r > 0 ? "+" : r < 0 ? "−" : ""}${w(Math.abs(r), units)} ${unit(units)}/wk`;
+const LIFT_LABEL = { up: "Going up", holding: "Holding", slipping: "Slipping" } as const;
 
+/** Weekly muscle check: green when the week protects muscle, red with one instruction when it doesn't. */
+function MuscleCard({ c, units }: { c: NonNullable<ReturnType<typeof muscleCheck>>; units: Units }) {
+  const color = c.ok ? "var(--jade)" : "var(--crimson)";
+  const stats = [
+    { label: "Avg, last 7 days", value: c.avgKcal != null ? `${c.avgKcal.toLocaleString("en-US")} kcal` : "–" },
+    { label: "Weight", value: c.rateKgWeek != null ? fmtRate(c.rateKgWeek, units) : "–" },
+    { label: "Lifts", value: c.lifts ? LIFT_LABEL[c.lifts] : "–" },
+    { label: "Protein days", value: `${c.proteinHit} of ${c.proteinDays}` },
+  ];
+  return (
+    <section className="card" aria-label="Muscle check" style={{ padding: 18, borderRadius: 20, border: `2px solid ${color}`, display: "flex", flexDirection: "column", gap: 14 }}>
+      <p style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 18, fontWeight: 800, color: "var(--navy)", margin: 0 }}>
+        <span style={{ color }}><IconCoach size={24} /></span>{c.title}
+      </p>
+      {c.advice ? <p style={{ fontSize: 16, fontWeight: 600, lineHeight: 1.45, color: "var(--crimson)", margin: 0 }}>{c.advice}</p> : null}
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px 16px" }}>
+        {stats.map((x) => (
+          <div key={x.label}>
+            <p style={{ fontSize: 15, color: "var(--muted)", margin: 0 }}>{x.label}</p>
+            <p className="num" style={{ fontSize: 20, fontWeight: 800, color: "var(--navy)", margin: 0 }}>{x.value}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
