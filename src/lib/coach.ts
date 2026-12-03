@@ -426,7 +426,7 @@ async function polish(s: Signals, base: Read): Promise<{ read: Read; model: stri
     sleep: { call: s.sleep.call, reasons: s.sleep.reasons, advice: s.sleep.line },
     drinksLastNight: s.drinks?.lastNight ?? null,
     weight: s.kind === "session" ? null : s.weight?.lines ?? null,
-    mind: s.mind ? { checkInsThisWeek: s.mind.checkIns7, moodAvg: s.mind.moodAvg7, moodAvgLastWeek: s.mind.moodAvgPrev7, energyAvg: s.mind.energyAvg7, anxietyAvg: s.mind.anxietyAvg7, lowMoodDaysInARow: s.mind.lowStreak, newSupplements: s.mind.newSupplements.map((x) => x.name), evenings: s.mind.evening } : null,
+    mind: s.mind ? { checkInsThisWeek: s.mind.checkIns7, moodAvg: s.mind.moodAvg7, moodAvgLastWeek: s.mind.moodAvgPrev7, energyAvg: s.mind.energyAvg7, anxietyAvg: s.mind.anxietyAvg7, lowMoodDaysInARow: s.mind.lowStreak, newSupplements: s.mind.newSupplements.map((x) => x.name), evenings: s.mind.evening, stoicTakeaways: s.mind.stoic } : null,
     draftHeadline: base.headline,
     draftRecovery: base.recovery,
   };
@@ -444,6 +444,7 @@ async function polish(s: Signals, base: Read): Promise<{ read: Read; model: stri
       "You are given conclusions that are already worked out. Never compare numbers yourself, never add numbers that are not in the facts, never change a call (up, hold, back_off, ease, push). " +
       "`mind` is their daily mood check-in, scored 1 to 10. If lowMoodDaysInARow is 3 or more, be gentle: no pushing, no \"lock in\", no \"you can do better\"; tell them a lighter session still counts. If mood is up on last week, you may mention it briefly. Never comment on medication or doses: that is their doctor's call. " +
       "`mind.evenings` is their evening check-in for the last week, newest first: did they enjoy something, connect with someone, speak up for what they wanted, and how they handled stress, each on a four-step scale, with their own notes. Read it like a trainer who cares about the whole person: if it links to their training, sleep or effort (a stressful day before a flat session, better days after training), say so in one short line. Never grade it, never treat a low answer as a failure, never diagnose. " +
+      "`mind.stoicTakeaways` are their own one-line takeaways from their daily Stoic reading. When one fits the moment (a hard session, a setback, a win), you may echo it back in their words, briefly. Never more than once per read. " +
       "Priorities: training first, then sleep and recovery, then body weight. " +
       (s.kind === "session"
         ? "This read is after a workout: the headline must be about this workout or recovery and must not mention body weight, calories or the scale. Do not list every lift; pick the one or two things that matter most. "

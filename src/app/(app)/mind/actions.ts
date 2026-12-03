@@ -147,10 +147,11 @@ export async function reflectEvening(day: string): Promise<{ note: string | null
   if (eveningNeedsSupport(tonight)) { await save(SUPPORT_LINE); return { note: SUPPORT_LINE, support: true }; }
 
   const since = addDays(day, -6);
-  const [{ data: moods }, { data: sleeps }, { data: sessions }] = await Promise.all([
+  const [{ data: moods }, { data: sleeps }, { data: sessions }, { data: stoic }] = await Promise.all([
     supabase.from("mind_checkins").select("day, mood, energy, anxiety, sick, pain_areas").gte("day", since).lte("day", day),
     supabase.from("sleep_logs").select("night_of, hours, wake_feeling").gte("night_of", addDays(since, -1)).lte("night_of", day),
     supabase.from("sessions").select("session_date, title, status, feel").eq("status", "done").gte("session_date", since).lte("session_date", day),
+    supabase.from("stoic_days").select("takeaway").eq("day", day).maybeSingle(),
   ]);
   const words = (e: EveningRow) => ({
     day: e.day,
@@ -162,6 +163,7 @@ export async function reflectEvening(day: string): Promise<{ note: string | null
     tonight: words(tonight!),
     earlierThisWeek: eves.filter((e) => e.day !== day).map(words),
     morningMood: moods ?? [], sleep: sleeps ?? [], workouts: sessions ?? [],
+    stoicTakeawayToday: (stoic as { takeaway: string | null } | null)?.takeaway ?? null,
   };
   const text = await callClaude({
     max_tokens: 220,
@@ -169,7 +171,7 @@ export async function reflectEvening(day: string): Promise<{ note: string | null
       "You are the coach in a personal training app, reading tonight's evening check-in for the one person you train. " +
       "It asks whether they enjoyed something, had real connection with someone, spoke up for what they wanted, and how they handled stress, each on a four-step scale, with their own notes. " +
       "Write 2 or 3 short sentences, under 60 words, warm and direct, like a trainer who cares about the whole person. " +
-      "Respond to what their notes actually say. Where you see a real link to their week (sleep, training, mood, a pattern across evenings), name it plainly. " +
+      "Respond to what their notes actually say. If they wrote a Stoic takeaway this morning and it speaks to how the day went, connect the two in their words. Where you see a real link to their week (sleep, training, mood, a pattern across evenings), name it plainly. " +
       "If it was a hard day, acknowledge it without fixing it; if they held back, you may suggest one small, concrete thing for tomorrow. Credit wins specifically. " +
       "Never grade them, never call a low answer a failure, never diagnose, never mention medication. No emoji, no em dashes, no numbers they didn't give you.",
     messages: [{ role: "user", content: JSON.stringify(facts) }],

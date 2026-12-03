@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { CoachMark, PageHeader } from "@/components/ui";
 import { TodayLog } from "./today-log";
+import { StoicCard } from "./stoic/stoic-card";
+import { stoicPage } from "@/lib/daily-stoic";
 import { EveningCard } from "./mind/evening-card";
 import { EVENING_COLS, eveningWeek as weekOf, type EveningRow } from "@/lib/mind";
 import { InstallCard } from "@/components/install-card";
@@ -46,12 +48,17 @@ export default async function OverviewPage() {
     supabase.from("scans").select("scanned_on, weight_kg, body_fat_pct").order("scanned_on", { ascending: false }).limit(1),
     supabase.from("weigh_ins").select("measured_on, weight_kg").order("measured_on", { ascending: false }).limit(1),
   ]);
-  const [{ data: mindToday }, { count: stackCount }, { count: tickCount }, { data: eveRows }] = await Promise.all([
+  const [{ data: mindToday }, { count: stackCount }, { count: tickCount }, { data: eveRows }, { data: stoicRow }] = await Promise.all([
     supabase.from("mind_checkins").select("day").eq("day", today).maybeSingle(),
     supabase.from("stack_items").select("id", { count: "exact", head: true }).is("stopped_on", null),
     supabase.from("stack_ticks").select("item_id", { count: "exact", head: true }).eq("day", today),
     supabase.from("mind_evenings").select(EVENING_COLS).gt("day", addDays(today, -7)).lte("day", today),
+    supabase.from("stoic_days").select("read, takeaway").eq("day", today).maybeSingle(),
   ]);
+  // Daily Stoic: today's page in the book, and whether you've read it.
+  const stoicPg = stoicPage(today);
+  const stoic = (stoicRow ?? null) as { read: boolean; takeaway: string | null } | null;
+  const stoicDate = new Date(today + "T12:00:00Z").toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
   // Evening check-in shows on Today from 17:00 local, and stays for the evening so the Coach's reply shows too.
   const evenings = (eveRows ?? []) as EveningRow[];
   const eveToday = evenings.find((e) => e.day === today) ?? null;
@@ -180,6 +187,8 @@ export default async function OverviewPage() {
     <main className="screen" style={{ gap: 20 }}>
       <PageHeader gear above={`${DAYNAME[dow]} ${fmtDayMonth(today)}`} title="Today"
         right={streak >= 2 ? <span className="pill" style={{ gap: 6 }}><IconFlame size={18} style={{ color: "var(--rust)" }} />{streak} weeks</span> : undefined} />
+
+      {stoicPg ? <StoicCard day={today} dateLabel={stoicDate} page={stoicPg} read={stoic?.read ?? false} takeaway={stoic?.takeaway ?? null} /> : null}
 
       <Link prefetch={false} href="/progress" className="coachcard" aria-label="Open the Coach on Progress">
         <CoachMark size={34} />

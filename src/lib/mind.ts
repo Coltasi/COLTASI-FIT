@@ -102,17 +102,22 @@ export type MindSignal = {
   newSupplements: { name: string; since: string; creatine: boolean }[];
   /** Evening check-ins in the last 7 days, newest first, as words plus your notes. */
   evening: { day: string; enjoyed: string | null; connection: string | null; spokeUp: string | null; stress: string | null; notes: Record<string, string> }[] | null;
+  /** Your own one-line takeaways from The Daily Stoic, last 7 days (your words, not the book's). */
+  stoic: { day: string; takeaway: string }[] | null;
 };
 
 const avg = (xs: number[]) => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10 : null);
 
 export async function mindSignal(supabase: Supa, today: string): Promise<MindSignal | null> {
-  const [{ data: rows }, { data: items }, { data: eves }] = await Promise.all([
+  const [{ data: rows }, { data: items }, { data: eves }, { data: stoics }] = await Promise.all([
     supabase.from("mind_checkins").select("day, mood, energy, anxiety, depression, notes").gte("day", addDays(today, -13)).lte("day", today).order("day", { ascending: false }),
     supabase.from("stack_items").select("name, kind, started_on, stopped_on").eq("kind", "supplement").gte("started_on", addDays(today, -21)).is("stopped_on", null),
     // Fails soft: if the evening table isn't there yet, the Coach just doesn't see it.
     supabase.from("mind_evenings").select(EVENING_COLS).gt("day", addDays(today, -7)).lte("day", today).order("day", { ascending: false }),
+    supabase.from("stoic_days").select("day, takeaway").gt("day", addDays(today, -7)).lte("day", today).not("takeaway", "is", null).order("day", { ascending: false }),
   ]);
+  const stoicRows = ((stoics ?? []) as { day: string; takeaway: string }[]).filter((r) => r.takeaway);
+  const stoic = stoicRows.length ? stoicRows : null;
   const ev = (eves ?? []) as EveningRow[];
   const evening = ev.length ? ev.map((e) => ({
     day: e.day,
@@ -124,7 +129,7 @@ export async function mindSignal(supabase: Supa, today: string): Promise<MindSig
   const cs = (rows ?? []) as (Pick<CheckInRow, "day" | "mood" | "energy" | "anxiety" | "depression" | "notes">)[];
   const newSupplements = ((items ?? []) as { name: string; started_on: string }[])
     .map((i) => ({ name: i.name, since: i.started_on, creatine: /creatin/i.test(i.name) }));
-  if (!cs.length && !newSupplements.length && !evening) return null;
+  if (!cs.length && !newSupplements.length && !evening && !stoic) return null;
   const wk = cs.filter((c) => c.day > addDays(today, -7));
   const prev = cs.filter((c) => c.day <= addDays(today, -7));
   let lowStreak = 0;
@@ -138,5 +143,6 @@ export async function mindSignal(supabase: Supa, today: string): Promise<MindSig
     support: (!!latest && latest.day >= addDays(today, -1) && needsSupport(latest)) || eveSupport,
     newSupplements,
     evening,
+    stoic,
   };
 }
