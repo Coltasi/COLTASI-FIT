@@ -25,7 +25,7 @@ export function EveningCard({ day, row, week }: { day: string; row: EveningRow |
   const answered = [v.enjoyed, v.connected, v.spoke_up, v.stress].filter((x) => x != null).length;
 
   return (
-    <section className="card" style={{ padding: 16, display: "grid", gap: 16 }} aria-label="Evening check-in">
+    <section id="evening" className="card" style={{ padding: 16, display: "grid", gap: 16, scrollMarginTop: 16 }} aria-label="Evening check-in">
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
         <p className="sec">Evening check-in</p>
         {answered === 4 ? <span className="tag jade">Done</span> : null}

@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { CoachMark, PageHeader } from "@/components/ui";
 import { TodayLog } from "./today-log";
+import { EveningCard } from "./mind/evening-card";
+import type { EveningRow } from "@/lib/mind";
 import { InstallCard } from "@/components/install-card";
 import { IconChevron, IconFlame } from "@/components/icons";
 import { getContext, getProgram, getWeekState } from "@/lib/data";
@@ -19,7 +21,7 @@ import { fmtShort, fmtMDY } from "@/lib/dates";
 
 /** Today: the Coach's note and today's workout in one card, then quick check-ins and the week. */
 export default async function OverviewPage() {
-  const { supabase, today, units, profile } = await getContext();
+  const { supabase, today, units, profile, tz } = await getContext();
   const programP = getProgram(supabase);
   // The week strip runs Sunday to Saturday.
   const sunday = addDays(today, -new Date(today + "T12:00:00Z").getUTCDay());
@@ -44,11 +46,25 @@ export default async function OverviewPage() {
     supabase.from("scans").select("scanned_on, weight_kg, body_fat_pct").order("scanned_on", { ascending: false }).limit(1),
     supabase.from("weigh_ins").select("measured_on, weight_kg").order("measured_on", { ascending: false }).limit(1),
   ]);
-  const [{ data: mindToday }, { count: stackCount }, { count: tickCount }] = await Promise.all([
+  const [{ data: mindToday }, { count: stackCount }, { count: tickCount }, { data: eveRows }] = await Promise.all([
     supabase.from("mind_checkins").select("day").eq("day", today).maybeSingle(),
     supabase.from("stack_items").select("id", { count: "exact", head: true }).is("stopped_on", null),
     supabase.from("stack_ticks").select("item_id", { count: "exact", head: true }).eq("day", today),
+    supabase.from("mind_evenings").select("day, enjoyed, connected, spoke_up, stress").gt("day", addDays(today, -7)).lte("day", today),
   ]);
+  // Evening check-in shows on Today from 17:00 local until all four are answered.
+  const evenings = (eveRows ?? []) as EveningRow[];
+  const eveToday = evenings.find((e) => e.day === today) ?? null;
+  const localHour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", hourCycle: "h23" }).format(new Date()));
+  const eveDone = !!eveToday && eveToday.enjoyed != null && eveToday.connected != null && eveToday.spoke_up != null && eveToday.stress != null;
+  const showEvening = localHour >= 17 && !eveDone;
+  const eveningWeek = {
+    logged: evenings.length,
+    enjoyed: evenings.filter((e) => e.enjoyed).length,
+    connected: evenings.filter((e) => e.connected).length,
+    spoke_up: evenings.filter((e) => e.spoke_up).length,
+    stressWell: evenings.filter((e) => e.stress === "well").length,
+  };
   const food = (foodRows ?? []) as { kcal: number; protein_g: Num }[];
   const foodKcal = food.reduce((s, r) => s + Number(r.kcal), 0);
   const foodProtein = food.reduce((s, r) => s + Number(r.protein_g), 0);
@@ -189,6 +205,8 @@ export default async function OverviewPage() {
           <p className="cap">{brk.end_date === today ? "Last day" : `Back ${fmtShort(addDays(brk.end_date, 1))}`}</p>
         </section>
       ) : null}
+
+      {showEvening ? <EveningCard day={today} row={eveToday} week={eveningWeek} /> : null}
 
       <TodayLog day={lastScanDay}
         food={{ done: false, due: false, status: foodKcal ? `${Math.round(foodKcal).toLocaleString("en-US")} kcal` : "Nothing yet" }}

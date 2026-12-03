@@ -109,4 +109,5 @@ export async function saveEvening(day: string, field: "enjoyed" | "connected" | 
   else if (value !== null && typeof value !== "boolean") return;
   await supabase.from("mind_evenings").upsert({ day, [field]: value, updated_at: new Date().toISOString() }, { onConflict: "user_id,day" });
   revalidatePath("/mind");
+  revalidatePath("/");
 }
