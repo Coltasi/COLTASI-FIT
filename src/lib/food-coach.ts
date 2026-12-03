@@ -6,6 +6,9 @@
 
 export type DayFull = { day: string; kcal: number; protein: number };
 
+/** Protein counts as hit within 5% of the target (171 g of 180). */
+export const proteinHitAt = (target: number) => target * 0.95;
+
 const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
 
 /** Today's one Coach line on the Food card. null when there's nothing useful to say yet. */
@@ -72,7 +75,7 @@ export function muscleCheck(o: {
   const { fullDays, rateKgWeek, currentKg, lifts, burn, targetKcal: tK, targetProtein: tP } = o;
   if (fullDays.length < 3) return null;
   const avg = fullDays.reduce((s, d) => s + d.kcal, 0) / fullDays.length;
-  const proteinHit = tP ? fullDays.filter((d) => d.protein >= tP).length : 0;
+  const proteinHit = tP ? fullDays.filter((d) => d.protein >= proteinHitAt(tP)).length : 0;
   const pctWeek = rateKgWeek != null && currentKg ? (rateKgWeek / currentKg) * 100 : null;
 
   const fast = pctWeek != null && pctWeek <= -1;

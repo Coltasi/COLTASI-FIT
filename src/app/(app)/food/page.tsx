@@ -11,7 +11,7 @@ import { EditFoods } from "./edit-foods";
 import { macroLine } from "@/lib/portion";
 import type { FoodRow } from "@/lib/rows";
 import { activeBreak, getBreaks } from "@/lib/breaks";
-import { todayLine, liftTrend, muscleCheck, type DayFull } from "@/lib/food-coach";
+import { todayLine, liftTrend, muscleCheck, proteinHitAt, type DayFull } from "@/lib/food-coach";
 import { trendPoints, trendRate } from "@/lib/coach";
 
 export default async function FoodPage({ searchParams }: { searchParams: Promise<{ day?: string; edit?: string; view?: string; range?: string; item?: string }> }) {
@@ -100,13 +100,8 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
   });
   const counted = wkDays.filter((x) => x.diff != null);
   const weekUnder = counted.length ? counted.reduce((t, x) => t + (x.diff as number), 0) : null;
-  const maxAbs = Math.max(1, ...counted.map((x) => Math.abs(x.diff as number)));
-  const weekBars = wkDays.map((x) => ({
-    ...x,
-    h: x.diff == null ? 10 : Math.max(14, Math.round((Math.abs(x.diff) / maxAbs) * 100)),
-    color: x.diff == null ? "var(--line-soft)" : x.diff >= 0 ? "var(--navy)" : "var(--crimson)",
-    label: x.d > today ? "to come" : x.diff == null ? (x.eaten ? `${x.eaten.toLocaleString("en-US")} kcal so far` : "nothing logged") : `${Math.abs(x.diff).toLocaleString("en-US")} kcal ${x.diff >= 0 ? "under" : "over"}`,
-  }));
+  const weekLine = weekUnder == null ? "Log full days to see your week"
+    : `${Math.abs(weekUnder).toLocaleString("en-US")} kcal ${weekUnder >= 0 ? "under" : "over"} your burn this week${Math.abs(weekUnder) / KCAL_PER_KG >= 0.05 ? ` (~${(Math.abs(weekUnder) / KCAL_PER_KG).toFixed(1)} kg)` : ""}`;
   const dayTitle = day === today ? `Today, ${fmtShortDay(day)}` : day === yesterday ? `Yesterday, ${fmtShortDay(day)}` : fmtLong(day);
   const loggedKcal = Math.round(kcal).toLocaleString("en-US");
 
@@ -184,28 +179,18 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
         {brkDay ? <p style={{ fontSize: 15, color: "var(--on-navy-muted)" }}>Holiday mode: target is maintenance.</p> : null}
       </section>
 
-      {check ? <MuscleCard c={check} units={units} /> : null}
+      {check ? <MuscleCard c={check} units={units} weekLine={weekLine} weekHref={q({ view: "week" })} /> : (
+        <section className="card" aria-label="This week" style={{ padding: 16 }}>
+          <Link prefetch={false} href={q({ view: "week" })} className="navbtn">
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <span className="t" style={{ display: "block" }}>This week</span>
+              <span className="s" style={{ display: "block" }}>{weekLine}</span>
+            </span>
+            <IconChevron className="chev" />
+          </Link>
+        </section>
+      )}
 
-      <section className="card" aria-label="This week" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
-        <Link prefetch={false} href={q({ view: "week" })} className="navbtn">
-          <span style={{ flex: 1, minWidth: 0 }}>
-            <span className="t" style={{ display: "block" }}>This week</span>
-            <span className="s" style={{ display: "block" }}>{weekUnder == null ? "Log full days to see your deficit" : `${Math.abs(weekUnder).toLocaleString("en-US")} kcal ${weekUnder >= 0 ? "deficit" : "surplus"} vs your burn`}</span>
-          </span>
-          <IconChevron className="chev" />
-        </Link>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(7, minmax(0,1fr))", gap: 6, alignItems: "end" }}>
-          {weekBars.map((b) => (
-            <Link key={b.d} prefetch={false} scroll={false} href={b.d === today ? "/food" : `/food?day=${b.d}`} aria-label={`${b.name}: ${b.label}`} aria-current={b.d === day ? "true" : undefined}
-              style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, textDecoration: "none", minHeight: 44 }}>
-              <span style={{ height: 56, width: "100%", display: "flex", alignItems: "flex-end" }}>
-                <span style={{ width: "100%", borderRadius: 6, height: `${b.h}%`, background: b.color, boxShadow: b.d === day ? "0 0 0 2px #fff, 0 0 0 4px var(--navy)" : "none" }} />
-              </span>
-              <span style={{ fontSize: 15, fontWeight: b.d === day ? 800 : 600, color: "var(--navy)" }}>{b.letter}</span>
-            </Link>
-          ))}
-        </div>
-      </section>
 
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         <details className="card" style={dropCard}>
@@ -403,7 +388,7 @@ function WeekView({ today, day, range, totals, energy, proteinTarget, currentKg,
   const top = Math.max((tdee ?? 2500) * 1.06, ...bars.map((x) => x.kcal));
   const px = (k: number) => Math.round((k / top) * H);
   const rate = energy.rateKgWeek;
-  const hits = proteinTarget ? fullDays.map((x) => x.protein >= proteinTarget) : [];
+  const hits = proteinTarget ? fullDays.map((x) => x.protein >= proteinHitAt(proteinTarget)) : [];
 
   // Goal projection: only once the TDEE is measured (enough logs and weigh-ins), never a guessed date.
   let goalTitle = "Goal weight";
@@ -502,7 +487,7 @@ function WeekView({ today, day, range, totals, energy, proteinTarget, currentKg,
           <div style={rowStyle}>
             <span>
               <span style={{ display: "block", fontSize: 17, fontWeight: 600 }}>Protein</span>
-              <span style={rowSub}>Full days you hit {proteinTarget} g</span>
+              <span style={rowSub}>Full days at {Math.round(proteinHitAt(proteinTarget))} g or more</span>
             </span>
             <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 8 }}>
               <span className="num" style={{ fontSize: 22, fontWeight: 800, color: C_PROTEIN, whiteSpace: "nowrap" }}>{hits.length ? `${hits.filter(Boolean).length} of ${hits.length}` : "–"}</span>
@@ -549,7 +534,7 @@ const fmtRate = (r: number, units: Units) => `${r > 0 ? "+" : r < 0 ? "−" : ""
 const LIFT_LABEL = { up: "Going up", holding: "Holding", slipping: "Slipping" } as const;
 
 /** Weekly muscle check: green when the week protects muscle, red with one instruction when it doesn't. */
-function MuscleCard({ c, units }: { c: NonNullable<ReturnType<typeof muscleCheck>>; units: Units }) {
+function MuscleCard({ c, units, weekLine, weekHref }: { c: NonNullable<ReturnType<typeof muscleCheck>>; units: Units; weekLine: string; weekHref: string }) {
   const color = c.ok ? "var(--jade)" : "var(--crimson)";
   const stats = [
     { label: "Avg, last 7 days", value: c.avgKcal != null ? `${c.avgKcal.toLocaleString("en-US")} kcal` : "–" },
@@ -571,6 +556,13 @@ function MuscleCard({ c, units }: { c: NonNullable<ReturnType<typeof muscleCheck
           </div>
         ))}
       </div>
+      <Link prefetch={false} href={weekHref} className="navbtn">
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <span className="t" style={{ display: "block" }}>This week</span>
+          <span className="s" style={{ display: "block" }}>{weekLine}</span>
+        </span>
+        <IconChevron className="chev" />
+      </Link>
     </section>
   );
 }
