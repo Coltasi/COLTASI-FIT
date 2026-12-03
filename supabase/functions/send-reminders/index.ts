@@ -43,7 +43,7 @@ const MESSAGES: Record<Kind, { title: string; body: string; url: string }> = {
   evening: { title: "Evening check-in", body: "Four taps: how did today go?", url: "/mind" },
 };
 
-type Sub = { id: string; user_id: string; endpoint: string; p256dh: string; auth: string };
+type Sub = { id: string; user_id: string; endpoint: string; p256dh: string; auth: string; last_seen: string; timezone: string };
 type PushError = { statusCode?: number; body?: unknown; message?: string };
 
 /** Sends to every device; drops devices the push service says are gone. Returns how many accepted it. */
