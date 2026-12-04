@@ -9,11 +9,12 @@ export type MetricKey = "weight" | "muscle" | "water" | "fat";
 export type CompPoint = { d: string; kg: number | null; pct: number | null; src: "scan" | "weigh-in" };
 
 /** Three things worth watching: weight (kg/lb), body fat (% of body weight) and muscle (kg/lb). Units come from Settings. */
-type Metric = { key: MetricKey; label: string; pct: boolean; color: string; goodDown: boolean };
+/** `color` drives the tab, the line and the selected time range; `tint` is its pale version for the time button. */
+type Metric = { key: MetricKey; label: string; pct: boolean; color: string; tint: string; goodDown: boolean };
 const METRICS: Metric[] = [
-  { key: "weight", label: "Weight", pct: false, color: "var(--navy)", goodDown: true },
-  { key: "fat", label: "Body fat", pct: true, color: "var(--ember)", goodDown: true },
-  { key: "muscle", label: "Muscle", pct: false, color: "var(--kingfisher)", goodDown: false },
+  { key: "weight", label: "Weight", pct: false, color: "var(--navy)", tint: "#e4e9f1", goodDown: true },
+  { key: "fat", label: "Body fat", pct: true, color: "var(--rust)", tint: "var(--tint-ember)", goodDown: true },
+  { key: "muscle", label: "Muscle", pct: false, color: "var(--kingfisher)", tint: "var(--tint-blue)", goodDown: false },
 ];
 const STORE_KEY = "coltasi.bodycomp.selected";
 const RANGES = [{ k: "1m", l: "1M", days: 31 }, { k: "3m", l: "3M", days: 91 }, { k: "1y", l: "1Y", days: 365 }] as const;
@@ -105,7 +106,7 @@ export function BodyCompChart({ series: raw, units, weightNote }: {
           return (
             <button key={m.key} type="button" role="radio" aria-checked={on} disabled={!has} onClick={() => select(m.key)}
               style={{ height: 46, borderRadius: 12, border: 0, cursor: has ? "pointer" : "default", font: "inherit", fontSize: 16, fontWeight: 700, minWidth: 0,
-                background: on ? "var(--rust)" : "var(--tint-neutral)", color: on ? "#fff" : "var(--navy)", opacity: has ? 1 : 0.45 }}>{m.label}</button>
+                background: on ? m.color : "var(--tint-neutral)", color: on ? "#fff" : "var(--navy)", opacity: has ? 1 : 0.45 }}>{m.label}</button>
           );
         })}
       </div>
@@ -156,7 +157,7 @@ export function BodyCompChart({ series: raw, units, weightNote }: {
           return (
             <button key={r.k} type="button" aria-pressed={on} onClick={() => { setRange(r.k); setPick(null); }}
               style={{ height: 44, borderRadius: 12, cursor: "pointer", font: "inherit", fontSize: 16, fontWeight: 700,
-                border: `2px solid ${on ? "var(--kingfisher)" : "var(--tint-blue)"}`, background: on ? "var(--tint-blue)" : "#fff", color: "var(--kingfisher-text)" }}>{r.l}</button>
+                border: `2px solid ${on ? sel.color : sel.tint}`, background: on ? sel.tint : "#fff", color: sel.color }}>{r.l}</button>
           );
         })}
       </div>
