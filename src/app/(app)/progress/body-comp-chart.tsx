@@ -9,28 +9,31 @@ export type MetricKey = "weight" | "muscle" | "water" | "fat";
 export type CompPoint = { d: string; kg: number | null; pct: number | null; src: "scan" | "weigh-in" };
 
 /** Three things worth watching: weight (kg/lb), body fat (% of body weight) and muscle (kg/lb). Units come from Settings. */
-/** `color` drives the tab, the line and the selected time range; `tint` is its pale version for the time button. */
-type Metric = { key: MetricKey; label: string; pct: boolean; color: string; tint: string; goodDown: boolean };
+/** `color` is the whole card's background when that metric is selected; text and the chart sit on it in white. */
+type Metric = { key: MetricKey; label: string; pct: boolean; color: string; goodDown: boolean };
 const METRICS: Metric[] = [
-  { key: "weight", label: "Weight", pct: false, color: "var(--navy)", tint: "#e4e9f1", goodDown: true },
-  { key: "fat", label: "Body fat", pct: true, color: "var(--rust)", tint: "var(--tint-ember)", goodDown: true },
-  { key: "muscle", label: "Muscle", pct: false, color: "var(--kingfisher)", tint: "var(--tint-blue)", goodDown: false },
+  { key: "weight", label: "Weight", pct: false, color: "var(--navy)", goodDown: true },
+  { key: "fat", label: "Body fat", pct: true, color: "var(--rust)", goodDown: true },
+  { key: "muscle", label: "Muscle", pct: false, color: "var(--kingfisher)", goodDown: false },
 ];
 const STORE_KEY = "coltasi.bodycomp.selected";
 const RANGES = [{ k: "1m", l: "1M", days: 31 }, { k: "3m", l: "3M", days: 91 }, { k: "1y", l: "1Y", days: 365 }] as const;
 type RangeKey = (typeof RANGES)[number]["k"];
 
+/** On the coloured card: light green when moving the right way, light red when not. */
+const GOOD = "#7fe0bd", BAD = "#ffb3a6";
 const goodColor = (d: number, goodDown: boolean | null) =>
-  goodDown == null || Math.abs(d) < 0.05 ? "var(--muted)" : (d < 0) === goodDown ? "var(--jade)" : "var(--crimson)";
+  goodDown == null || Math.abs(d) < 0.05 ? "rgba(255,255,255,.75)" : (d < 0) === goodDown ? GOOD : BAD;
 
 /** Body: pick a metric, see one big number with its change, one chart, and a time range under it. */
-export function BodyCompChart({ series: raw, units, weightNote }: {
+export function BodyCompChart({ series: raw, units, weightNote, initial }: {
   series: Record<MetricKey, CompPoint[]>; units: Units;
   /** Weight tab only: weekly rate against the target, coloured green on pace and red off it. */
   weightNote?: { text: string; good: boolean | null } | null;
+  initial?: MetricKey;
 }) {
   const [range, setRange] = useState<RangeKey>("3m");
-  const [selKey, setSelKey] = useState<MetricKey>("weight");
+  const [selKey, setSelKey] = useState<MetricKey>(initial ?? "weight");
   const [pick, setPick] = useState<string | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
 
@@ -99,28 +102,28 @@ export function BodyCompChart({ series: raw, units, weightNote }: {
     : `${change < 0 ? "↓" : "↑"} ${fmt(Math.abs(change))}${sel.pct ? "%" : ` ${unit(units)}`} since ${fmtShort(first.d)}`;
 
   return (
-    <div className="card" style={{ padding: 18, display: "flex", flexDirection: "column", gap: 16 }}>
+    <div style={{ background: sel.color, color: "#fff", borderRadius: 18, padding: 18, display: "flex", flexDirection: "column", gap: 16, transition: "background .2s" }}>
       <div role="radiogroup" aria-label="Metric" style={{ display: "grid", gridTemplateColumns: `repeat(${METRICS.length}, minmax(0,1fr))`, gap: 6 }}>
         {METRICS.map((m) => {
           const on = m.key === sel.key, has = series[m.key].length > 0;
           return (
             <button key={m.key} type="button" role="radio" aria-checked={on} disabled={!has} onClick={() => select(m.key)}
               style={{ height: 46, borderRadius: 12, border: 0, cursor: has ? "pointer" : "default", font: "inherit", fontSize: 16, fontWeight: 700, minWidth: 0,
-                background: on ? m.color : "var(--tint-neutral)", color: on ? "#fff" : "var(--navy)", opacity: has ? 1 : 0.45 }}>{m.label}</button>
+                background: on ? "#fff" : "rgba(255,255,255,.14)", color: on ? sel.color : "#fff", opacity: has ? 1 : 0.45 }}>{m.label}</button>
           );
         })}
       </div>
 
       <div>
-        <p className="num" style={{ fontSize: 40, fontWeight: 800, color: "var(--navy)", letterSpacing: "-0.02em", lineHeight: 1.1 }}>
-          {fmt(val(sel, active))}<span style={{ fontSize: 18, fontWeight: 600, color: "var(--muted)", marginLeft: sel.pct ? 2 : 6 }}>{suffix(sel)}</span>
+        <p className="num" style={{ fontSize: 40, fontWeight: 800, color: "#fff", letterSpacing: "-0.02em", lineHeight: 1.1 }}>
+          {fmt(val(sel, active))}<span style={{ fontSize: 18, fontWeight: 600, color: "rgba(255,255,255,.75)", marginLeft: sel.pct ? 2 : 6 }}>{suffix(sel)}</span>
         </p>
-        <p style={{ fontSize: 16, fontWeight: 700, marginTop: 4, color: active.d === first.d ? "var(--muted)" : goodColor(change, sel.goodDown) }}>
+        <p style={{ fontSize: 16, fontWeight: 700, marginTop: 4, color: active.d === first.d ? "rgba(255,255,255,.75)" : goodColor(change, sel.goodDown) }}>
           {active.d === first.d ? fmtShort(active.d) : pick ? `${fmtShort(active.d)} · ${changeText}` : changeText}
         </p>
         {sel.key === "weight" && weightNote ? (
-          <p style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 16, marginTop: 8, color: "var(--navy)" }}>
-            {weightNote.good != null ? <span aria-hidden="true" style={{ width: 12, height: 12, borderRadius: "50%", flexShrink: 0, background: weightNote.good ? "var(--jade)" : "var(--crimson)" }} /> : null}
+          <p style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 16, marginTop: 8, color: "#fff" }}>
+            {weightNote.good != null ? <span aria-hidden="true" style={{ width: 12, height: 12, borderRadius: "50%", flexShrink: 0, background: weightNote.good ? GOOD : BAD }} /> : null}
             {weightNote.text}
           </p>
         ) : null}
@@ -133,21 +136,21 @@ export function BodyCompChart({ series: raw, units, weightNote }: {
         style={{ display: "block", touchAction: "pan-y", cursor: "crosshair" }}>
         {ticks.map((t, i) => (
           <g key={i}>
-            <line x1={0} x2={right} y1={sy(t)} y2={sy(t)} stroke={i === 1 ? "var(--line-strong)" : "var(--line-soft)"} />
-            <text x={W} y={sy(t) + 5} textAnchor="end" fontSize={15} fill="var(--muted)" fontFamily="Inter Variable, Inter, sans-serif">{t}</text>
+            <line x1={0} x2={right} y1={sy(t)} y2={sy(t)} stroke={i === 1 ? "rgba(255,255,255,.35)" : "rgba(255,255,255,.15)"} />
+            <text x={W} y={sy(t) + 5} textAnchor="end" fontSize={15} fill="rgba(255,255,255,.75)" fontFamily="Inter Variable, Inter, sans-serif">{t}</text>
           </g>
         ))}
-        {pick ? <line x1={sx(active.d)} x2={sx(active.d)} y1={top} y2={bottom} stroke="var(--mist)" strokeDasharray="3 3" /> : null}
+        {pick ? <line x1={sx(active.d)} x2={sx(active.d)} y1={top} y2={bottom} stroke="rgba(255,255,255,.5)" strokeDasharray="3 3" /> : null}
         {pts.length > 1 ? (
           <polyline points={pts.map((p) => `${sx(p.d).toFixed(1)},${sy(val(sel, p)).toFixed(1)}`).join(" ")}
-            fill="none" stroke={sel.color} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+            fill="none" stroke="#fff" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
         ) : null}
         {pts.map((p) => {
           const hit = p.d === active.d;
-          return <circle key={p.d} cx={sx(p.d)} cy={sy(val(sel, p))} r={hit ? 6 : 3} fill={hit ? "#fff" : sel.color} stroke={sel.color} strokeWidth={hit ? 3 : 0} />;
+          return <circle key={p.d} cx={sx(p.d)} cy={sy(val(sel, p))} r={hit ? 6 : 3} fill={hit ? sel.color : "#fff"} stroke="#fff" strokeWidth={hit ? 3 : 0} />;
         })}
         {months.map((m) => (
-          <text key={m.l} x={Math.min(Math.max(sx(m.d), 16), right - 12)} y={H - 2} textAnchor="middle" fontSize={15} fill="var(--muted)" fontFamily="Inter Variable, Inter, sans-serif">{m.l}</text>
+          <text key={m.l} x={Math.min(Math.max(sx(m.d), 16), right - 12)} y={H - 2} textAnchor="middle" fontSize={15} fill="rgba(255,255,255,.75)" fontFamily="Inter Variable, Inter, sans-serif">{m.l}</text>
         ))}
       </svg>
 
@@ -157,7 +160,7 @@ export function BodyCompChart({ series: raw, units, weightNote }: {
           return (
             <button key={r.k} type="button" aria-pressed={on} onClick={() => { setRange(r.k); setPick(null); }}
               style={{ height: 44, borderRadius: 12, cursor: "pointer", font: "inherit", fontSize: 16, fontWeight: 700,
-                border: `2px solid ${on ? sel.color : sel.tint}`, background: on ? sel.tint : "#fff", color: sel.color }}>{r.l}</button>
+                border: `2px solid ${on ? "#fff" : "rgba(255,255,255,.35)"}`, background: on ? "#fff" : "transparent", color: on ? sel.color : "#fff" }}>{r.l}</button>
           );
         })}
       </div>
