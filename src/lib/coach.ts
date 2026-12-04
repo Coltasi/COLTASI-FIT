@@ -275,7 +275,7 @@ export async function gatherSignals(supabase: Supa, kind: ReadKind, sourceId?: s
     const [pts, stepRows, { data: scans }, { data: food }] = await Promise.all([
       trendPoints(supabase, today),
       getSteps(supabase, today, 14),
-      supabase.from("scans").select("scanned_on, weight_kg, body_fat_pct, muscle_mass_kg").order("scanned_on", { ascending: false }).limit(2),
+      supabase.from("scans").select("scanned_on, weight_kg, body_fat_pct, muscle_mass_kg").order("scanned_on", { ascending: false }).limit(60),
       supabase.from("food_logs").select("day, kcal, source, drinks").gte("day", daysAgo(today, 7)).lt("day", today),
     ]);
     pts.sort((x, y) => (x.measured_on < y.measured_on ? 1 : -1));
@@ -289,6 +289,18 @@ export async function gatherSignals(supabase: Supa, kind: ReadKind, sourceId?: s
         v == null ? null : `${label} ${r1(Number(v))}${u}${pv != null ? ` (${Number(v) - Number(pv) >= 0 ? "up" : "down"} ${r1(Math.abs(Number(v) - Number(pv)))}${u} since ${fmtMDY(b.scanned_on)})` : ""}`;
       const bits = [part(a.body_fat_pct, b?.body_fat_pct, "Body fat", "%"), part(a.muscle_mass_kg, b?.muscle_mass_kg, "muscle", " kg")].filter(Boolean);
       if (bits.length) lines.push(`Scan: ${bits.join(", ")}.`);
+      // Muscle as a % of body weight: the number that says whether the cut is keeping muscle.
+      const mp = (scans as { weight_kg: Num | null; muscle_mass_kg: Num | null }[])
+        .map((x) => (x.weight_kg && x.muscle_mass_kg != null ? (Number(x.muscle_mass_kg) / Number(x.weight_kg)) * 100 : null));
+      if (mp[0] != null) {
+        const [m0, m1, m2] = mp;
+        const best = Math.max(...mp.filter((x): x is number => x != null));
+        let line = `Muscle is ${r1(m0)}% of body weight`;
+        if (m1 != null) line += ` (${m0 - m1 >= 0 ? "up" : "down"} ${r1(Math.abs(m0 - m1))} points since ${fmtMDY(b.scanned_on)})`;
+        if (mp.length > 2 && m0 >= best) line += ", the highest yet: the cut is keeping muscle";
+        else if (m1 != null && m2 != null && m0 < m1 && m1 < m2) line += ", down two scans in a row: eat closer to target and keep sets near failure to protect muscle";
+        lines.push(line + ".");
+      }
     }
     // Last 7 full days of food (today excluded): days over the calorie target, and what drinks added.
     const tK = prof?.target_kcal == null ? null : Number(prof.target_kcal);

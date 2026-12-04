@@ -8,15 +8,18 @@ export type MetricKey = "weight" | "muscle" | "water" | "fat";
 /** One reading: as a mass in kg and as a % of body weight (null when it can't be worked out). */
 export type CompPoint = { d: string; kg: number | null; pct: number | null; src: "scan" | "weigh-in" };
 
-/** Three things worth watching: weight (kg/lb), body fat (% of body weight) and muscle (kg/lb). Units come from Settings. */
+/** Three things worth watching: weight (kg/lb), body fat and muscle. Body fat and muscle can each be shown
+ * as a mass or as a % of body weight (default %: in a cut, % says whether muscle is being kept). Units come from Settings. */
 /** `color` is the whole card's background when that metric is selected; text and the chart sit on it in white. */
-type Metric = { key: MetricKey; label: string; pct: boolean; color: string; goodDown: boolean };
+type Mode = "kg" | "pct";
+type Metric = { key: MetricKey; label: string; mode: Mode; toggle: boolean; color: string; goodDown: boolean };
 const METRICS: Metric[] = [
-  { key: "weight", label: "Weight", pct: false, color: "var(--navy)", goodDown: true },
-  { key: "fat", label: "Body fat", pct: true, color: "var(--rust)", goodDown: true },
-  { key: "muscle", label: "Muscle", pct: false, color: "var(--kingfisher)", goodDown: false },
+  { key: "weight", label: "Weight", mode: "kg", toggle: false, color: "var(--navy)", goodDown: true },
+  { key: "fat", label: "Body fat", mode: "pct", toggle: true, color: "var(--rust)", goodDown: true },
+  { key: "muscle", label: "Muscle", mode: "pct", toggle: true, color: "var(--kingfisher)", goodDown: false },
 ];
 const STORE_KEY = "coltasi.bodycomp.selected";
+const MODE_KEY = "coltasi.bodycomp.modes";
 const RANGES = [{ k: "1m", l: "1M", days: 31 }, { k: "3m", l: "3M", days: 91 }, { k: "1y", l: "1Y", days: 365 }] as const;
 type RangeKey = (typeof RANGES)[number]["k"];
 
@@ -35,6 +38,7 @@ export function BodyCompChart({ series: raw, units, weightNote, initial }: {
   const [range, setRange] = useState<RangeKey>("3m");
   const [selKey, setSelKey] = useState<MetricKey>(initial ?? "weight");
   const [pick, setPick] = useState<string | null>(null);
+  const [modes, setModes] = useState<Record<MetricKey, Mode>>(() => Object.fromEntries(METRICS.map((m) => [m.key, m.mode])) as Record<MetricKey, Mode>);
   const svgRef = useRef<SVGSVGElement>(null);
 
   useEffect(() => {
@@ -42,15 +46,18 @@ export function BodyCompChart({ series: raw, units, weightNote, initial }: {
       const saved = localStorage.getItem(STORE_KEY);
       // eslint-disable-next-line react-hooks/set-state-in-effect -- restoring a per-device preference after hydration
       if (saved && METRICS.some((m) => m.key === saved)) setSelKey(saved as MetricKey);
+      const m = JSON.parse(localStorage.getItem(MODE_KEY) ?? "null") as Partial<Record<MetricKey, Mode>> | null;
+      if (m) setModes((cur) => ({ ...cur, ...Object.fromEntries(Object.entries(m).filter(([k, v]) => METRICS.some((x) => x.key === k && x.toggle) && (v === "kg" || v === "pct"))) }));
     } catch { /* storage unavailable: keep default */ }
   }, []);
 
   const conv = (kg: number) => (units === "imperial" ? kg * 2.20462 : kg);
-  const val = (m: Metric, p: CompPoint) => (m.pct ? p.pct! : conv(p.kg!));
-  const suffix = (m: Metric) => (m.pct ? "%" : unit(units));
+  const isPct = (m: Metric) => modes[m.key] === "pct";
+  const val = (m: Metric, p: CompPoint) => (isPct(m) ? p.pct! : conv(p.kg!));
+  const suffix = (m: Metric) => (isPct(m) ? "%" : unit(units));
   const fmt = (v: number) => { const r = Math.round(v * 10) / 10; return Number.isInteger(r) ? String(r) : r.toFixed(1); };
   const full = useMemo(() => Object.fromEntries(METRICS.map((m) => [m.key,
-    raw[m.key].filter((p) => (m.pct ? p.pct != null : p.kg != null))])) as Record<MetricKey, CompPoint[]>, [raw]);
+    raw[m.key].filter((p) => (modes[m.key] === "pct" ? p.pct != null : p.kg != null))])) as Record<MetricKey, CompPoint[]>, [raw, modes]);
 
   const lastDate = useMemo(() => METRICS.flatMap((m) => full[m.key].map((p) => p.d)).sort().at(-1), [full]);
   const series = useMemo(() => {
@@ -76,6 +83,12 @@ export function BodyCompChart({ series: raw, units, weightNote, initial }: {
     setPick(null);
     try { localStorage.setItem(STORE_KEY, k); } catch { /* ignore */ }
   };
+  const setMode = (k: MetricKey, v: Mode) => {
+    const next = { ...modes, [k]: v };
+    setModes(next);
+    setPick(null);
+    try { localStorage.setItem(MODE_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+  };
 
   // Chart geometry.
   const W = 340, H = 180, top = 12, bottom = H - 22, left = 8, right = W - 38;
@@ -99,7 +112,7 @@ export function BodyCompChart({ series: raw, units, weightNote, initial }: {
   };
   const changeText = Math.abs(change) < 0.05
     ? `No change since ${fmtShort(first.d)}`
-    : `${change < 0 ? "↓" : "↑"} ${fmt(Math.abs(change))}${sel.pct ? "%" : ` ${unit(units)}`} since ${fmtShort(first.d)}`;
+    : `${change < 0 ? "↓" : "↑"} ${fmt(Math.abs(change))}${isPct(sel) ? " pts" : ` ${unit(units)}`} since ${fmtShort(first.d)}`;
 
   return (
     <div style={{ background: sel.color, color: "#fff", borderRadius: 18, padding: 18, display: "flex", flexDirection: "column", gap: 16, transition: "background .2s" }}>
@@ -114,10 +127,12 @@ export function BodyCompChart({ series: raw, units, weightNote, initial }: {
         })}
       </div>
 
-      <div>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
+      <div style={{ minWidth: 0 }}>
         <p className="num" style={{ fontSize: 40, fontWeight: 800, color: "#fff", letterSpacing: "-0.02em", lineHeight: 1.1 }}>
-          {fmt(val(sel, active))}<span style={{ fontSize: 18, fontWeight: 600, color: "rgba(255,255,255,.75)", marginLeft: sel.pct ? 2 : 6 }}>{suffix(sel)}</span>
+          {fmt(val(sel, active))}<span style={{ fontSize: 18, fontWeight: 600, color: "rgba(255,255,255,.75)", marginLeft: isPct(sel) ? 2 : 6 }}>{suffix(sel)}</span>
         </p>
+        {isPct(sel) && sel.key === "muscle" ? <p style={{ fontSize: 16, color: "rgba(255,255,255,.85)" }}>of your body weight</p> : null}
         <p style={{ fontSize: 16, fontWeight: 700, marginTop: 4, color: active.d === first.d ? "rgba(255,255,255,.75)" : goodColor(change, sel.goodDown) }}>
           {active.d === first.d ? fmtShort(active.d) : pick ? `${fmtShort(active.d)} · ${changeText}` : changeText}
         </p>
@@ -128,9 +143,22 @@ export function BodyCompChart({ series: raw, units, weightNote, initial }: {
           </p>
         ) : null}
       </div>
+        {sel.toggle ? (
+          <div role="radiogroup" aria-label="Show as" style={{ display: "flex", flexShrink: 0, background: "rgba(255,255,255,.14)", borderRadius: 12, padding: 3 }}>
+            {(["kg", "pct"] as const).map((v) => {
+              const on = modes[sel.key] === v;
+              return (
+                <button key={v} type="button" role="radio" aria-checked={on} onClick={() => setMode(sel.key, v)}
+                  style={{ height: 40, minWidth: 48, padding: "0 12px", borderRadius: 10, border: 0, cursor: "pointer", font: "inherit", fontSize: 16, fontWeight: 700,
+                    background: on ? "#fff" : "transparent", color: on ? sel.color : "#fff" }}>{v === "kg" ? unit(units) : "%"}</button>
+              );
+            })}
+          </div>
+        ) : null}
+      </div>
 
       <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} width="100%" role="img"
-        aria-label={`${sel.label} over time, ${sel.pct ? "% of body weight" : unit(units)}. Tap to see a date.`}
+        aria-label={`${sel.label} over time, ${isPct(sel) ? "% of body weight" : unit(units)}. Tap to see a date.`}
         onPointerDown={onPointer}
         onPointerMove={(e) => { if (e.buttons || e.pointerType === "mouse") onPointer(e); }}
         style={{ display: "block", touchAction: "pan-y", cursor: "crosshair" }}>
