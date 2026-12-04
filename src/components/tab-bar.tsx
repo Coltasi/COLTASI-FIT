@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, type CSSProperties, type ReactNode } from "react";
-import { IconApple, IconCamera, IconGlass, IconKettlebell, IconPlus, IconSun, IconTrend, IconMoon, IconBolt, IconFood } from "./icons";
+import { useEffect, useState, type ReactNode } from "react";
+import { IconApple, IconCamera, IconKettlebell, IconPlus, IconSun, IconTrend, IconMoon, IconFood, IconScale, IconShoe } from "./icons";
+import { getLogDue, type LogDue } from "@/app/actions/log-due";
 import { Sheet } from "./sheet";
 
 /**
@@ -18,21 +19,28 @@ const TABS: { href: string; label: string; color: string; icon: ReactNode; match
 ];
 
 // Each tile has its own brand colour: a solid icon chip on a light tint of the same colour.
-const LOG: { href: string; title: string; sub: string; icon: ReactNode; color: string; hero?: boolean }[] = [
-  { href: "/food/add", title: "Food", sub: "Photo, search or saved", icon: <IconFood size={22} />, color: "var(--rust)", hero: true },
-  { href: "/train", title: "Workout", sub: "Start or resume", icon: <IconKettlebell size={22} />, color: "var(--kingfisher)" },
-  { href: "/checkin", title: "Check-in", sub: "Sleep, mood, supplements", icon: <IconSun size={22} />, color: "var(--ember)" },
-  { href: "/mind#evening", title: "Evening check-in", sub: "4 taps: how today went", icon: <IconMoon size={22} />, color: "#5b5f97" },
-  { href: "/progress/body#weigh-in", title: "Weigh-in", sub: "Mon, Wed, Fri", icon: <IconBolt size={22} />, color: "var(--jade)" },
-  { href: "/progress/scan", title: "Tanita scan", sub: "Photo of the screen", icon: <IconCamera size={22} />, color: "var(--navy)" },
-  { href: "/steps", title: "Steps", sub: "Today's total", icon: <IconTrend size={22} />, color: "var(--kingfisher)" },
-  { href: "/sleep", title: "Sleep only", sub: "Last night", icon: <IconMoon size={22} />, color: "var(--navy)" },
-  { href: "/food/add/drink", title: "Drink", sub: "When you have one", icon: <IconGlass size={22} />, color: "var(--crimson)" },
+/** Log sheet: Food on top, then whatever is due today (navy), then the rest (blue). */
+type LogItem = { key: keyof LogDue | "workout" | "tanita" | "steps"; href: string; title: string; icon: ReactNode };
+const LOG: LogItem[] = [
+  { key: "workout", href: "/train", title: "Workout", icon: <IconKettlebell size={20} /> },
+  { key: "weigh", href: "/progress/body#weigh-in", title: "Weigh-in", icon: <IconScale size={20} /> },
+  { key: "morning", href: "/checkin", title: "Morning", icon: <IconSun size={20} /> },
+  { key: "evening", href: "/mind#evening", title: "Evening", icon: <IconMoon size={20} /> },
+  { key: "tanita", href: "/progress/scan", title: "Tanita", icon: <IconCamera size={20} /> },
+  { key: "steps", href: "/steps", title: "Steps", icon: <IconShoe size={20} /> },
 ];
 
 export function TabBar() {
   const path = usePathname();
   const [logOpen, setLogOpen] = useState(false);
+  const [due, setDue] = useState<LogDue | null>(null);
+  // Ask what's due each time the sheet opens, so it's never stale.
+  useEffect(() => {
+    if (!logOpen) return;
+    let live = true;
+    getLogDue().then((d) => { if (live) setDue(d); }).catch(() => {});
+    return () => { live = false; };
+  }, [logOpen]);
   // Focused tasks (a workout, a form) have their own close or back button: no tab bar.
   if (path.startsWith("/settings/") || path.startsWith("/mind/") || path.startsWith("/checkin") || path.startsWith("/train/session/")) return null;
   const tab = ({ href, label, icon, match }: (typeof TABS)[number]) => {
@@ -56,15 +64,32 @@ export function TabBar() {
       </nav>
       {logOpen ? (
         <Sheet title="Log" onClose={() => setLogOpen(false)}>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 10 }}>
-            {LOG.map((l) => (
-              <Link key={l.title} href={l.href} prefetch={false} onClick={() => setLogOpen(false)} className={`logtile${l.hero ? " hero" : ""}`} style={{ "--c": l.color } as CSSProperties}>
-                <span className="logtile-ic">{l.icon}</span>
-                <span className="logtile-t">{l.title}</span>
-                <span className="logtile-s">{l.sub}</span>
+          <Link href="/food/add" prefetch={false} onClick={() => setLogOpen(false)} className="btn" style={{ height: 56, width: "100%", gap: 10, textDecoration: "none" }}>
+            <IconFood size={22} />Food
+          </Link>
+          {(() => {
+            const isDue = (l: LogItem) => !!due && l.key in due && due[l.key as keyof LogDue];
+            const now = LOG.filter(isDue), rest = LOG.filter((l) => !isDue(l));
+            const btn = (l: LogItem, navy: boolean) => (
+              <Link key={l.key} href={l.href} prefetch={false} onClick={() => setLogOpen(false)} className={`logbtn${navy ? " due" : ""}`}>
+                {l.icon}{l.title}
               </Link>
-            ))}
-          </div>
+            );
+            return (
+              <>
+                {now.length ? (
+                  <div style={{ display: "grid", gap: 8 }}>
+                    <p className="cap">Due today</p>
+                    <div className="logrow">{now.map((l) => btn(l, true))}</div>
+                  </div>
+                ) : null}
+                <div style={{ display: "grid", gap: 8 }}>
+                  {now.length ? <p className="cap">Anytime</p> : null}
+                  <div className="logrow">{rest.map((l) => btn(l, false))}</div>
+                </div>
+              </>
+            );
+          })()}
         </Sheet>
       ) : null}
     </>

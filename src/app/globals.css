@@ -311,3 +311,10 @@ details[open] > summary .chev { transform: rotate(180deg); }
 @container (max-width: 260px) {
   .cline { grid-template-columns: minmax(0, 1fr) auto 18px; grid-template-areas: "l n c" "v v v"; }
 }
+
+/* Log sheet buttons: blue for anytime, navy for due today. */
+.logrow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.logbtn { height: 52px; border-radius: 14px; background: var(--tint-blue); color: var(--kingfisher-text); display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 16px; font-weight: 700; text-decoration: none; }
+.logbtn:hover { color: var(--kingfisher-text); filter: brightness(.97); }
+.logbtn.due { background: var(--navy); color: #fff; }
+.logbtn.due:hover { color: #fff; }

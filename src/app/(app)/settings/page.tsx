@@ -1,4 +1,5 @@
 import { BackHeader, NavRow, SectionLabel } from "@/components/ui";
+import { WEIGH_LABEL } from "@/lib/weigh";
 import { IconChevron } from "@/components/icons";
 import { displayName, getContext } from "@/lib/data";
 import { signOut } from "@/app/actions/auth";
@@ -52,7 +53,7 @@ export default async function SettingsPage() {
             <PrefToggle field="notify_evening" on={profile.notify_evening ?? true} label="Evening check-in reminder" />
           </div>
           <div className="row" style={{ minHeight: 56, justifyContent: "space-between" }}>
-            <div><p style={{ fontSize: 16, fontWeight: 600 }}>Weigh-ins</p><p className="cap">Mon, Wed, Fri at {profile.weigh_in_time?.slice(0, 5) ?? "08:45"}</p></div>
+            <div><p style={{ fontSize: 16, fontWeight: 600 }}>Weigh-ins</p><p className="cap">{WEIGH_LABEL} at {profile.weigh_in_time?.slice(0, 5) ?? "08:45"}</p></div>
             <PrefToggle field="notify_weigh_in" on={profile.notify_weigh_in} label="Weigh-in reminders" />
           </div>
           <div className="row" style={{ minHeight: 56, justifyContent: "space-between" }}>

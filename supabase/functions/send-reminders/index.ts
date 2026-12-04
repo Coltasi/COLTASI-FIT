@@ -1,4 +1,4 @@
-// Sends the daily sleep and Mon/Wed/Fri weigh-in push reminders.
+// Sends the daily sleep and Mon/Thu weigh-in push reminders.
 // Called every 15 minutes by pg_cron (see the push_reminders migration).
 // Only sends when the thing is not already logged, and at most once per day per kind.
 // A reminder only counts as sent (reminder_log) when at least one device accepted it.
@@ -107,8 +107,8 @@ Deno.serve(async (req) => {
       const kinds: Kind[] = [];
       if (p.notify_sleep && due(minutes, toMin(p.sleep_time))) kinds.push("sleep");
       if (p.notify_weigh_in && due(minutes, toMin(p.weigh_in_time))) {
-        // Three a week (Mon, Wed, Fri) so the food log can measure TDEE from a real trend.
-        if (dow === "Mon" || dow === "Wed" || dow === "Fri") kinds.push("weigh_in");
+        // Twice a week (Mon, Thu) so the food log can measure TDEE from a real trend.
+        if (dow === "Mon" || dow === "Thu") kinds.push("weigh_in");
       }
       if (p.notify_evening && due(minutes, toMin(p.evening_time))) kinds.push("evening");
 

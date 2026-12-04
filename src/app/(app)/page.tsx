@@ -8,6 +8,7 @@ import { InstallCard } from "@/components/install-card";
 import { IconChevron } from "@/components/icons";
 import { getContext, getProgram, getWeekState } from "@/lib/data";
 import { addDays } from "@/lib/dates";
+import { isWeighDay } from "@/lib/weigh";
 
 type CalSession = { id: string; date: string; kind: string; title: string };
 import { startSession } from "./train/actions";
@@ -126,9 +127,9 @@ export default async function OverviewPage() {
   // On a break the calorie target is maintenance (TDEE). Protein stays the same.
   const tProt = profile.protein_g ?? null;
 
-  // Morning check-in: sleep, mood and supplements in one place, plus the weigh-in on Mon/Wed/Fri.
+  // Morning check-in: sleep, mood and supplements in one place, plus the weigh-in on Mon and Thu.
   const dow = new Date(today + "T12:00:00Z").getUTCDay();
-  const weighDay = dow === 1 || dow === 3 || dow === 5;
+  const weighDay = isWeighDay(today);
   const weighedToday = wi?.measured_on === today;
   const checkParts = [
     { done: !!lastNight, label: "sleep" },

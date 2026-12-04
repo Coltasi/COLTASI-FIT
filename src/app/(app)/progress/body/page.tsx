@@ -25,9 +25,9 @@ export default async function BodyPage() {
   ].sort((a, b) => (a.d < b.d ? -1 : 1));
   const latest = series.at(-1);
 
-  // Weigh-in days are Mon, Wed and Fri.
+  // Weigh-in days are Mon and Thu (see lib/weigh).
   const monday = mondayOf(today);
-  const WEIGH_DAYS = [0, 2, 4];
+  const WEIGH_DAYS = [0, 3];
   const dowToday = daysBetween(monday, today);
   const loggedToday = weighIns.find((p) => p.measured_on === today);
   const nextIdx = WEIGH_DAYS.find((d) => d > dowToday);
@@ -108,7 +108,7 @@ export default async function BodyPage() {
       ) : (
         <section className="card" style={{ padding: 18 }}>
           <p className="ln">No weight logged yet</p>
-          <p className="cap" style={{ marginTop: 4 }}>Log a weigh-in below. Your trend appears after a couple of weeks of Mon, Wed and Fri weigh-ins.</p>
+          <p className="cap" style={{ marginTop: 4 }}>Log a weigh-in below. Your trend appears after a couple of weeks of Monday and Thursday weigh-ins.</p>
         </section>
       )}
       <WeighInForm

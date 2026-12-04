@@ -238,7 +238,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
                 ? "This is the daily burn from your Garmin, which you entered in Settings > Profile & goals. Change it there if your watch average moves."
                 : energy.source === "measured"
                 ? `Worked out from ${energy.loggedDays} full days averaging ${energy.avgKcal?.toLocaleString("en-US")} kcal, while your weight moved ${energy.rateKgWeek! > 0 ? "+" : ""}${energy.rateKgWeek!.toFixed(2)} kg a week. It keeps updating as you log.`
-                : `For now it's a formula estimate from your latest scan. Log full days and weigh in Mon, Wed and Fri: once ${energy.daysNeeded} full days are in, it's recalculated from what you actually eat and how your weight moves.`}
+                : `For now it's a formula estimate from your latest scan. Log full days and weigh in Monday and Thursday: once ${energy.daysNeeded} full days are in, it's recalculated from what you actually eat and how your weight moves.`}
             </p>
             {showSuggest ? (
               <form action={applySuggestedTarget} style={{ display: "flex", alignItems: "center", gap: 10, justifyContent: "space-between" }}>
