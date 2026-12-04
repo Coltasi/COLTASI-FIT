@@ -27,6 +27,25 @@ export default async function OverviewPage() {
   const programP = getProgram(supabase);
   // The week strip runs Sunday to Saturday.
   const sunday = addDays(today, -new Date(today + "T12:00:00Z").getUTCDay());
+  // Start every independent query at once: one round trip to the database instead of four.
+  const stepsP = Promise.all([
+    supabase.from("step_logs").select("steps").eq("day", today).maybeSingle(),
+    getEnergy(supabase, today, profile.sex, profile.target_rate_kg_week == null ? null : Number(profile.target_rate_kg_week), profile.burn_kcal ?? null),
+  ]);
+  // For the Coach's pep talk: yesterday's food, drink-free days, and where the goals stand.
+  const pepP = Promise.all([
+    supabase.from("food_logs").select("day, kcal, protein_g").gte("day", addDays(today, -7)).lt("day", today),
+    supabase.from("food_logs").select("day").eq("source", "drink").order("day", { ascending: false }).limit(1),
+    supabase.from("food_logs").select("day").order("day").limit(1),
+    supabase.from("scans").select("scanned_on, weight_kg, body_fat_pct").order("scanned_on", { ascending: false }).limit(1),
+    supabase.from("weigh_ins").select("measured_on, weight_kg").order("measured_on", { ascending: false }).limit(1),
+  ]);
+  const mindP = Promise.all([
+    supabase.from("mind_checkins").select("day").eq("day", today).maybeSingle(),
+    supabase.from("stack_items").select("id", { count: "exact", head: true }).is("stopped_on", null),
+    supabase.from("stack_ticks").select("item_id", { count: "exact", head: true }).eq("day", today),
+    supabase.from("mind_evenings").select(EVENING_COLS).gt("day", addDays(today, -7)).lte("day", today),
+  ]);
   const [week, { data: read }, { data: sleeps }, { data: weekSessions }, owedAll, { data: calRows }, { data: foodRows }] = await Promise.all([
     getWeekState(supabase, today, programP),
     supabase.from("coach_reads").select("kind, source_id, headline, next_session, lifting, weight, recovery, signals").order("created_at", { ascending: false }).limit(1),
@@ -36,24 +55,9 @@ export default async function OverviewPage() {
     supabase.from("sessions").select("id, session_date, kind, title").eq("status", "done").gte("session_date", addDays(today, -400)).order("session_date"),
     supabase.from("food_logs").select("kcal, protein_g").eq("day", today),
   ]);
-  const [{ data: stepToday }, energy] = await Promise.all([
-    supabase.from("step_logs").select("steps").eq("day", today).maybeSingle(),
-    getEnergy(supabase, today, profile.sex, profile.target_rate_kg_week == null ? null : Number(profile.target_rate_kg_week), profile.burn_kcal ?? null),
-  ]);
-  // For the Coach's pep talk: yesterday's food, drink-free days, and where the goals stand.
-  const [{ data: recentFood }, { data: lastDrink }, { data: firstFood }, { data: lastScan }, { data: lastWeigh }] = await Promise.all([
-    supabase.from("food_logs").select("day, kcal, protein_g").gte("day", addDays(today, -7)).lt("day", today),
-    supabase.from("food_logs").select("day").eq("source", "drink").order("day", { ascending: false }).limit(1),
-    supabase.from("food_logs").select("day").order("day").limit(1),
-    supabase.from("scans").select("scanned_on, weight_kg, body_fat_pct").order("scanned_on", { ascending: false }).limit(1),
-    supabase.from("weigh_ins").select("measured_on, weight_kg").order("measured_on", { ascending: false }).limit(1),
-  ]);
-  const [{ data: mindToday }, { count: stackCount }, { count: tickCount }, { data: eveRows }] = await Promise.all([
-    supabase.from("mind_checkins").select("day").eq("day", today).maybeSingle(),
-    supabase.from("stack_items").select("id", { count: "exact", head: true }).is("stopped_on", null),
-    supabase.from("stack_ticks").select("item_id", { count: "exact", head: true }).eq("day", today),
-    supabase.from("mind_evenings").select(EVENING_COLS).gt("day", addDays(today, -7)).lte("day", today),
-  ]);
+  const [{ data: stepToday }, energy] = await stepsP;
+  const [{ data: recentFood }, { data: lastDrink }, { data: firstFood }, { data: lastScan }, { data: lastWeigh }] = await pepP;
+  const [{ data: mindToday }, { count: stackCount }, { count: tickCount }, { data: eveRows }] = await mindP;
   // Evening check-in shows on Today from 17:00 local, and stays for the evening so the Coach's reply shows too.
   const evenings = (eveRows ?? []) as EveningRow[];
   const eveToday = evenings.find((e) => e.day === today) ?? null;

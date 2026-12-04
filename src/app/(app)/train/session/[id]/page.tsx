@@ -22,23 +22,25 @@ export default async function SessionPage({ params, searchParams }: PageProps<"/
   const ses = ((s.session_exercises ?? []) as unknown as SessionLiftRow[]).sort((a, b) => a.position - b.position);
 
   if (s.status !== "in_progress") {
-    const { data: rd } = await supabase.from("coach_reads").select("signals").eq("kind", "session").eq("source_id", s.id).order("created_at", { ascending: false }).limit(1);
-    const sigLifts = (rd?.[0]?.signals as SignalsJson<LiftLike>)?.lifts ?? [];
-    const verdict = gradeSession(sigLifts, ses.filter((x) => x.skipped_reason && !x.skill).length);
     // Hard sets across this session's week (Sunday to Saturday), finished workouts only.
     const d = new Date(s.session_date + "T12:00:00Z");
     d.setUTCDate(d.getUTCDate() - d.getUTCDay());
     const weekStart = d.toISOString().slice(0, 10);
     d.setUTCDate(d.getUTCDate() + 6);
     const weekEnd = d.toISOString().slice(0, 10);
-    const { count: weekHard } = await supabase
+    const [{ data: rd }, { count: weekHard }] = await Promise.all([
+      supabase.from("coach_reads").select("signals").eq("kind", "session").eq("source_id", s.id).order("created_at", { ascending: false }).limit(1),
+      supabase
       .from("session_sets")
       .select("id, session_exercises!inner(sessions!inner(session_date, status))", { count: "exact", head: true })
       .eq("done", true)
       .in("effort", ["hard", "failed"])
       .eq("session_exercises.sessions.status", "done")
       .gte("session_exercises.sessions.session_date", weekStart)
-      .lte("session_exercises.sessions.session_date", weekEnd);
+      .lte("session_exercises.sessions.session_date", weekEnd),
+    ]);
+    const sigLifts = (rd?.[0]?.signals as SignalsJson<LiftLike>)?.lifts ?? [];
+    const verdict = gradeSession(sigLifts, ses.filter((x) => x.skipped_reason && !x.skill).length);
     const outcomeByName = new Map((sigLifts as (LiftLike & { name?: string })[]).map((l) => [String(l.name ?? "").toLowerCase(), liftOutcome(l)]));
     return (
       <LoggedView
@@ -64,15 +66,17 @@ export default async function SessionPage({ params, searchParams }: PageProps<"/
     );
   }
 
-  const { data: allEx } = await supabase.from("exercises").select("id, name, created_by").order("name");
-  const exRows = (allEx ?? []) as { id: string; name: string }[];
-  const nameById = new Map(exRows.map((e) => [e.id, e.name]));
-  const [last, { data: reads }, { data: nights }, owedAll] = await Promise.all([
+  // Everything the live workout needs, fetched in one go.
+  const [{ data: allEx }, candidates, last, { data: reads }, { data: nights }, owedAll] = await Promise.all([
+    supabase.from("exercises").select("id, name, created_by").order("name"),
+    getCandidates(supabase, s.id),
     getLastTimes(supabase, [...new Set(ses.map((x) => x.exercise_id))], s.id),
     supabase.from("coach_reads").select("signals").not("signals", "is", null).order("created_at", { ascending: false }).limit(15),
     supabase.from("sleep_logs").select("night_of, hours, wake_feeling, flags").order("night_of", { ascending: false }).limit(14),
     getOwed(supabase, today),
   ]);
+  const exRows = (allEx ?? []) as { id: string; name: string }[];
+  const nameById = new Map(exRows.map((e) => [e.id, e.name]));
   const owed = owedFor(owedAll, s.title, ses.map((x) => x.exercises?.name ?? ""));
 
   // Coach's call for each lift: the newest read that mentions it. Going up waits for a good night.
@@ -104,8 +108,6 @@ export default async function SessionPage({ params, searchParams }: PageProps<"/
       .map((z) => ({ id: z.id, set_no: z.set_no, weight_kg: z.weight_kg == null ? null : Number(z.weight_kg), reps: z.reps, done: z.done, effort: isSetEffort(z.effort) ? z.effort : null })),
   }));
 
-  // Lifts offered in the swap/add sheet: one per exercise (synonyms merged), with your latest history of it.
-  const candidates = await getCandidates(supabase, s.id);
 
   return (
     <SessionView

@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- Deno edge function: Supabase rows are untyped here. */
 // Weekly summary email: Sunday 19:00 (Europe/Madrid), covering Monday to Sunday.
 // Called hourly on Sundays by pg_cron; only sends inside the 19:00-20:59 local window,
 // and at most once per user per week (reminder_log kind 'weekly_email').
@@ -57,7 +58,7 @@ async function buildFor(userId: string, monday: string) {
   const histStart = addDays(monday, -90);
   const fourWkStart = addDays(monday, -21);
 
-  const [sessQ, sleepQ, stepQ, weighQ, scanQ, coachQ, mindQ, eveQ] = await Promise.all([
+  const [sessQ, sleepQ, stepQ, weighQ, scanQ, coachQ, mindQ, eveQ, foodQ, profQ] = await Promise.all([
     admin.from("sessions").select("id, kind, title, session_date, status")
       .eq("user_id", userId).gte("session_date", histStart).lte("session_date", sunday).order("session_date"),
     admin.from("sleep_logs").select("night_of, hours, wake_feeling")
@@ -69,12 +70,14 @@ async function buildFor(userId: string, monday: string) {
     // Mind: scores only. Medication, side effects and notes never go in the email.
     admin.from("mind_checkins").select("day, mood, energy, anxiety").eq("user_id", userId).gte("day", addDays(monday, -7)).lte("day", sunday),
     admin.from("mind_evenings").select("day, enjoyed, connected, spoke_up, stress").eq("user_id", userId).gte("day", monday).lte("day", sunday),
+    admin.from("food_logs").select("day, kcal, protein_g").eq("user_id", userId).gte("day", monday).lte("day", sunday),
+    admin.from("profiles").select("target_kcal, protein_g").eq("id", userId).maybeSingle(),
   ]);
   const sessions = (sessQ.data ?? []).filter((s) => s.status === "done");
   const ids = sessions.map((s) => s.id);
 
   let exRows: any[] = [];
-  let setRows: any[] = [];
+  const setRows: any[] = [];
   if (ids.length) {
     const ex = await admin.from("session_exercises").select("id, session_id, exercise_id, skipped_reason, owed_cleared, exercises(name)").in("session_id", ids);
     exRows = ex.data ?? [];
@@ -192,13 +195,30 @@ async function buildFor(userId: string, monday: string) {
   } : null;
   const moodSplit = moodTrain.length >= 2 && moodRest.length >= 2 ? { train: avgOf(moodTrain)!, rest: avgOf(moodRest)! } : null;
 
+  // Food: full days only (1,000 kcal or more logged), protein days hit (within 5%), and average calories vs target.
+  const fDays = new Map<string, { k: number; p: number }>();
+  for (const f of (foodQ.data ?? []) as { day: string; kcal: number; protein_g: number | null }[]) {
+    const t = fDays.get(f.day) ?? { k: 0, p: 0 };
+    t.k += Number(f.kcal); t.p += Number(f.protein_g ?? 0);
+    fDays.set(f.day, t);
+  }
+  const fullFood = [...fDays.values()].filter((x) => x.k >= 1000);
+  const kT = profQ.data?.target_kcal == null ? null : Number(profQ.data.target_kcal);
+  const pT = profQ.data?.protein_g == null ? null : Number(profQ.data.protein_g);
+  const food = {
+    days: fullFood.length,
+    avgKcal: fullFood.length ? Math.round(fullFood.reduce((a, x) => a + x.k, 0) / fullFood.length) : null,
+    proteinHit: pT ? fullFood.filter((x) => x.p >= pT * 0.95).length : null,
+    targetKcal: kT,
+  };
+
   // Next split day, from the latest Coach read.
   const nextLine = (coachQ.data?.[0]?.next_session ?? "").split("\n")[0].trim();
   const nextUp = nextLine.startsWith("Next up:") ? nextLine.replace(/^Next up:\s*/, "").replace(/\.$/, "") : null;
 
   return {
     monday, sunday, thisWeek, lastWeek, volThis, volLast, ups, downs, news, owed,
-    sleepWeek, avgSleep, avgSleepLast, shortNights, logged, roughMornings, weeks, avgSteps, avgStepsLast, stepDays, latestW, prevW, weighedThisWeek, nextUp, mind, evening, moodSplit,
+    sleepWeek, avgSleep, avgSleepLast, shortNights, logged, roughMornings, weeks, avgSteps, avgStepsLast, stepDays, latestW, prevW, weighedThisWeek, nextUp, mind, evening, moodSplit, food,
   };
 }
 
@@ -229,6 +249,12 @@ function recommend(d: Awaited<ReturnType<typeof buildFor>>) {
   } else if (d.roughMornings >= 3) {
     recs.push(`You hit your sleep hours but woke up groggy or tired ${d.roughMornings} times. Try no screens for the last 30 minutes before bed.`);
   }
+
+  // Food: protein first, then eating far under target (muscle risk in a cut), then logging gaps.
+  const fd = d.food;
+  if (fd.days < 4) recs.push(`You logged full food days on ${fd.days} of 7. Log every day so the Coach can check your protein.`);
+  else if (fd.targetKcal && fd.avgKcal != null && fd.avgKcal < fd.targetKcal * 0.8) recs.push(`You averaged ${fd.avgKcal.toLocaleString("en-US")} kcal against ${fd.targetKcal.toLocaleString("en-US")}. That far under can cost muscle: eat closer to target, especially on training days.`);
+  else if (fd.proteinHit != null && fd.proteinHit < Math.ceil(fd.days / 2)) recs.push(`Protein hit on ${fd.proteinHit} of ${fd.days} days. Add a shake or Greek yogurt on the days you fall short.`);
 
   // Weight (background)
   if (!d.weighedThisWeek) recs.push(`Weigh in Monday morning so the trend stays honest.`);

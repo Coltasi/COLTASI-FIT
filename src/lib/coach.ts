@@ -96,6 +96,8 @@ export type Signals = {
   /** On a holiday break: the Split waits, and the Coach praises showing up over chasing numbers. */
   holiday?: boolean;
   sleep: SleepSignal;
+  /** Last 7 full days of food, on every read: protein days hit, and whether calories run well under target (muscle risk). */
+  fuel?: { fullDays: number; proteinHit: number; proteinTarget: number | null; avgKcal: number | null; targetKcal: number | null; wellUnder: boolean } | null;
   /** Only on weigh-in and scan reads. */
   weight: { lines: string[]; latestKg: number | null; rateKgWeek: number | null; targetKgWeek: number | null; behind: boolean } | null;
   /** Workout reads only: drinks logged the day before this session, and how sleep looks after drinking (last 30 days). */
@@ -128,7 +130,7 @@ export async function gatherSignals(supabase: Supa, kind: ReadKind, sourceId?: s
   const user = await currentUser(supabase);
   const { today } = await getContext();
   const [{ data: prof }, { data: exRows }, program, { data: nights }, { data: splitSessions }, history] = await Promise.all([
-    supabase.from("profiles").select("target_rate_kg_week, target_kcal, tdee_kcal, kettlebells_kg").eq("id", user?.id ?? "").single(),
+    supabase.from("profiles").select("target_rate_kg_week, target_kcal, tdee_kcal, protein_g, kettlebells_kg").eq("id", user?.id ?? "").single(),
     supabase.from("exercises").select("id, name, modality, created_by, created_at"),
     getProgram(supabase),
     supabase.from("sleep_logs").select("night_of, hours, wake_feeling, flags").order("night_of", { ascending: false }).limit(14),
@@ -244,6 +246,29 @@ export async function gatherSignals(supabase: Supa, kind: ReadKind, sourceId?: s
     .map((p) => liftSignal({ name: p.name, modality: modality.get(p.exercise_id) ?? null, repRange: p.rep_range, history: perfs.get(keyOf(p.exercise_id)) ?? [] }, kettlebells, ease, easeWhy))
     .filter((x): x is LiftSignal => x != null);
 
+  // Fuel: every read looks at the last 7 full days of food, so the Coach can flag low protein or eating far under target.
+  let fuel: Signals["fuel"] = null;
+  {
+    const { data: fr } = await supabase.from("food_logs").select("day, kcal, protein_g").gte("day", daysAgo(today, 7)).lt("day", today);
+    const days = new Map<string, { k: number; p: number }>();
+    for (const r of (fr ?? []) as { day: string; kcal: Num; protein_g: Num }[]) {
+      const t = days.get(r.day) ?? { k: 0, p: 0 };
+      t.k += Number(r.kcal); t.p += Number(r.protein_g ?? 0);
+      days.set(r.day, t);
+    }
+    const fullDays = [...days.values()].filter((d) => d.k >= FULL_DAY_KCAL);
+    const pT = prof?.protein_g == null ? null : Number(prof.protein_g);
+    const kT = prof?.target_kcal == null ? null : Number(prof.target_kcal);
+    const avgKcal = fullDays.length ? Math.round(fullDays.reduce((a, d) => a + d.k, 0) / fullDays.length) : null;
+    if (fullDays.length >= 3) fuel = {
+      fullDays: fullDays.length,
+      proteinHit: pT ? fullDays.filter((d) => d.p >= pT * 0.95).length : 0,
+      proteinTarget: pT, avgKcal, targetKcal: kT,
+      // 20% or more under target on average for the week is enough to put muscle at risk in a cut.
+      wellUnder: !!(kT && avgKcal != null && avgKcal < kT * 0.8),
+    };
+  }
+
   // Weight: only on weigh-in and scan reads.
   let weight: Signals["weight"] = null;
   if (kind !== "session") {
@@ -297,11 +322,13 @@ export async function gatherSignals(supabase: Supa, kind: ReadKind, sourceId?: s
     }
     const cr = mind?.newSupplements.find((x) => x.creatine);
     if (cr) lines.push(`You started creatine on ${fmtMDY(cr.since)}: expect 1 to 2 kg of water on the scale for a few weeks. That's not fat, so don't react to it.`);
+    if (fuel?.wellUnder && fuel.avgKcal && fuel.targetKcal)
+      lines.push(`You've averaged ${fuel.avgKcal.toLocaleString("en-US")} kcal a day against a ${fuel.targetKcal.toLocaleString("en-US")} target. That far under can cost muscle; eat closer to target.`);
     if (drinkKcal >= 100) lines.push(`Drinks added about ${Math.round(drinkKcal / 10) * 10} kcal this week.`);
     weight = { lines, latestKg: pts[0]?.weight_kg ?? null, rateKgWeek: rate == null ? null : r1(rate), targetKgWeek: target, behind };
   }
 
-  return { kind, today, sessionTitle, liftsFor, lifts, skipped, checkIn, splitDue: onBreak ? [] : due.slice(0, 4), sleep, weight, drinks, holiday: !!onBreak, mind };
+  return { kind, today, sessionTitle, liftsFor, lifts, skipped, checkIn, splitDue: onBreak ? [] : due.slice(0, 4), sleep, weight, fuel, drinks, holiday: !!onBreak, mind };
 }
 
 export type Read = { headline: string; next_session: string | null; recovery: string | null; weight: string | null };
@@ -364,6 +391,8 @@ function ruleNote(s: Signals, up: LiftSignal[], stalled: LiftSignal[]): string |
   if (dr && !offDay) first.unshift(`You showed up after ${dr.lastNight} drink${dr.lastNight === 1 ? "" : "s"} last night. Good.${lighter.length ? ` It showed on ${lighter[0].lift}.` : ""}`);
   else if (lighter.length && !offDay) first.push(`I noticed you went lighter on ${lighter[0].lift} today. Everything okay?`);
   else if (stalled.length && !lowMind) first.push(`${stalled[0].name} has been stuck a while. Lock in, let's break through it.`);
+  if (first.length < 2 && s.fuel?.wellUnder && s.fuel.avgKcal && s.fuel.targetKcal)
+    first.push(`You've averaged ${s.fuel.avgKcal.toLocaleString("en-US")} kcal against ${s.fuel.targetKcal.toLocaleString("en-US")}. That far under can cost muscle: eat closer to target, especially on training days.`);
   const sk = s.skipped ?? [];
   if (first.length < 2 && sk.length) first.push(sk.length === 1
     ? `You skipped ${sk[0].lift} (${sk[0].reason}). I'll remind you to fit it in this week.`
@@ -426,6 +455,7 @@ async function polish(s: Signals, base: Read): Promise<{ read: Read; model: stri
     sleep: { call: s.sleep.call, reasons: s.sleep.reasons, advice: s.sleep.line },
     drinksLastNight: s.drinks?.lastNight ?? null,
     weight: s.kind === "session" ? null : s.weight?.lines ?? null,
+    fuel: s.fuel ?? null,
     mind: s.mind ? { checkInsThisWeek: s.mind.checkIns7, moodAvg: s.mind.moodAvg7, moodAvgLastWeek: s.mind.moodAvgPrev7, energyAvg: s.mind.energyAvg7, anxietyAvg: s.mind.anxietyAvg7, lowMoodDaysInARow: s.mind.lowStreak, newSupplements: s.mind.newSupplements.map((x) => x.name), evenings: s.mind.evening } : null,
     draftHeadline: base.headline,
     draftRecovery: base.recovery,
@@ -442,6 +472,7 @@ async function polish(s: Signals, base: Read): Promise<{ read: Read; model: stri
       "If `drinksLastNight` is set, mention once, without lecturing, that they trained after drinking, and if a lift is in `lighter` that the drinks likely explain it (so don't ask why). " +
       "If a lift is in `lighter` and they didn't explain it in checkIn, ask about it kindly, e.g. \"I noticed you went lighter on Seated Row today. Everything okay?\". If lifts are in `heavier`, call out the best one. " +
       "You are given conclusions that are already worked out. Never compare numbers yourself, never add numbers that are not in the facts, never change a call (up, hold, back_off, ease, push). " +
+      "`fuel` is their last 7 full days of food: proteinHit of fullDays met the protein target, and wellUnder means they averaged 20% or more under their calorie target. If wellUnder, tell them plainly that eating that far under can cost muscle in a cut and to eat closer to target, especially on training days; protein over target is good, never a problem. If proteinHit is under half of fullDays, one short push on protein. Otherwise leave food alone. " +
       "`mind` is their daily mood check-in, scored 1 to 10. If lowMoodDaysInARow is 3 or more, be gentle: no pushing, no \"lock in\", no \"you can do better\"; tell them a lighter session still counts. If mood is up on last week, you may mention it briefly. Never comment on medication or doses: that is their doctor's call. " +
       "`mind.evenings` is their evening check-in for the last week, newest first: did they enjoy something, connect with someone, speak up for what they wanted, and how they handled stress, each on a four-step scale, with their own notes. Read it like a trainer who cares about the whole person: if it links to their training, sleep or effort (a stressful day before a flat session, better days after training), say so in one short line. Never grade it, never treat a low answer as a failure, never diagnose. " +
       "Priorities: training first, then sleep and recovery, then body weight. " +
