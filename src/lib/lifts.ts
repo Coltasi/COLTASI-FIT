@@ -1,14 +1,14 @@
 import type { Supa } from "@/lib/data";
+import { getExerciseRows } from "@/lib/exercise-rows";
 import { fetchAll } from "@/lib/fetch-all";
-import { groupExercises, type ExerciseRow } from "@/lib/exercise-match";
+import { groupExercises } from "@/lib/exercise-match";
 import type { HistoryRow } from "@/lib/rows";
 
 export type ExHistory = { exercise_id: string; name: string; sessions: { date: string; top: number | null; sets: { weight_kg: number | null; reps: number | null }[] }[] };
 
 /** Every finished-session performance, grouped by exercise (spellings of the same lift merged), oldest first. */
 export async function getLiftHistory(supabase: Supa, exerciseId?: string): Promise<ExHistory[]> {
-  const { data: exRows } = await supabase.from("exercises").select("id, name, created_by, created_at");
-  const { keyById, byKey } = groupExercises((exRows ?? []) as ExerciseRow[]);
+  const { keyById, byKey } = groupExercises(await getExerciseRows(supabase));
   const keyOf = (id: string) => keyById.get(id) ?? id;
   const ids = exerciseId ? byKey.get(keyOf(exerciseId))?.ids ?? [exerciseId] : null;
   const data = await fetchAll((a, b) => {

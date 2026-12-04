@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CoachMark, PageHeader } from "@/components/ui";
+import { PageHeader } from "@/components/ui";
 import { liftChange } from "@/components/coach-plan";
 import type { LiftSignal } from "@/lib/coach-signals";
 import { IconKettlebell } from "@/components/icons";
@@ -16,6 +16,9 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
   const sp = await searchParams;
   const { supabase, today, units } = await getContext();
   const programP = getProgram(supabase);
+  // Not tied to which day is picked, so these start now instead of waiting for the first batch.
+  const finishersP = getFinishers(supabase);
+  const readsP = supabase.from("coach_reads").select("signals").not("signals", "is", null).order("created_at", { ascending: false }).limit(15);
   const [program, week, { data: weekRows }] = await Promise.all([
     programP,
     getWeekState(supabase, today, programP),
@@ -27,11 +30,11 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
   const day = program.find((d) => d.id === chosenId) ?? week.nextDay;
   const [last, finishers, { data: lastOfDay }, { data: reads }] = await Promise.all([
     getLastTimes(supabase, day ? day.exercises.map((e) => e.exercise_id) : []),
-    getFinishers(supabase),
+    finishersP,
     day
       ? supabase.from("sessions").select("session_date").eq("day_id", day.id).eq("status", "done").order("session_date", { ascending: false }).limit(1)
       : Promise.resolve({ data: null }),
-    supabase.from("coach_reads").select("signals").not("signals", "is", null).order("created_at", { ascending: false }).limit(15),
+    readsP,
   ]);
   // The Coach's latest call per lift, shown next to the plan so a changed prescription is never a surprise.
   const calls = new Map<string, LiftSignal>();
@@ -73,7 +76,6 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
 
       {sp.finished ? (
         <Link prefetch={false} href="/coach" className="card cream" style={{ display: "flex", alignItems: "center", gap: 10, padding: "14px 16px", color: "var(--navy)" }}>
-          <CoachMark size={28} />
           <span className="ln" style={{ flexGrow: 1 }}>Workout saved. Your coach is reviewing it.</span>
         </Link>
       ) : null}

@@ -1,19 +1,16 @@
-import { CoachMark } from "@/components/ui";
 import type { StoicLine } from "@/lib/stoic";
 
-/** Today's Stoic line at the top of Today: the quote, who said it, and a short take in plain English. */
+/** Today's Stoic line at the top of Today: navy card, white quote, terracotta accents, and a short take in plain English. */
 export function StoicCard({ line }: { line: StoicLine }) {
   return (
-    <section className="card cream" aria-label="Today's Stoic line" style={{ padding: "18px 18px 16px", display: "grid", gap: 12, borderLeft: "5px solid var(--rust)" }}>
-      <p style={{ fontSize: 14, fontWeight: 800, letterSpacing: ".06em", color: "var(--rust)" }}>TODAY&apos;S STOIC</p>
+    <section aria-label="Today's Stoic line"
+      style={{ background: "var(--navy)", color: "#fff", borderRadius: 18, padding: "20px 20px 18px", display: "grid", gap: 14, borderLeft: "6px solid var(--ember)" }}>
+      <p style={{ fontSize: 14, fontWeight: 800, letterSpacing: ".08em", color: "var(--ember)" }}>TODAY&apos;S STOIC</p>
       <blockquote style={{ margin: 0 }}>
-        <p className="disp" style={{ fontSize: 22, fontWeight: 700, lineHeight: 1.35, color: "var(--navy)" }}>&ldquo;{line.q}&rdquo;</p>
-        <footer style={{ fontSize: 16, fontWeight: 600, color: "var(--muted)", marginTop: 8 }}>{line.a}, <cite style={{ fontStyle: "italic" }}>{line.w}</cite></footer>
+        <p className="disp" style={{ fontSize: 22, fontWeight: 700, lineHeight: 1.35, color: "#fff" }}>&ldquo;{line.q}&rdquo;</p>
+        <footer style={{ fontSize: 16, fontWeight: 600, color: "var(--ember)", marginTop: 10 }}>{line.a}, <cite style={{ fontStyle: "italic" }}>{line.w}</cite></footer>
       </blockquote>
-      <div style={{ display: "flex", gap: 10, alignItems: "flex-start", borderTop: "1px solid #ead8cb", paddingTop: 12 }}>
-        <CoachMark size={24} />
-        <p style={{ fontSize: 17, lineHeight: 1.45, color: "var(--navy)" }}>{line.t}</p>
-      </div>
+      <p style={{ fontSize: 17, lineHeight: 1.45, color: "rgba(255,255,255,.88)", borderTop: "1px solid rgba(255,255,255,.18)", paddingTop: 12 }}>{line.t}</p>
     </section>
   );
 }

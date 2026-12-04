@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { Units } from "@/lib/units";
 import { weekStartOf as mondayOf, todayIn } from "@/lib/dates";
 import { getTz } from "@/lib/tz";
-import { groupExercises, type ExerciseRow } from "@/lib/exercise-match";
+import { groupExercises } from "@/lib/exercise-match";
 import { fetchAll } from "@/lib/fetch-all";
 import type { HistoryRow } from "@/lib/rows";
 import { getActiveBreak, nextHolidayDay, weekStart, type Break } from "@/lib/breaks";
@@ -96,6 +96,21 @@ export async function getFinishers(supabase: Supa): Promise<Finisher[]> {
   return ((data ?? []) as { id: string; name: string; moves: FinisherMove[] | null; is_default: boolean }[]).map((f) => ({ id: f.id, name: f.name, moves: f.moves ?? [], is_default: f.is_default }));
 }
 
+export { getExerciseRows } from "@/lib/exercise-rows";
+import { getExerciseRows } from "@/lib/exercise-rows";
+
+/** Every finished lift you've logged, with its sets, newest first. Fetched once per request. */
+const getDoneHistory = cache(async (supabase: Supa): Promise<HistoryRow[]> => {
+  const data = await fetchAll((a, b) => supabase
+    .from("session_exercises")
+    .select("id, exercise_id, session_id, sessions!inner(session_date, status, started_at), session_sets(set_no, weight_kg, reps, done)")
+    .eq("sessions.status", "done")
+    .order("id")
+    .range(a, b)
+    .overrideTypes<HistoryRow[], { merge: false }>());
+  return data.sort((a, b) => (a.sessions.started_at < b.sessions.started_at ? 1 : -1));
+});
+
 export type LastTime = { date: string; top: number | null; sets: { weight_kg: number | null; reps: number | null }[] };
 
 /**
@@ -106,22 +121,12 @@ export type LastTime = { date: string; top: number | null; sets: { weight_kg: nu
 export async function getLastTimes(supabase: Supa, exerciseIds: string[], excludeSessionId?: string) {
   const out = new Map<string, LastTime>();
   if (!exerciseIds.length) return out;
-  const { data: exRows } = await supabase.from("exercises").select("id, name, created_by, created_at");
-  const { keyById, byKey } = groupExercises((exRows ?? []) as ExerciseRow[]);
+  const [exRows, history] = await Promise.all([getExerciseRows(supabase), getDoneHistory(supabase)]);
+  const { keyById, byKey } = groupExercises(exRows);
   const keyOf = (id: string) => keyById.get(id) ?? id;
   const wanted = new Set<string>();
   for (const id of exerciseIds) for (const sib of byKey.get(keyOf(id))?.ids ?? [id]) wanted.add(sib);
-  const data = await fetchAll((a, b) => supabase
-    .from("session_exercises")
-    .select("id, exercise_id, session_id, sessions!inner(session_date, status, started_at), session_sets(set_no, weight_kg, reps, done)")
-    .in("exercise_id", [...wanted])
-    .eq("sessions.status", "done")
-    .order("id")
-    .range(a, b)
-    .overrideTypes<HistoryRow[], { merge: false }>());
-  const rows = data
-    .filter((r) => r.session_id !== excludeSessionId)
-    .sort((a, b) => (a.sessions.started_at < b.sessions.started_at ? 1 : -1));
+  const rows = history.filter((r) => wanted.has(r.exercise_id) && r.session_id !== excludeSessionId);
   const byGroup = new Map<string, LastTime>();
   for (const r of rows) {
     const k = keyOf(r.exercise_id);
@@ -147,8 +152,7 @@ export type Candidate = { name: string; last: LastTime | null };
 
 /** Every lift you can add: one entry per exercise (synonyms merged), with your latest history of it. */
 export async function getCandidates(supabase: Supa, excludeSessionId?: string): Promise<Candidate[]> {
-  const { data } = await supabase.from("exercises").select("id, name, created_by, created_at");
-  const { groups } = groupExercises((data ?? []) as ExerciseRow[]);
+  const { groups } = groupExercises(await getExerciseRows(supabase));
   const last = await getLastTimes(supabase, groups.map((g) => g.rep.id), excludeSessionId);
   return groups.map((g) => ({ name: g.rep.name, last: last.get(g.rep.id) ?? null }));
 }

@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
-import { CoachMark } from "@/components/ui";
 import { EVENING_Q, eveningDone, type EveningKey, type EveningRow, type EveningWeek } from "@/lib/mind";
 import { reflectEvening, saveEvening, saveEveningNote } from "./actions";
 
@@ -73,7 +72,6 @@ export function EveningCard({ day, row, week }: { day: string; row: EveningRow |
 
       {reading || coach ? (
         <div className="card cream" role="status" style={{ padding: "14px 16px", display: "flex", gap: 12, alignItems: "flex-start" }}>
-          <CoachMark size={30} />
           <div style={{ minWidth: 0 }}>
             <p style={{ fontSize: 14, fontWeight: 800, letterSpacing: ".06em", color: "var(--rust)" }}>COACH</p>
             <p style={{ fontSize: 17, lineHeight: 1.45, color: "var(--navy)", marginTop: 2 }}>{reading && !coach ? "Reading tonight's check-in…" : coach}</p>

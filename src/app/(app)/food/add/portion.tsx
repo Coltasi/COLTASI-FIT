@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { CoachMark } from "@/components/ui";
 import { FRACTIONS, fractionLabel, kcalMismatch, macroLine, scale, type Label } from "@/lib/portion";
 
 /** A food being logged: the label's numbers (as typed) and how much of it was eaten. */
@@ -81,8 +80,7 @@ export function Portion({ draft: d, onChange, saveIt, onSaveIt, busy, onSubmit }
   return (
     <div ref={ref} className="card" style={{ padding: 16, display: "grid", gap: 14, border: "2px solid var(--navy)", scrollMarginTop: 16 }}>
       {d.source === "photo" || d.source === "text" ? (
-        <p style={{ fontSize: 15, display: "flex", gap: 8, alignItems: "flex-start" }}><CoachMark size={18} />
-          <span><b>{d.fromLabel ? "Read from the label." : "Estimated, not from a label: check it."}</b> {d.note ? `${d.note} ` : ""}{d.source === "photo" ? "Weigh it and enter the grams below." : ""}</span></p>
+        <p style={{ fontSize: 15, display: "flex", gap: 8, alignItems: "flex-start" }}><span><b>{d.fromLabel ? "Read from the label." : "Estimated, not from a label: check it."}</b> {d.note ? `${d.note} ` : ""}{d.source === "photo" ? "Weigh it and enter the grams below." : ""}</span></p>
       ) : null}
 
       {saved ? (

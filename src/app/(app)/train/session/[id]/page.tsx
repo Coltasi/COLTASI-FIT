@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { getCandidates, getContext, getLastTimes } from "@/lib/data";
+import { getCandidates, getContext, getExerciseRows, getLastTimes } from "@/lib/data";
 import { SessionView, type SEx } from "./session-view";
 import { LoggedView } from "./logged-view";
 import { sleepSignal, type LiftSignal, type Night } from "@/lib/coach-signals";
@@ -67,8 +67,8 @@ export default async function SessionPage({ params, searchParams }: PageProps<"/
   }
 
   // Everything the live workout needs, fetched in one go.
-  const [{ data: allEx }, candidates, last, { data: reads }, { data: nights }, owedAll] = await Promise.all([
-    supabase.from("exercises").select("id, name, created_by").order("name"),
+  const [allEx, candidates, last, { data: reads }, { data: nights }, owedAll] = await Promise.all([
+    getExerciseRows(supabase),
     getCandidates(supabase, s.id),
     getLastTimes(supabase, [...new Set(ses.map((x) => x.exercise_id))], s.id),
     supabase.from("coach_reads").select("signals").not("signals", "is", null).order("created_at", { ascending: false }).limit(15),

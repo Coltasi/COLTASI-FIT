@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { CoachMark } from "@/components/ui";
 import { IconGlass, IconCamera, IconImage, IconPen, IconSearch } from "@/components/icons";
 import { deleteSaved, estimateFood, logFood, logSaved } from "../actions";
 import { Portion, type Draft, draftLabel, draftAmount, labelKey } from "./portion";
@@ -183,7 +182,7 @@ export function AddFood({ day, back, saved }: { day: string; back: string; saved
 
       {busy === "estimate" ? (
         <div className="card cream" style={{ padding: "12px 14px", display: "flex", alignItems: "center", gap: 10 }} role="status">
-          <CoachMark /><span style={{ fontSize: 15, fontWeight: 600 }}>Estimating…</span>
+          <span style={{ fontSize: 15, fontWeight: 600 }}>Estimating…</span>
         </div>
       ) : null}
       {err ? <p className="err">{err}</p> : null}

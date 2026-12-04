@@ -3,7 +3,6 @@
 import { useActionState, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { IconDoc } from "@/components/icons";
-import { CoachMark } from "@/components/ui";
 import { readScan, saveScan, type FormState, type ScanValues } from "../actions";
 import { photoDate } from "@/lib/photo-date";
 
@@ -123,7 +122,7 @@ export function ScanForm({ userId, today }: { userId: string; today: string }) {
 
       {reading ? (
         <div className="card cream" style={{ padding: "12px 14px", display: "flex", alignItems: "center", gap: 10 }} role="status">
-          <CoachMark /><span style={{ fontSize: 15, fontWeight: 600 }}>Reading your scan…</span>
+          <span style={{ fontSize: 15, fontWeight: 600 }}>Reading your scan…</span>
         </div>
       ) : null}
       {msg ? <p role="status" style={{ fontSize: 15, marginTop: -6, fontWeight: 600, color: msg.err ? "var(--rust)" : "var(--kingfisher-text)" }}>{msg.text}</p> : null}

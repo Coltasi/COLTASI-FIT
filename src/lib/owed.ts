@@ -1,7 +1,8 @@
 import type { Supa } from "@/lib/data";
+import { getExerciseRows } from "@/lib/exercise-rows";
 import { addDays, fmtShort } from "@/lib/dates";
 import { GUIDES } from "@/lib/exercise-guides";
-import { groupExercises, type ExerciseRow } from "@/lib/exercise-match";
+import { groupExercises } from "@/lib/exercise-match";
 
 export type SkipReason = "sore" | "equipment" | "time";
 export const SKIP_LABEL: Record<SkipReason, string> = { sore: "sore", equipment: "no equipment", time: "short on time" };
@@ -32,18 +33,18 @@ type SkipRow = {
 
 export async function getOwed(supabase: Supa, today: string): Promise<Owed[]> {
   const since30 = addDays(today, -30);
-  const [{ data: skipped }, { data: exRows }] = await Promise.all([
+  const [{ data: skipped }, exRows] = await Promise.all([
     supabase
       .from("session_exercises")
       .select("id, exercise_id, skipped_reason, owed_cleared, skill, exercises(name), sessions!inner(id, day_id, title, session_date, status, started_at)")
       .not("skipped_reason", "is", null)
       .eq("sessions.status", "done")
       .gte("sessions.session_date", since30),
-    supabase.from("exercises").select("id, name, created_by, created_at"),
+    getExerciseRows(supabase),
   ]);
   const rows = ((skipped ?? []) as unknown as SkipRow[]).filter((r) => !r.skill);
   if (!rows.length) return [];
-  const { keyById, byKey } = groupExercises((exRows ?? []) as ExerciseRow[]);
+  const { keyById, byKey } = groupExercises(exRows);
   const keyOf = (id: string) => keyById.get(id) ?? id;
 
   const skips30 = new Map<string, number>();

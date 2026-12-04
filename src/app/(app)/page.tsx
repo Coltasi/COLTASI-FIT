@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CoachMark, PageHeader } from "@/components/ui";
+import { PageHeader } from "@/components/ui";
 import { TodayLog } from "./today-log";
 import { StoicCard } from "./stoic-card";
 import { stoicFor } from "@/lib/stoic";
@@ -185,7 +185,6 @@ export default async function OverviewPage() {
       <StoicCard line={stoicFor(today)} />
 
       <Link prefetch={false} href="/progress" className="coachcard" aria-label="Open the Coach on Progress">
-        <CoachMark size={34} />
         <span style={{ flex: 1, minWidth: 0 }}>
           <span className="lab" style={{ display: "block", color: "var(--rust)", fontWeight: 800, letterSpacing: ".06em" }}>COACH</span>
           <span className="disp" style={{ display: "block", fontSize: 21, fontWeight: 800, lineHeight: 1.2, marginTop: 2 }}>{coachLine}</span>
