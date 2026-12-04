@@ -197,13 +197,7 @@ export function AddFood({ day, back, saved }: { day: string; back: string; saved
         <Portion draft={draft} onChange={setDraft} saveIt={saveIt} onSaveIt={setSaveIt} busy={busy === "log"} onSubmit={submit} />
       ) : null}
 
-      {q.trim() ? (
-        <button type="button" disabled={!!busy} onClick={onDescribe} style={{ ...blueBtn, width: "100%", justifyContent: "flex-start", padding: "0 16px" }}>
-          <IconSearch size={20} /><span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>Estimate &ldquo;{q.trim()}&rdquo;</span>
-        </button>
-      ) : null}
-
-      <section className="card" aria-label="Saved foods" style={{ padding: 0 }}>
+      {q.trim() && !shown.length ? null : <section className="card" aria-label="Saved foods" style={{ padding: 0 }}>
         <div style={{ padding: "16px 16px 0", display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
           <h2 className="sec">{q.trim() ? "Matching saved foods" : "Saved foods"}</h2>
         </div>
@@ -246,7 +240,16 @@ export function AddFood({ day, back, saved }: { day: string; back: string; saved
             </div>
           ) : null}
         </div>
-      </section>
+      </section>}
+
+      {q.trim() ? (
+        <button type="button" disabled={!!busy} onClick={onDescribe}
+          style={shown.length
+            ? { ...blueBtn, width: "100%", background: "transparent", border: "2px solid var(--tint-blue)", justifyContent: "flex-start", padding: "0 16px" }
+            : { ...blueBtn, width: "100%", justifyContent: "flex-start", padding: "0 16px" }}>
+          <IconSearch size={20} /><span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{shown.length ? "Not here? " : ""}Estimate &ldquo;{q.trim()}&rdquo;</span>
+        </button>
+      ) : null}
 
       {added.length && !draft ? (
         <div className="dock">
