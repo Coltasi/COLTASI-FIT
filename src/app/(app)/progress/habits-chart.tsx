@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { addDays, daysBetween, fmtShort } from "@/lib/dates";
+import { addDays, daysBetween, fmtDay, fmtShort } from "@/lib/dates";
 
 /** One logged day. `target` is that day's goal (food: calories, which is maintenance on a break day). */
 export type HabitDay = { day: string; value: number; target?: number | null; protein?: number };
@@ -39,7 +39,9 @@ export function HabitsChart({ data, lastDay, kcalTarget, proteinTarget, initialT
   only?: HabitKey;
 }) {
   const [tab, setTab] = useState<HabitKey>(only ?? initialTab ?? "sleep");
-  const [range, setRange] = useState<RangeKey>("1m");
+  const [range, setRangeState] = useState<RangeKey>("1m");
+  const [sel, setSel] = useState<string | null>(null);
+  const setRange = (k: RangeKey) => { setRangeState(k); setSel(null); };
   useEffect(() => {
     if (only || initialTab) return;
     try {
@@ -48,7 +50,7 @@ export function HabitsChart({ data, lastDay, kcalTarget, proteinTarget, initialT
       if (s === "sleep" || s === "steps" || s === "food") setTab(s);
     } catch { /* storage unavailable */ }
   }, [only, initialTab]);
-  const pickTab = (k: HabitKey) => { setTab(k); try { localStorage.setItem(STORE_KEY, k); } catch { /* ignore */ } };
+  const pickTab = (k: HabitKey) => { setTab(k); setSel(null); try { localStorage.setItem(STORE_KEY, k); } catch { /* ignore */ } };
 
   const r = RANGES.find((x) => x.k === range)!;
   const from = range === "ytd" ? `${lastDay.slice(0, 4)}-01-01` : addDays(lastDay, -((r.days ?? 365) - 1));
@@ -78,6 +80,7 @@ export function HabitsChart({ data, lastDay, kcalTarget, proteinTarget, initialT
   const top = Math.max(line ?? 0, ...rows.map((d) => d.value), tab === "sleep" ? 9 : 0) * 1.08 || 1;
 
   const tone = toneFor(tab);
+  const picked = sel ? bars.find((b) => b.key === sel) ?? null : null;
   const fmt = (v: number) => (tab === "sleep" ? h1(v) : n0(v));
   const avgProtein = tab === "food" ? mean(rows.map((d) => d.protein ?? 0)) : null;
   const goalText = tab === "sleep" ? `nights at ${SLEEP_H} h or more` : tab === "steps" ? "days at 10,000 or more" : "days on calorie target";
@@ -122,13 +125,25 @@ export function HabitsChart({ data, lastDay, kcalTarget, proteinTarget, initialT
       {tab === "food" && scored.length ? <p style={{ fontSize: 16, fontWeight: 600 }}>{hits} of {scored.length} {goalText}</p> : null}
 
       {rows.length ? (
-        <div style={{ position: "relative", height: 96 }} role="img"
+        <p aria-live="polite" style={{ fontSize: 17, fontWeight: 600, minHeight: 24, color: picked ? "var(--navy)" : "var(--muted)" }}>
+          {picked
+            ? <>{weekly ? `Week of ${fmtShort(picked.key)}` : fmtDay(picked.key)}: <b style={{ fontWeight: 800, color: picked.v == null || picked.ok == null ? undefined : picked.ok ? tone.goodText : tone.badText }}>{picked.v == null ? "nothing logged" : `${fmt(picked.v)}${tab === "steps" ? " steps" : tab === "food" ? " kcal" : ""}${weekly && picked.v != null ? " avg" : ""}`}</b></>
+            : "Tap a bar to see that day"}
+        </p>
+      ) : null}
+      {rows.length ? (
+        <div style={{ position: "relative", height: 96 }} role="group"
           aria-label={`${TABS.find((t) => t.k === tab)!.l} ${weekly ? "per week on average" : "per day"} since ${fmtShort(from)}. Dashed line is ${lineText}. ${tab === "steps" ? "Blue hit it, orange didn't." : "Green hit it, red didn't."}`}>
           {line ? <div style={{ position: "absolute", left: 0, right: 0, bottom: `${(line / top) * 100}%`, borderTop: "1.5px dashed var(--mist)" }} /> : null}
           <div style={{ display: "grid", gridTemplateColumns: `repeat(${bars.length}, minmax(0,1fr))`, gap: bars.length > 20 ? 3 : 6, alignItems: "end", height: "100%" }}>
             {bars.map((b) => (
-              <div key={b.key} style={{ height: b.v ? `${Math.max(4, (b.v / top) * 100)}%` : 3, borderRadius: 3,
-                background: b.v == null ? "var(--line-soft)" : b.ok == null ? "var(--kingfisher)" : b.ok ? tone.good : tone.bad }} />
+              <button key={b.key} type="button" onClick={() => setSel(sel === b.key ? null : b.key)} aria-pressed={sel === b.key}
+                aria-label={`${weekly ? `Week of ${fmtShort(b.key)}` : fmtDay(b.key)}: ${b.v == null ? "nothing logged" : fmt(b.v)}`}
+                style={{ height: "100%", padding: 0, border: 0, background: "none", cursor: "pointer", display: "flex", alignItems: "flex-end", minWidth: 0 }}>
+                <span style={{ display: "block", width: "100%", height: b.v ? `${Math.max(4, (b.v / top) * 100)}%` : 3, borderRadius: 3,
+                  opacity: sel && sel !== b.key ? 0.35 : 1, outline: sel === b.key ? "2px solid var(--navy)" : "none", outlineOffset: 2,
+                  background: b.v == null ? "var(--line-soft)" : b.ok == null ? "var(--kingfisher)" : b.ok ? tone.good : tone.bad }} />
+              </button>
             ))}
           </div>
         </div>
