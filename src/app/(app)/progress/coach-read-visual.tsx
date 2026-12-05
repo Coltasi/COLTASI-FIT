@@ -7,15 +7,15 @@ const GOOD = "#4fc59f", BAD = "#f08a7a", EMPTY = "rgba(255,255,255,.2)";
 export type DayVal = { d: string; v: number | null; future: boolean };
 export type LiftTile = "up" | "hold" | "down";
 
-export type RowHref = "/progress/body" | "/progress/lifting" | "/train/history" | "/progress/habits" | "/mind" | "/food?view=week";
+export type RowHref = "/progress/body" | "/progress/lifting" | "/train/history" | "/progress/habits" | "/progress/habits?tab=sleep" | "/progress/habits?tab=steps" | "/mind" | "/food?view=week";
 
 /** Progress: the Coach's week as one punchy line, then one tappable row per area (picture + number), then the next move. */
-export function CoachReadVisual({ punch, weight, lifts, workouts, sleep, mood, food, next }: {
+export function CoachReadVisual({ punch, weight, lifts, workouts, sleep, steps, mood, food, next }: {
   punch: string;
   weight: { pts: number[]; label: string; good: boolean | null } | null;
   lifts: LiftTile[];
   workouts: { done: number; of: number; good: boolean };
-  sleep: DayVal[]; mood: DayVal[];
+  sleep: DayVal[]; steps: DayVal[]; mood: DayVal[];
   food: { hit: number; of: number } | null;
   next: { text: string } | null;
 }) {
@@ -23,7 +23,9 @@ export function CoachReadVisual({ punch, weight, lifts, workouts, sleep, mood, f
   const sleepVals = sleep.filter((x) => x.v != null).map((x) => x.v as number);
   const moodVals = mood.filter((x) => x.v != null).map((x) => x.v as number);
   const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
-  const aSleep = avg(sleepVals), aMood = avg(moodVals);
+  const stepVals = steps.filter((x) => x.v != null).map((x) => x.v as number);
+  const aSleep = avg(sleepVals), aMood = avg(moodVals), aSteps = avg(stepVals);
+  const stepTop = Math.max(10000, ...stepVals);
   const foodGood = food && food.of ? food.hit >= Math.ceil(food.of * 0.7) : null;
 
   return (
@@ -42,8 +44,17 @@ export function CoachReadVisual({ punch, weight, lifts, workouts, sleep, mood, f
           {Array.from({ length: workouts.of }, (_, i) => <span key={i} style={{ width: 16, height: 16, flexShrink: 0, borderRadius: 5, background: i < workouts.done ? GOOD : EMPTY }} />)}
         </span>
       </Line>
-      <Line href="/progress/habits" label="Sleep" value={aSleep != null ? `${aSleep.toFixed(1)} h` : "–"} tone={aSleep == null ? null : aSleep >= 7}>
+      <Line href="/progress/habits?tab=sleep" label="Sleep" value={aSleep != null ? `${aSleep.toFixed(1)} h` : "–"} tone={aSleep == null ? null : aSleep >= 7}>
         {aSleep != null ? <Gauge value={aSleep} max={9} target={7} good={aSleep >= 7} /> : <Muted>Log your sleep</Muted>}
+      </Line>
+      <Line href="/progress/habits?tab=steps" label="Steps" value={aSteps != null ? `${(Math.round(aSteps / 100) / 10).toFixed(1)}k` : "–"} tone={aSteps == null ? null : aSteps >= 10000}>
+        {stepVals.length ? (
+          <span style={{ display: "flex", gap: 5, alignItems: "flex-end", height: 24 }} aria-hidden>
+            {steps.map((x) => (
+              <span key={x.d} style={{ width: 12, flexShrink: 0, borderRadius: 3, height: x.v == null ? 4 : `${Math.max(18, (x.v / stepTop) * 100)}%`, background: x.v == null ? EMPTY : x.v >= 10000 ? GOOD : BAD }} />
+            ))}
+          </span>
+        ) : <Muted>Log your steps</Muted>}
       </Line>
       <Line href="/mind" label="Mood" value={aMood != null ? aMood.toFixed(1) : "–"} tone={aMood == null ? null : aMood >= 6}>
         <span style={{ display: "flex", gap: 5, alignItems: "center" }} aria-hidden>

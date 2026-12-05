@@ -19,7 +19,7 @@ export default async function ProgressPage() {
   const { supabase, today, units, profile } = await getContext();
   const wk = weekStartOf(today);
   const days = Array.from({ length: 7 }, (_, i) => addDays(wk, i));
-  const [{ data: wi }, { data: sc }, { count: weekDone }, program, { data: food }, { data: moods }, { data: sleeps }, { data: reads }] = await Promise.all([
+  const [{ data: wi }, { data: sc }, { count: weekDone }, program, { data: food }, { data: moods }, { data: sleeps }, { data: reads }, { data: stepRows }] = await Promise.all([
     supabase.from("weigh_ins").select("measured_on, weight_kg").gte("measured_on", addDays(today, -60)).order("measured_on"),
     supabase.from("scans").select("scanned_on, weight_kg").gte("scanned_on", addDays(today, -60)).order("scanned_on"),
     supabase.from("sessions").select("id", { count: "exact", head: true }).eq("status", "done").gte("session_date", wk),
@@ -28,6 +28,7 @@ export default async function ProgressPage() {
     supabase.from("mind_checkins").select("day, mood, sick").gte("day", wk),
     supabase.from("sleep_logs").select("night_of, hours").gte("night_of", addDays(wk, -1)),
     supabase.from("coach_reads").select("kind, headline, signals, created_at").order("created_at", { ascending: false }).limit(10),
+    supabase.from("step_logs").select("day, steps").gte("day", wk).lt("day", today),
   ]);
 
   // Weight: last ~8 weeks of weigh-ins and scans, rate against the target.
@@ -54,6 +55,9 @@ export default async function ProgressPage() {
   // This week, Sunday to Saturday. Sleep is filed under the night before (night_of = day - 1).
   const sleepBy = new Map(((sleeps ?? []) as { night_of: string; hours: number | string | null }[]).map((r) => [addDays(r.night_of, 1), r.hours == null ? null : Number(r.hours)]));
   const moodBy = new Map(((moods ?? []) as { day: string; mood: number | null }[]).map((r) => [r.day, r.mood]));
+  // Steps leave today out: the count is still growing.
+  const stepsBy = new Map(((stepRows ?? []) as { day: string; steps: number | string }[]).map((r) => [r.day, Number(r.steps)]));
+  const stepSeries: DayVal[] = days.map((d) => ({ d, v: d >= today ? null : stepsBy.get(d) ?? null, future: d >= today }));
   const series = (m: Map<string, number | null>): DayVal[] => days.map((d) => ({ d, v: d > today ? null : m.get(d) ?? null, future: d > today }));
 
   // Rows.
@@ -75,7 +79,7 @@ export default async function ProgressPage() {
         weight={rate != null || pts.length > 1 ? { pts: pts.slice(-12).map((p) => conv(p.weight_kg)), label: latestKg != null ? `${w(latestKg, units)} ${unit(units)}` : rate != null ? `${signed(conv(rate))}/wk` : "–", good: paced } : null}
         lifts={tiles}
         workouts={{ done, of: splitDays, good: done >= expected }}
-        sleep={series(sleepBy)} mood={series(moodBy)}
+        sleep={series(sleepBy)} steps={stepSeries} mood={series(moodBy)}
         food={tK != null ? { hit: full.filter((d) => d.kcal <= tK).length, of: full.length } : null}
         next={nextLift ? { text: `${nextLift.l.name} ${nextLift.c!.short}` } : null}
       />

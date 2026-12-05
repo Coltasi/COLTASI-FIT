@@ -29,18 +29,23 @@ function hit(k: HabitKey, d: { value: number; target?: number | null }): boolean
  * Up to 1M it's one bar per day; longer ranges show weekly averages so the bars stay readable.
  * Green bars hit the goal, red ones didn't. Today is left out (steps and food are still filling in).
  */
-export function HabitsChart({ data, lastDay, kcalTarget, proteinTarget }: {
+export function HabitsChart({ data, lastDay, kcalTarget, proteinTarget, initialTab, only }: {
   data: Record<HabitKey, HabitDay[]>; lastDay: string; kcalTarget: number | null; proteinTarget: number | null;
+  /** Open on this tab (e.g. from the Steps row) instead of the last one used. */
+  initialTab?: HabitKey;
+  /** Show just this one habit, with no tab switcher (the Steps page). */
+  only?: HabitKey;
 }) {
-  const [tab, setTab] = useState<HabitKey>("sleep");
+  const [tab, setTab] = useState<HabitKey>(only ?? initialTab ?? "sleep");
   const [range, setRange] = useState<RangeKey>("1m");
   useEffect(() => {
+    if (only || initialTab) return;
     try {
       const s = localStorage.getItem(STORE_KEY);
       // eslint-disable-next-line react-hooks/set-state-in-effect -- restoring a per-device preference after hydration
       if (s === "sleep" || s === "steps" || s === "food") setTab(s);
     } catch { /* storage unavailable */ }
-  }, []);
+  }, [only, initialTab]);
   const pickTab = (k: HabitKey) => { setTab(k); try { localStorage.setItem(STORE_KEY, k); } catch { /* ignore */ } };
 
   const r = RANGES.find((x) => x.k === range)!;
@@ -79,13 +84,13 @@ export function HabitsChart({ data, lastDay, kcalTarget, proteinTarget }: {
 
   return (
     <section className="card" style={{ padding: "16px 18px", display: "grid", gap: 16 }} aria-label="Sleep, steps and food">
-      <p className="sec">Daily habits</p>
+      <p className="sec">{only === "steps" ? "Steps over time" : "Daily habits"}</p>
 
-      <div className="segc" role="tablist" aria-label="Show" style={{ gridTemplateColumns: "repeat(3, minmax(0,1fr))" }}>
+      {only ? null : <div className="segc" role="tablist" aria-label="Show" style={{ gridTemplateColumns: "repeat(3, minmax(0,1fr))" }}>
         {TABS.map((t) => (
           <button key={t.k} type="button" role="tab" aria-selected={tab === t.k} className={tab === t.k ? "on" : ""} onClick={() => pickTab(t.k)} style={{ height: 44, fontSize: 16 }}>{t.l}</button>
         ))}
-      </div>
+      </div>}
 
       <div role="group" aria-label="Time range" style={{ display: "grid", gridTemplateColumns: `repeat(${RANGES.length}, minmax(0,1fr))`, gap: 6 }}>
         {RANGES.map((x) => (

@@ -4,6 +4,7 @@ import { addDays, fmtDay, fmtShort } from "@/lib/dates";
 import { fmtSteps, getSteps, stepSummary } from "@/lib/steps";
 import { deleteSteps } from "./actions";
 import { StepsForm } from "./steps-form";
+import { HabitsTrend } from "../progress/habits-trend";
 
 export default async function StepsPage({ searchParams }: { searchParams: Promise<{ d?: string }> }) {
   const { supabase, today } = await getContext();
@@ -26,6 +27,7 @@ export default async function StepsPage({ searchParams }: { searchParams: Promis
         <div><div className="num" style={{ fontSize: 22 }}>{s.avgPrev7 != null ? fmtSteps(s.avgPrev7) : "–"}</div><p className="cap">Week before</p></div>
       </div>
       <StepsForm key={initialDay} days={days} initialDay={initialDay} next="/steps" />
+      <HabitsTrend supabase={supabase} today={today} kcalTarget={null} tdee={null} proteinTarget={null} only="steps" />
       <div className="card clip">
         <div style={{ padding: "12px 16px" }}><p className="lab">History</p></div>
         {list.map((r) => (
