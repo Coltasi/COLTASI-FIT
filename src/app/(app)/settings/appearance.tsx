@@ -63,7 +63,7 @@ export function AppearanceSetting() {
   const opts: { k: Mode; l: string }[] = [{ k: "light", l: "Light" }, { k: "dark", l: "Dark" }, { k: "auto", l: "Auto" }];
   return (
     <div className="row" style={{ display: "flex", flexDirection: "column", alignItems: "stretch", gap: 12, padding: "14px 16px" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
         <p style={{ fontSize: 16, fontWeight: 600 }}>Theme</p>
         <div className="segc" role="group" aria-label="Theme" style={{ width: 228, gridTemplateColumns: "repeat(3, minmax(0,1fr))", borderRadius: 10, padding: 3, gap: 3 }}>
           {opts.map((o) => (
@@ -73,7 +73,7 @@ export function AppearanceSetting() {
         </div>
       </div>
       {mode === "auto" && info ? (
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 10 }}>
           <div><p style={{ fontSize: 16, fontWeight: 600 }}>{info.line}</p><p className="cap">{info.where}</p></div>
           {info.canLocate ? <button type="button" className="pill" onClick={() => locate()} disabled={locating}>{locating ? "Finding…" : "Use my location"}</button> : null}
         </div>
