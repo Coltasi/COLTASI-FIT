@@ -22,7 +22,7 @@ export default async function HowToPage({ params, searchParams }: PageProps<"/tr
           <div className="card" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 10 }}>
             <p className="ln">Muscles worked</p>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-              {g.primary.map((m) => <span key={m} style={{ fontSize: 15, fontWeight: 700, padding: "5px 10px", borderRadius: 999, background: "var(--navy)", color: "#fff" }}>{m}</span>)}
+              {g.primary.map((m) => <span key={m} style={{ fontSize: 15, fontWeight: 700, padding: "5px 10px", borderRadius: 999, background: "var(--navy-fill)", color: "#fff" }}>{m}</span>)}
               {g.secondary.map((m) => <span key={m} style={{ fontSize: 15, fontWeight: 600, padding: "5px 10px", borderRadius: 999, background: "var(--tint-blue)", color: "var(--kingfisher-text)" }}>{m}</span>)}
             </div>
             <p className="cap" style={{ fontSize: 15 }}>Dark = main muscles · Blue = also working</p>

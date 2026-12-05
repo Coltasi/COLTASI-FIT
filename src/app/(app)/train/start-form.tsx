@@ -61,7 +61,7 @@ export function StartForm({ dayId, dayName, units, lifts, finishers, disabled }:
                     style={{
                       height: 48, borderRadius: 12, fontSize: 16, fontWeight: on ? 700 : 600, cursor: "pointer",
                       border: on ? "2px solid var(--rust)" : "1px solid var(--line-strong)",
-                      background: on ? "var(--tint-ember)" : "#fff", color: on ? "var(--rust)" : "var(--navy)",
+                      background: on ? "var(--tint-ember)" : "var(--surface)", color: on ? "var(--rust)" : "var(--navy)",
                     }}>
                     {on ? "✓ " : ""}{o.l}
                   </button>

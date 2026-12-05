@@ -54,7 +54,7 @@ const grid = { display: "grid", gridTemplateColumns: "minmax(0,1fr) 64px 92px", 
 
 function Tile({ label, value, sub, color }: { label: string; value: string; sub?: string; color?: string }) {
   return (
-    <div style={{ background: "#fff", borderRadius: 10, padding: "10px 10px 8px", minWidth: 0 }}>
+    <div style={{ background: "var(--surface)", borderRadius: 10, padding: "10px 10px 8px", minWidth: 0 }}>
       <p style={th}>{label}</p>
       <p className="num" style={{ fontSize: 18, marginTop: 2, color: color ?? "var(--navy)" }}>{value}</p>
       {sub ? <p className="cap" style={{ fontSize: 15 }}>{sub}</p> : null}
@@ -107,7 +107,7 @@ export function CoachPlan({ s, weight, units }: { s: PlanSignals; weight: string
   const u = unit(units);
 
   return (
-    <div style={{ borderTop: "1px solid #e6dcc0", paddingTop: 12, marginBottom: 8 }}>
+    <div style={{ borderTop: "1px solid var(--hairline-cream)", paddingTop: 12, marginBottom: 8 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
         <p className="lab" style={{ color: "var(--navy)" }}>{title}</p>
         <span className="tag" style={{ background: tag.bg, color: tag.fg }}>{tag.text}</span>
@@ -115,7 +115,7 @@ export function CoachPlan({ s, weight, units }: { s: PlanSignals; weight: string
 
 
       {shown.length ? (
-        <div style={{ background: "#fff", borderRadius: 12, marginTop: 8, overflow: "hidden" }}>
+        <div style={{ background: "var(--surface)", borderRadius: 12, marginTop: 8, overflow: "hidden" }}>
           <div style={{ ...grid, padding: "8px 12px", borderBottom: "1px solid var(--line-soft)" }}>
             <span style={th}>Lift</span>
             <span style={{ ...th, textAlign: "right" }}>Last</span>

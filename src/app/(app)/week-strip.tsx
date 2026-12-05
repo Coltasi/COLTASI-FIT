@@ -30,8 +30,8 @@ export function WeekStrip({ days }: { days: StripDay[] }) {
               onClick={() => setSel(on ? null : x.date)}
               style={{ minHeight: 64, borderRadius: 14, border: 0, cursor: "pointer", font: "inherit", padding: "8px 0",
                 display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4,
-                background: done ? "var(--navy)" : "#fff", color: done ? "#fff" : "var(--navy)",
-                boxShadow: on ? "0 0 0 3px #fff, 0 0 0 5.5px var(--navy)" : done ? "none" : x.isToday ? "inset 0 0 0 2.5px var(--rust)" : "inset 0 0 0 1.5px var(--line-strong)" }}>
+                background: done ? "var(--navy-fill)" : "var(--surface)", color: done ? "#fff" : "var(--navy)",
+                boxShadow: on ? "0 0 0 3px var(--surface), 0 0 0 5.5px var(--navy)" : done ? "none" : x.isToday ? "inset 0 0 0 2.5px var(--rust)" : "inset 0 0 0 1.5px var(--line-strong)" }}>
               <span style={{ fontSize: 16, fontWeight: 800 }}>{x.letter}</span>
               {done ? <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
                 : <span style={{ height: 16 }} aria-hidden />}

@@ -3,6 +3,7 @@ import { RegisterServiceWorker } from "@/components/register-sw";
 import "@fontsource-variable/manrope";
 import "@fontsource-variable/inter";
 import "./globals.css";
+import { THEME_SCRIPT } from "@/lib/theme-script";
 
 export const metadata: Metadata = {
   title: "Coltasi Fit",
@@ -29,7 +30,11 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        {/* Sets light or dark before the first paint (Settings > Appearance). */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body>
         <RegisterServiceWorker />
         {children}

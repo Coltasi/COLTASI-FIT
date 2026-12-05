@@ -37,7 +37,7 @@ export function AbFinisher({ sessionId, initial, onDone }: { sessionId: string; 
     save([...moves, { name, dose: "", sets: 3, done: false }], true);
   }
 
-  const stepBtn = { width: 40, height: 40, borderRadius: 12, border: "1px solid var(--line-strong)", background: "#fff", display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: "var(--navy)", flexShrink: 0 } as const;
+  const stepBtn = { width: 40, height: 40, borderRadius: 12, border: "1px solid var(--line-strong)", background: "var(--surface)", display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: "var(--navy)", flexShrink: 0 } as const;
 
   return (
     <div className="row" style={{ flexDirection: "column", alignItems: "stretch", gap: 0, padding: 0 }}>
@@ -60,7 +60,7 @@ export function AbFinisher({ sessionId, initial, onDone }: { sessionId: string; 
         <div style={{ padding: "0 16px 14px", display: "grid", gap: 8 }}>
           {moves.map((m, i) => (
             <div key={`${m.name}-${i}`} style={{ display: "flex", alignItems: "flex-start", gap: 12, padding: "10px 10px 10px 12px", borderRadius: 14,
-              border: `1.5px solid ${m.done ? "var(--rust)" : "var(--line-strong)"}`, background: m.done ? "var(--tint-ember-soft)" : "#fff" }}>
+              border: `1.5px solid ${m.done ? "var(--rust)" : "var(--line-strong)"}`, background: m.done ? "var(--tint-ember-soft)" : "var(--surface)" }}>
               {editing ? (
                 <button type="button" onClick={() => remove(i)} aria-label={`Remove ${m.name}`} style={{ ...stepBtn, color: "var(--crimson)", borderColor: "var(--tint-crimson)", background: "var(--tint-crimson)" }}><IconX size={16} /></button>
               ) : (

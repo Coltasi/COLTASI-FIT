@@ -7,4 +7,4 @@ export function dayColor(_name?: string | null, _kind?: string | null): string {
   return "#17315a";
 }
 /** A light background of the same colour. */
-export const tint = (c: string, pct = 8) => `color-mix(in srgb, ${c} ${pct}%, white)`;
+export const tint = (c: string, pct = 8) => `color-mix(in srgb, ${c} ${pct}%, var(--surface))`;

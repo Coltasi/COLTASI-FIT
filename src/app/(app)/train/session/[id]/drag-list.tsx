@@ -67,7 +67,7 @@ export function DragList({ items, onDrop }: { items: { id: string; node: ReactNo
             style={{
               position: "relative", touchAction: drag ? "none" : "pan-y", userSelect: "none", WebkitUserSelect: "none",
               transform: on ? `translateY(${drag!.dy}px) scale(1.02)` : "none", zIndex: on ? 5 : 0,
-              background: on ? "#fff" : undefined, boxShadow: on ? "0 10px 24px rgba(14,36,71,.18)" : "none",
+              background: on ? "var(--surface)" : undefined, boxShadow: on ? "0 10px 24px rgba(14,36,71,.18)" : "none",
               borderRadius: on ? 12 : 0, outline: on ? "1.5px solid var(--navy)" : "none", transition: on ? "none" : "transform .12s",
             }}>
             {byId.get(id)}

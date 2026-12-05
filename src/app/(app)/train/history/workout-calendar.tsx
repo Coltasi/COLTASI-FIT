@@ -8,7 +8,7 @@ export type CalSession = { id: string; date: string; kind: string; title: string
 
 const KIND: Record<string, { label: string; color: string }> = {
   split: { label: "Split", color: "var(--kingfisher)" },
-  kettlebell: { label: "Kettlebell", color: "var(--navy)" },
+  kettlebell: { label: "Kettlebell", color: "var(--navy-fill)" },
   custom: { label: "Custom", color: "var(--ember)" },
 };
 const DOW = ["S", "M", "T", "W", "T", "F", "S"];
@@ -42,7 +42,7 @@ export function WorkoutCalendar({ sessions, today, bare = false }: { sessions: C
   const move = (n: number) => { setPicked(null); setYm(({ y, m }) => { const d = new Date(Date.UTC(y, m + n, 1)); return { y: d.getUTCFullYear(), m: d.getUTCMonth() }; }); };
   const pickedSessions = picked ? byDate.get(picked) ?? [] : [];
 
-  const navBtn = (on: boolean) => ({ width: 44, height: 44, borderRadius: 12, border: "1px solid var(--line-strong)", background: "#fff", color: on ? "var(--navy)" : "var(--mist)", cursor: on ? "pointer" : "default", fontSize: 16, fontWeight: 700, fontFamily: "inherit", padding: 0 } as const);
+  const navBtn = (on: boolean) => ({ width: 44, height: 44, borderRadius: 12, border: "1px solid var(--line-strong)", background: "var(--surface)", color: on ? "var(--navy)" : "var(--mist)", cursor: on ? "pointer" : "default", fontSize: 16, fontWeight: 700, fontFamily: "inherit", padding: 0 } as const);
 
   return (
     <div className={bare ? undefined : "card"} style={{ padding: bare ? 0 : "18px 18px" }}>

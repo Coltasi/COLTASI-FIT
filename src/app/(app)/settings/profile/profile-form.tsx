@@ -61,7 +61,7 @@ function GoalPicker({ units, scan, sex, phase, initialKg }: { units: Units; scan
                 <span style={{ minWidth: 0 }}>
                   <span style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, fontSize: 17, fontWeight: 700 }}>
                     {o.name}
-                    {o.rec ? <span style={{ background: "var(--tint-jade)", color: "#1f6b57", fontSize: 15, fontWeight: 700, padding: "2px 8px", borderRadius: 999 }}>Recommended</span> : null}
+                    {o.rec ? <span style={{ background: "var(--tint-jade)", color: "var(--pill-good-fg)", fontSize: 15, fontWeight: 700, padding: "2px 8px", borderRadius: 999 }}>Recommended</span> : null}
                   </span>
                   <span style={{ display: "block", fontSize: 15, color: "var(--muted)", marginTop: 4 }}>{o.sub}</span>
                 </span>

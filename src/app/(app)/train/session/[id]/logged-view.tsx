@@ -58,7 +58,7 @@ export function LoggedView({ id, saved, title, date, status, units, lifts, check
       {status === "done" ? (
         <>
           <div className="tiles">
-            <div className="tile" style={{ background: "var(--navy)", borderColor: "var(--navy)", color: "#fff" }}>
+            <div className="tile" style={{ background: "var(--navy-fill)", borderColor: "var(--navy-fill)", color: "#fff" }}>
               <span className="big" style={{ fontSize: 40 }}>{rated ? hardSets : "–"}</span>
               <span style={{ fontSize: 17, fontWeight: 600 }}>hard sets</span>
             </div>

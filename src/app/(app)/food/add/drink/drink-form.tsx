@@ -34,7 +34,7 @@ export function DrinkForm({ day, done }: { day: string; done: string }) {
             return (
               <button key={k} type="button" aria-pressed={on} onClick={() => setKind(k)}
                 style={{ minHeight: 84, borderRadius: 16, padding: 16, display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 2, cursor: "pointer", font: "inherit", textAlign: "left", color: "var(--navy)",
-                  border: on ? "2px solid var(--navy)" : "1px solid var(--line-strong)", background: on ? "var(--cream)" : "#fff" }}>
+                  border: on ? "2px solid var(--navy)" : "1px solid var(--line-strong)", background: on ? "var(--cream)" : "var(--surface)" }}>
                 <span style={{ fontSize: 17, fontWeight: 700 }}>{DRINKS[k].label}</span>
                 <span className="cap">{DRINKS[k].serving}</span>
               </button>
@@ -57,7 +57,7 @@ export function DrinkForm({ day, done }: { day: string; done: string }) {
 
       {kcal != null ? (
         <>
-          <div style={{ background: "var(--navy)", color: "#fff", borderRadius: 16, padding: "18px 16px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div style={{ background: "var(--navy-fill)", color: "#fff", borderRadius: 16, padding: "18px 16px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <span style={{ fontSize: 16, fontWeight: 600, color: "var(--on-navy-muted)" }}>Adds about</span>
             <span className="disp" style={{ fontSize: 30, color: "#fff" }}>{kcal.toLocaleString("en-US")} kcal</span>
           </div>

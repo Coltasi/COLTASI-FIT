@@ -119,7 +119,7 @@ type Folded = { r: ReadRow; n: number };
 function readKind(r: ReadRow): { key: string; title: string; icon: "lift" | "scale" | "sick" | "sun" | "scan"; fg: string; bg: string } {
   const sig = r.signals as { sessionTitle?: string | null; checkIn?: { feel?: string | null; pains?: string[] } | null } | null;
   if (r.kind === "session") return { key: `s-${r.id}`, title: sig?.sessionTitle ?? "Workout", icon: "lift", fg: "var(--jade)", bg: "var(--tint-jade)" };
-  if (r.kind === "scan") return { key: "scan", title: "Tanita scan", icon: "scan", fg: "#5b5f97", bg: "#e9e9f3" };
+  if (r.kind === "scan") return { key: "scan", title: "Tanita scan", icon: "scan", fg: "#5b5f97", bg: "var(--scan-bg)" };
   if (sig?.checkIn?.feel === "sick") return { key: "sick", title: "Sick check-in", icon: "sick", fg: "var(--rust)", bg: "var(--tint-ember)" };
   if (sig?.checkIn?.pains?.length) return { key: "pain", title: `Check-in · ${sig.checkIn.pains.join(", ").toLowerCase()} flagged`, icon: "sun", fg: "var(--ember-text)", bg: "var(--tint-ember)" };
   return { key: "weigh", title: "Weigh-in", icon: "scale", fg: "var(--kingfisher-text)", bg: "var(--tint-blue)" };

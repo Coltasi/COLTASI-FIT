@@ -51,7 +51,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
   const kcalLeft = tK != null ? Math.round(tK - kcal) : null;
   // EU label order: fat, carbs, protein.
   const macros = [
-    { name: "Fat", eaten: fat, target: profile.fat_g ?? null, bg: "var(--cream)", fg: "#5a3b2a" },
+    { name: "Fat", eaten: fat, target: profile.fat_g ?? null, bg: "var(--cream)", fg: "var(--fat-fg)" },
     { name: "Carbs", eaten: carbs, target: profile.carbs_g ?? null, bg: "var(--kingfisher)", fg: "#fff" },
     { name: "Protein", eaten: protein, target: tP, bg: "var(--rust)", fg: "#fff" },
   ];
@@ -434,7 +434,7 @@ function WeekView({ today, day, range, totals, energy, proteinTarget, currentKg,
           </p>
         </div>
         {has ? (
-          <span style={{ background: under ? "#e1f0ea" : "#f6e3e1", color: under ? "#1f6b57" : "#9b3030", fontSize: 15, fontWeight: 700, padding: "6px 12px", borderRadius: 999, whiteSpace: "nowrap" }}>
+          <span style={{ background: under ? "var(--pill-good-bg)" : "var(--pill-bad-bg)", color: under ? "var(--pill-good-fg)" : "var(--pill-bad-fg)", fontSize: 15, fontWeight: 700, padding: "6px 12px", borderRadius: 999, whiteSpace: "nowrap" }}>
             {under ? "In deficit" : "Over TDEE"}
           </span>
         ) : null}

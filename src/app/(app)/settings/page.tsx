@@ -5,6 +5,7 @@ import { displayName, getContext } from "@/lib/data";
 import { signOut } from "@/app/actions/auth";
 import { PrefToggle, UnitsToggle } from "./toggles";
 import { PushSettings } from "./push-settings";
+import { AppearanceSetting } from "./appearance";
 import { breakLabel, getBreaks } from "@/lib/breaks";
 import { fmtShort } from "@/lib/dates";
 
@@ -40,6 +41,7 @@ export default async function SettingsPage() {
           <p style={{ fontSize: 16, fontWeight: 600 }}>Units</p>
           <UnitsToggle units={units} />
         </div>
+        <AppearanceSetting />
       </div>
 
       <div>

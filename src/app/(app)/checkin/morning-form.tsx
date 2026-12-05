@@ -53,7 +53,7 @@ export function MorningForm({ night, today, sleep, mind, last, stack }: {
     return (
       <button key={w.v} type="button" aria-pressed={on} onClick={() => setWake(on ? "" : w.v)}
         style={{ minHeight: 52, borderRadius: 14, fontSize: 16, fontWeight: 700, cursor: "pointer", fontFamily: "inherit",
-          background: on ? "var(--navy)" : "#fff", color: on ? "#fff" : "var(--navy)", border: on ? "1px solid var(--navy)" : "1px solid var(--line-strong)" }}>
+          background: on ? "var(--navy-fill)" : "var(--surface)", color: on ? "#fff" : "var(--navy)", border: on ? "1px solid var(--navy-fill)" : "1px solid var(--line-strong)" }}>
         {w.l}
       </button>
     );
@@ -111,9 +111,9 @@ export function MorningForm({ night, today, sleep, mind, last, stack }: {
       <section className="card" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
         <h2 className="sec" style={{ fontSize: 17 }}>Body</h2>
         <button type="button" role="switch" aria-checked={sick} onClick={() => setSick(!sick)}
-          style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, minHeight: 56, padding: "0 16px", borderRadius: 14, border: "1px solid var(--line-strong)", background: "#fff", fontSize: 17, fontWeight: 700, color: "var(--navy)", cursor: "pointer", fontFamily: "inherit" }}>
+          style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, minHeight: 56, padding: "0 16px", borderRadius: 14, border: "1px solid var(--line-strong)", background: "var(--surface)", fontSize: 17, fontWeight: 700, color: "var(--navy)", cursor: "pointer", fontFamily: "inherit" }}>
           <span>Feeling sick</span>
-          <span aria-hidden style={{ width: 50, height: 30, borderRadius: 15, background: sick ? "var(--rust)" : "#d9d5cc", position: "relative", flexShrink: 0, transition: "background .15s" }}>
+          <span aria-hidden style={{ width: 50, height: 30, borderRadius: 15, background: sick ? "var(--rust)" : "var(--toggle-off)", position: "relative", flexShrink: 0, transition: "background .15s" }}>
             <span style={{ position: "absolute", top: 3, left: sick ? 23 : 3, width: 24, height: 24, borderRadius: "50%", background: "#fff", transition: "left .15s" }} />
           </span>
         </button>
@@ -125,7 +125,7 @@ export function MorningForm({ night, today, sleep, mind, last, stack }: {
         {sick || pains.length ? (
           <>
             <textarea name="body_note" className="fld" maxLength={NOTE_MAX} defaultValue={mind?.body_note ?? ""} placeholder="Note (optional): sinus flare, day 2" aria-label="Note for the Coach" />
-            <div style={{ background: "var(--navy)", color: "#fff", borderRadius: 14, padding: "14px 16px", fontSize: 16, lineHeight: 1.45 }}>
+            <div style={{ background: "var(--navy-fill)", color: "#fff", borderRadius: 14, padding: "14px 16px", fontSize: 16, lineHeight: 1.45 }}>
               <span style={{ fontWeight: 800 }}>Coach: </span>{coachLine}
             </div>
           </>
@@ -145,7 +145,7 @@ export function MorningForm({ night, today, sleep, mind, last, stack }: {
           {([["Breathwork", breath, setBreath], ["Journal", journal, setJournal]] as const).map(([l, on, set]) => (
             <button key={l} type="button" aria-pressed={on} onClick={() => set(!on)}
               style={{ minHeight: 52, borderRadius: 14, fontSize: 16, fontWeight: 700, cursor: "pointer", fontFamily: "inherit",
-                background: on ? "var(--navy)" : "#fff", color: on ? "#fff" : "var(--navy)", border: on ? "1px solid var(--navy)" : "1px solid var(--line-strong)" }}>
+                background: on ? "var(--navy-fill)" : "var(--surface)", color: on ? "#fff" : "var(--navy)", border: on ? "1px solid var(--navy-fill)" : "1px solid var(--line-strong)" }}>
               {on ? "✓ " : ""}{l}
             </button>
           ))}
@@ -162,10 +162,10 @@ export function MorningForm({ night, today, sleep, mind, last, stack }: {
 
 const painChip = (on: boolean): CSSProperties => ({
   minHeight: 44, padding: "0 14px", borderRadius: 12, fontSize: 16, fontWeight: 700, cursor: "pointer", fontFamily: "inherit",
-  background: on ? "var(--rust)" : "#fff", color: on ? "#fff" : "var(--navy)", border: on ? "1.5px solid var(--rust)" : "1.5px solid var(--line-strong)",
+  background: on ? "var(--rust)" : "var(--surface)", color: on ? "#fff" : "var(--navy)", border: on ? "1.5px solid var(--rust)" : "1.5px solid var(--line-strong)",
 });
 
 const round: CSSProperties = {
-  width: 52, height: 52, borderRadius: "50%", border: "1px solid var(--line-strong)", background: "#fff",
+  width: 52, height: 52, borderRadius: "50%", border: "1px solid var(--line-strong)", background: "var(--surface)",
   fontSize: 24, fontWeight: 600, color: "var(--navy)", cursor: "pointer",
 };

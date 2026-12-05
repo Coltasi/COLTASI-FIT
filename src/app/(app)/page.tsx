@@ -158,7 +158,7 @@ export default async function OverviewPage() {
   if (tProt) bars.push({ href: "/food", label: "Protein", value: `${Math.round(foodProtein)} / ${tProt} g`, pct: pct(foodProtein, tProt), color: foodProtein >= tProt ? "var(--jade)" : "var(--rust)" });
   if (burn) {
     const under = Math.round(burn - foodKcal);
-    bars.push({ href: "/food", label: under >= 0 ? "Under your burn" : "Over your burn", value: `${Math.abs(under).toLocaleString("en-US")} kcal`, pct: pct(foodKcal, burn), color: under >= 0 ? "var(--navy)" : "var(--crimson)" });
+    bars.push({ href: "/food", label: under >= 0 ? "Under your burn" : "Over your burn", value: `${Math.abs(under).toLocaleString("en-US")} kcal`, pct: pct(foodKcal, burn), color: under >= 0 ? "var(--navy-fill)" : "var(--crimson)" });
   }
   bars.push({ href: "/steps", label: "Steps", value: `${(steps ?? 0).toLocaleString("en-US")} / 10k`, pct: pct(steps ?? 0, 10000), color: (steps ?? 0) >= 10000 ? "var(--jade)" : "#5a6f93" });
   if (sleepH != null) bars.push({ href: "/sleep", label: "Sleep last night", value: `${sleepH} / 7 h`, pct: pct(sleepH, 7), color: sleepH >= 7 ? "var(--jade)" : "#5a6f93" });

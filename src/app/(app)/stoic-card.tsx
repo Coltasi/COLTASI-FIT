@@ -4,7 +4,7 @@ import type { StoicLine } from "@/lib/stoic";
 export function StoicCard({ line }: { line: StoicLine }) {
   return (
     <section aria-label="Today's Stoic line"
-      style={{ background: "var(--navy)", color: "#fff", borderRadius: 18, padding: "20px 20px 18px", display: "grid", gap: 14, borderLeft: "6px solid var(--ember)" }}>
+      style={{ background: "var(--navy-fill)", color: "#fff", borderRadius: 18, padding: "20px 20px 18px", display: "grid", gap: 14, borderLeft: "6px solid var(--ember)" }}>
       <p style={{ fontSize: 14, fontWeight: 800, letterSpacing: ".08em", color: "var(--ember)" }}>TODAY&apos;S STOIC</p>
       <blockquote style={{ margin: 0 }}>
         <p className="disp" style={{ fontSize: 22, fontWeight: 700, lineHeight: 1.35, color: "#fff" }}>&ldquo;{line.q}&rdquo;</p>

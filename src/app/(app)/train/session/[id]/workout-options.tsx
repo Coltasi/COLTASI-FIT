@@ -45,7 +45,7 @@ export function WorkoutOptions({ sessionId, editing = false, label = "Options" }
             <>
               <p style={{ fontSize: 16, lineHeight: 1.45 }}>{chosen.confirm}</p>
               <button type="button" className="btn" disabled={pending} onClick={() => go(chosen.key)}
-                style={{ background: chosen.key === "restart" || chosen.key === "undo" ? "var(--navy)" : "var(--crimson)" }}>{pending ? "Working…" : chosen.button}</button>
+                style={{ background: chosen.key === "restart" || chosen.key === "undo" ? "var(--navy-fill)" : "var(--crimson)" }}>{pending ? "Working…" : chosen.button}</button>
               <button type="button" className="ghost" disabled={pending} onClick={() => setPick(null)}>Back</button>
             </>
           ) : (

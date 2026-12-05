@@ -15,7 +15,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
 
   return (
     <div role="dialog" aria-modal="true" aria-label={title}
-      style={{ position: "fixed", inset: 0, zIndex: 40, background: "rgba(14,36,71,.4)", display: "flex", flexDirection: "column", justifyContent: "flex-end" }}>
+      style={{ position: "fixed", inset: 0, zIndex: 40, background: "var(--scrim)", display: "flex", flexDirection: "column", justifyContent: "flex-end" }}>
       <div onClick={onClose} style={{ flex: 1 }} />
       <div style={{ background: "var(--bg)", borderRadius: "22px 22px 0 0", maxHeight: "85%", overflowY: "auto", padding: "18px 18px calc(28px + env(safe-area-inset-bottom))" }}>
         <div style={{ maxWidth: 444, margin: "0 auto", display: "flex", flexDirection: "column", gap: 14 }}>

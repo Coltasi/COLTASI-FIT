@@ -36,10 +36,10 @@ export function BreakForm({ editing }: { editing: Break | null }) {
         <p className="flab" id="brk-pw">Workouts per week</p>
         <div role="group" aria-labelledby="brk-pw" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: "var(--field)", borderRadius: 12, padding: 6 }}>
           <button type="button" aria-label="Fewer workouts" onClick={() => step(-1)} disabled={perWeek <= 1}
-            style={{ width: 56, height: 48, borderRadius: 10, border: 0, background: "#fff", fontSize: 24, fontWeight: 700, color: "var(--rust)", cursor: "pointer", opacity: perWeek <= 1 ? 0.4 : 1 }}>−</button>
+            style={{ width: 56, height: 48, borderRadius: 10, border: 0, background: "var(--surface)", fontSize: 24, fontWeight: 700, color: "var(--rust)", cursor: "pointer", opacity: perWeek <= 1 ? 0.4 : 1 }}>−</button>
           <span className="num" aria-live="polite" style={{ fontSize: 28 }}>{perWeek}</span>
           <button type="button" aria-label="More workouts" onClick={() => step(1)} disabled={perWeek >= 7}
-            style={{ width: 56, height: 48, borderRadius: 10, border: 0, background: "#fff", fontSize: 24, fontWeight: 700, color: "var(--rust)", cursor: "pointer", opacity: perWeek >= 7 ? 0.4 : 1 }}>+</button>
+            style={{ width: 56, height: 48, borderRadius: 10, border: 0, background: "var(--surface)", fontSize: 24, fontWeight: 700, color: "var(--rust)", cursor: "pointer", opacity: perWeek >= 7 ? 0.4 : 1 }}>+</button>
         </div>
       </div>
 

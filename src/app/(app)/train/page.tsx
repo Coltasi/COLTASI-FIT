@@ -60,7 +60,7 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
   });
   // On a break the only upcoming tile is the suggested holiday workout.
   const todoTiles = week.brk && week.nextDay ? [week.nextDay] : todo;
-  const color = day ? dayColor(day.name, day.program === "split" ? null : day.program) : "var(--navy)";
+  const color = day ? dayColor(day.name, day.program === "split" ? null : day.program) : "var(--navy-fill)";
 
   const lastAgo = lastOfDay?.[0] ? ago(daysBetween(lastOfDay[0].session_date, today)) : null;
 

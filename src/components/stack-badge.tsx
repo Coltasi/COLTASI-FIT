@@ -8,7 +8,7 @@ export function stackLook(name: string, kind: "medication" | "supplement"): Look
   if (kind === "medication") return { Icon: IconPill, fg: "#fff", bg: "var(--kingfisher)", label: "Medication" };
   if (/creatin/.test(n)) return { Icon: IconScoop, fg: "#fff", bg: "var(--ember)", label: "Powder" };
   if (/electrolyt|lmnt|salt|sodium|hydrat|potassium/.test(n)) return { Icon: IconDrop, fg: "#fff", bg: "var(--lagoon)", label: "Electrolytes" };
-  if (/protein|whey|casein|collagen|shake/.test(n)) return { Icon: IconShaker, fg: "#fff", bg: "var(--navy)", label: "Protein" };
+  if (/protein|whey|casein|collagen|shake/.test(n)) return { Icon: IconShaker, fg: "#fff", bg: "var(--navy-fill)", label: "Protein" };
   if (/omega|fish|krill|epa|dha/.test(n)) return { Icon: IconFish, fg: "#fff", bg: "#1b6f89", label: "Omega-3" };
   if (/caffeine|pre-?workout|coffee|energy/.test(n)) return { Icon: IconBolt, fg: "#fff", bg: "var(--rust)", label: "Energy" };
   if (/melatonin|sleep|glycine|theanine/.test(n)) return { Icon: IconMoon, fg: "#fff", bg: "#5b5f97", label: "Sleep" };

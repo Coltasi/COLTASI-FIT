@@ -51,7 +51,7 @@ const rowBtn: CSSProperties = { width: "100%", background: "none", borderLeft: 0
 
 function Dot({ done, dashed }: { done: boolean; dashed?: boolean }) {
   return done ? (
-    <span style={{ width: 26, height: 26, borderRadius: "50%", background: "var(--navy)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><IconCheck size={14} /></span>
+    <span style={{ width: 26, height: 26, borderRadius: "50%", background: "var(--navy-fill)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><IconCheck size={14} /></span>
   ) : (
     <span style={{ width: 26, height: 26, borderRadius: "50%", border: `1.5px ${dashed ? "dashed" : "solid"} var(--check-line)`, flexShrink: 0 }} />
   );
@@ -313,7 +313,7 @@ export function SessionView({ session, exercises: initial, candidates, owed: ini
       ) : null}
 
       {exs.some((e) => !e.skill) ? (
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: "var(--navy)", color: "#fff", borderRadius: 18, padding: "16px 20px" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: "var(--navy-fill)", color: "#fff", borderRadius: 18, padding: "16px 20px" }}>
           <span style={{ fontSize: 17, fontWeight: 600 }}>Hard sets today</span>
           <span className="disp" style={{ fontSize: 28, color: "#fff" }}>{hardCount}</span>
         </div>
@@ -623,7 +623,7 @@ function ExerciseCard({ ex, units, sessionId, role, lastHeavyName, onMoveAfter, 
   const fld = (active: boolean, done: boolean): CSSProperties => ({
     width: "100%", height: 44, borderRadius: 10, textAlign: "center", fontWeight: 700, fontSize: 17, fontVariantNumeric: "tabular-nums",
     border: `1px solid ${active ? "var(--ember)" : done ? "var(--line)" : "var(--line-strong)"}`,
-    background: done ? "#fff" : "var(--field)", color: done ? "var(--muted)" : "var(--navy)",
+    background: done ? "var(--surface)" : "var(--field)", color: done ? "var(--muted)" : "var(--navy)",
   });
 
   return (
@@ -716,7 +716,7 @@ function ExerciseCard({ ex, units, sessionId, role, lastHeavyName, onMoveAfter, 
               return (
                 <button key={kg} type="button" aria-pressed={on}
                   onClick={() => setVals({ ...vals, [current]: { ...v, w: shown } })}
-                  style={{ height: 40, borderRadius: 10, border: `1.5px solid ${on ? "var(--navy)" : "var(--line-strong)"}`, background: on ? "var(--navy)" : "#fff",
+                  style={{ height: 40, borderRadius: 10, border: `1.5px solid ${on ? "var(--navy-fill)" : "var(--line-strong)"}`, background: on ? "var(--navy-fill)" : "var(--surface)",
                     color: on ? "#fff" : "var(--navy)", fontWeight: 700, fontSize: 15, cursor: "pointer", fontFamily: "inherit", padding: 0 }}>
                   {kg}
                 </button>
@@ -739,7 +739,7 @@ const NEXT_EFFORT: Record<SetEffort | "none", SetEffort | null> = { none: "hard"
 const EFFORT_LOOK: Record<SetEffort, { style: CSSProperties; word: string; icon: ReactNode }> = {
   hard: { style: { background: "#D96B29", borderColor: "#D96B29", color: "#fff" }, word: "#D96B29", icon: <IconFlame size={20} /> },
   failed: { style: { background: "#B0401D", borderColor: "#B0401D", color: "#fff" }, word: "#B0401D", icon: <IconX size={18} /> },
-  easy: { style: { background: "#fff", borderColor: "var(--check-line)", color: "var(--muted)" }, word: "var(--muted)", icon: <IconSmile size={20} /> },
+  easy: { style: { background: "var(--surface)", borderColor: "var(--check-line)", color: "var(--muted)" }, word: "var(--muted)", icon: <IconSmile size={20} /> },
 };
 const LONG_PRESS_MS = 500;
 

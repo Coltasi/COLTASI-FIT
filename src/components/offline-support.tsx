@@ -58,7 +58,7 @@ export function OfflineSupport() {
         top: 0,
         zIndex: 50,
         padding: "calc(env(safe-area-inset-top) + 8px) 16px 8px",
-        background: "var(--navy, #153261)",
+        background: "var(--navy-fill, #153261)",
         color: "#fff",
         fontSize: 15,
         fontWeight: 600,
