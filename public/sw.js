@@ -247,6 +247,7 @@ self.addEventListener("fetch", (event) => {
 });
 
 // Push reminders (daily sleep log, weekly weigh-in). Payload: {title, body, url, tag}.
+// No icon: Android already shows the app icon on the left; an icon here adds a second, framed bird on the right.
 self.addEventListener("push", (event) => {
   let data = {};
   try {
@@ -255,7 +256,6 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(data.title || "Coltasi Fit", {
       body: data.body || "",
-      icon: "/icons/icon-192.png",
       tag: data.tag,
       data: { url: data.url || "/" },
     })
