@@ -2,7 +2,7 @@ import Link from "next/link";
 import { CoachMark } from "@/components/ui";
 import { IconChevron } from "@/components/icons";
 
-const GOOD = "#4fc59f", BAD = "#f08a7a", EMPTY = "rgba(255,255,255,.2)";
+const GOOD = "#4fc59f", BAD = "#f08a7a", STEP_UP = "var(--lagoon)", STEP_DOWN = "var(--ember)", EMPTY = "rgba(255,255,255,.2)";
 
 export type DayVal = { d: string; v: number | null; future: boolean };
 export type LiftTile = "up" | "hold" | "down";
@@ -47,11 +47,11 @@ export function CoachReadVisual({ punch, weight, lifts, workouts, sleep, steps, 
       <Line href="/progress/habits?tab=sleep" label="Sleep" value={aSleep != null ? `${aSleep.toFixed(1)} h` : "–"} tone={aSleep == null ? null : aSleep >= 7}>
         {aSleep != null ? <Gauge value={aSleep} max={9} target={7} good={aSleep >= 7} /> : <Muted>Log your sleep</Muted>}
       </Line>
-      <Line href="/progress/habits?tab=steps" label="Steps" value={aSteps != null ? `${(Math.round(aSteps / 100) / 10).toFixed(1)}k` : "–"} tone={aSteps == null ? null : aSteps >= 10000}>
+      <Line href="/progress/habits?tab=steps" label="Steps" value={aSteps != null ? `${(Math.round(aSteps / 100) / 10).toFixed(1)}k` : "–"} tone={aSteps == null ? null : aSteps >= 10000} colors={[STEP_UP, STEP_DOWN]}>
         {stepVals.length ? (
           <span style={{ display: "flex", gap: 5, alignItems: "flex-end", height: 24 }} aria-hidden>
             {steps.map((x) => (
-              <span key={x.d} style={{ width: 12, flexShrink: 0, borderRadius: 3, height: x.v == null ? 4 : `${Math.max(18, (x.v / stepTop) * 100)}%`, background: x.v == null ? EMPTY : x.v >= 10000 ? GOOD : BAD }} />
+              <span key={x.d} style={{ width: 12, flexShrink: 0, borderRadius: 3, height: x.v == null ? 4 : `${Math.max(18, (x.v / stepTop) * 100)}%`, background: x.v == null ? EMPTY : x.v >= 10000 ? STEP_UP : STEP_DOWN }} />
             ))}
           </span>
         ) : <Muted>Log your steps</Muted>}
@@ -76,12 +76,12 @@ export function CoachReadVisual({ punch, weight, lifts, workouts, sleep, steps, 
   );
 }
 
-function Line({ href, label, value, tone, children }: { href: RowHref; label: string; value: string; tone: boolean | null | undefined; children: React.ReactNode }) {
+function Line({ href, label, value, tone, colors = [GOOD, BAD], children }: { href: RowHref; label: string; value: string; tone: boolean | null | undefined; colors?: [string, string]; children: React.ReactNode }) {
   return (
     <Link prefetch={false} href={href as never} className="cline">
       <span className="cl-l">{label}</span>
       <span className="cl-v">{children}</span>
-      <span className="num cl-n" style={{ color: tone == null ? "#fff" : tone ? GOOD : BAD }}>{value}</span>
+      <span className="num cl-n" style={{ color: tone == null ? "#fff" : tone ? colors[0] : colors[1] }}>{value}</span>
       <IconChevron size={18} stroke="var(--on-navy-muted)" className="cl-c" />
     </Link>
   );

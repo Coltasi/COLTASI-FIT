@@ -12,6 +12,8 @@ type RangeKey = (typeof RANGES)[number]["k"];
 const TABS: { k: HabitKey; l: string }[] = [{ k: "sleep", l: "Sleep" }, { k: "steps", l: "Steps" }, { k: "food", l: "Food" }];
 const STORE_KEY = "coltasi.habits.tab";
 const SLEEP_H = 7, STEPS = 10000;
+/** Hit / missed colours. Steps use brand blue (10k+) and orange (under); sleep and food stay green / red. */
+const toneFor = (k: HabitKey) => (k === "steps" ? { good: "var(--kingfisher)", bad: "var(--ember)", goodText: "var(--kingfisher-text)", badText: "var(--ember-text)" } : { good: "var(--jade)", bad: "var(--crimson)", goodText: "var(--jade)", badText: "var(--crimson)" });
 
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 const n0 = (v: number) => Math.round(v).toLocaleString("en-US");
@@ -75,6 +77,7 @@ export function HabitsChart({ data, lastDay, kcalTarget, proteinTarget, initialT
   const line = tab === "sleep" ? SLEEP_H : tab === "steps" ? STEPS : kcalTarget;
   const top = Math.max(line ?? 0, ...rows.map((d) => d.value), tab === "sleep" ? 9 : 0) * 1.08 || 1;
 
+  const tone = toneFor(tab);
   const fmt = (v: number) => (tab === "sleep" ? h1(v) : n0(v));
   const avgProtein = tab === "food" ? mean(rows.map((d) => d.protein ?? 0)) : null;
   const goalText = tab === "sleep" ? `nights at ${SLEEP_H} h or more` : tab === "steps" ? "days at 10,000 or more" : "days on calorie target";
@@ -101,7 +104,7 @@ export function HabitsChart({ data, lastDay, kcalTarget, proteinTarget, initialT
 
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
         <div className="stat">
-          <b style={{ color: avgGood == null ? undefined : avgGood ? "var(--jade)" : "var(--crimson)" }}>{avg == null ? "–" : fmt(avg)}</b>
+          <b style={{ color: avgGood == null ? undefined : avgGood ? tone.goodText : tone.badText }}>{avg == null ? "–" : fmt(avg)}</b>
           <span>{avgLabel}{avg != null && avgPrev != null ? `, ${avg >= avgPrev ? "up" : "down"} from ${fmt(avgPrev)}` : ""}</span>
         </div>
         {tab === "food" ? (
@@ -120,12 +123,12 @@ export function HabitsChart({ data, lastDay, kcalTarget, proteinTarget, initialT
 
       {rows.length ? (
         <div style={{ position: "relative", height: 96 }} role="img"
-          aria-label={`${TABS.find((t) => t.k === tab)!.l} ${weekly ? "per week on average" : "per day"} since ${fmtShort(from)}. Dashed line is ${lineText}. Green hit it, red didn't.`}>
+          aria-label={`${TABS.find((t) => t.k === tab)!.l} ${weekly ? "per week on average" : "per day"} since ${fmtShort(from)}. Dashed line is ${lineText}. ${tab === "steps" ? "Blue hit it, orange didn't." : "Green hit it, red didn't."}`}>
           {line ? <div style={{ position: "absolute", left: 0, right: 0, bottom: `${(line / top) * 100}%`, borderTop: "1.5px dashed var(--mist)" }} /> : null}
           <div style={{ display: "grid", gridTemplateColumns: `repeat(${bars.length}, minmax(0,1fr))`, gap: bars.length > 20 ? 3 : 6, alignItems: "end", height: "100%" }}>
             {bars.map((b) => (
               <div key={b.key} style={{ height: b.v ? `${Math.max(4, (b.v / top) * 100)}%` : 3, borderRadius: 3,
-                background: b.v == null ? "var(--line-soft)" : b.ok == null ? "var(--kingfisher)" : b.ok ? "var(--jade)" : "var(--crimson)" }} />
+                background: b.v == null ? "var(--line-soft)" : b.ok == null ? "var(--kingfisher)" : b.ok ? tone.good : tone.bad }} />
             ))}
           </div>
         </div>
