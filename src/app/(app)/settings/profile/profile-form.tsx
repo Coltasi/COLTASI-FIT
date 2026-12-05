@@ -119,7 +119,7 @@ export function ProfileForm({ profile: p, scan }: { profile: Profile; scan: Late
       <div className="card" style={{ padding: 16, display: "grid", gap: 14 }}>
         <p className="ln" style={{ fontSize: 17 }}>Energy</p>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 10 }}>
-          <Field label="Daily burn from your watch (kcal)" name="burn_kcal" value={p.burn_kcal} inputMode="numeric" placeholder="e.g. 2500" hint="Your Garmin's average daily calories. Food uses this as what you burn." />
+          <Field label="Daily burn from your watch (kcal)" name="burn_kcal" value={p.burn_kcal} inputMode="numeric" placeholder="e.g. 2500" hint="Your Garmin's average daily calories. Food uses this as what you burn. Fills in on its own if you connect Garmin in Settings." />
           {p.burn_kcal != null ? <input type="hidden" name="had_burn" value="1" /> : null}
           <Field label="TDEE (kcal)" name="tdee_kcal" value={p.tdee_kcal} inputMode="numeric" />
           <Field label="Target (kcal)" name="target_kcal" value={p.target_kcal} inputMode="numeric" />

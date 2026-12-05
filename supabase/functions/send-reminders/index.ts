@@ -118,8 +118,9 @@ Deno.serve(async (req) => {
           const { data } = await admin.from("mind_evenings").select("day").eq("user_id", p.id).eq("day", date).maybeSingle();
           if (data) continue;
         } else if (kind === "sleep") {
-          const { data } = await admin.from("sleep_logs").select("id").eq("user_id", p.id).eq("night_of", addDays(date, -1)).maybeSingle();
-          if (data) continue;
+          // Garmin fills in hours on its own, so a Garmin-only row still gets the reminder (for how you woke up).
+          const { data } = await admin.from("sleep_logs").select("id, source, wake_feeling").eq("user_id", p.id).eq("night_of", addDays(date, -1)).maybeSingle();
+          if (data && (data.source !== "garmin" || data.wake_feeling)) continue;
         } else {
           const [w, s] = await Promise.all([
             admin.from("weigh_ins").select("id").eq("user_id", p.id).eq("measured_on", date).limit(1),

@@ -10,10 +10,11 @@ import { fmtShort } from "@/lib/dates";
 
 export default async function SettingsPage() {
   const { supabase, user, profile, units, today } = await getContext();
-  const [{ data: hh }, { data: members }, breaks] = await Promise.all([
+  const [{ data: hh }, { data: members }, breaks, { data: garmin }] = await Promise.all([
     profile.household_id ? supabase.from("households").select("name, invite_code").eq("id", profile.household_id).single() : Promise.resolve({ data: null }),
     supabase.from("profiles").select("id, display_name").neq("id", user.id),
     getBreaks(supabase),
+    supabase.from("garmin_links").select("last_sync_at").eq("user_id", user.id).maybeSingle(),
   ]);
   const upcoming = breaks.filter((b) => b.end_date >= today);
   const breakLine = upcoming.length
@@ -31,6 +32,7 @@ export default async function SettingsPage() {
         <NavRow href="/settings/profile" title="Profile & goals"
           sub={[phase, profile.target_kcal ? `${profile.target_kcal.toLocaleString("en-US")} kcal target` : null, profile.burn_kcal ? `burn ${profile.burn_kcal.toLocaleString("en-US")}` : null].filter(Boolean).join(" · ") || name} />
         <NavRow href="/settings/breaks" title="Holiday mode" sub={breakLine} />
+        <NavRow href="/settings/garmin" title="Garmin" sub={garmin ? "Connected: steps, sleep and calories sync hourly" : "Optional: pull in steps, sleep and calories"} />
       </div>
 
       <div className="card clip">
