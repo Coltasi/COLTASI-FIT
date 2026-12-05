@@ -1,3 +1,4 @@
+import { SKIP_DAY_LABEL, isPlanned, isSkipReason, type DayOff } from "./skip-day";
 import { fmtMDY } from "@/lib/dates";
 import { getContext, getProgram, type Supa } from "@/lib/data";
 import { daysBetween } from "@/lib/dates";
@@ -104,6 +105,8 @@ export type Signals = {
   drinks?: { lastNight: number; sleepAfter: number | null; sleepOther: number | null; nights30: number } | null;
   /** From the Mind tab: check-in scores and new supplements. Never notes or medication. */
   mind?: MindSignal | null;
+  /** Days not lifted from Train in the last 14 days (rest day, other sport, or a skip), newest first, with reason and note. */
+  dayOff?: DayOff[];
 };
 
 /** A day with this many calories logged counts as fully logged (same bar as the Food page). */
@@ -143,8 +146,14 @@ export async function gatherSignals(supabase: Supa, kind: ReadKind, sourceId?: s
       .range(a, b)
       .overrideTypes<HistoryRow[], { merge: false }>()),
   ]);
-  // Mind check-ins (scores only). Missing table or no data: the Coach just goes without.
-  const mind = await mindSignal(supabase, today).catch(() => null);
+  // Mind check-ins (scores only) and skipped days, in parallel. Missing table or no data: the Coach just goes without.
+  const [mind, { data: offRows }] = await Promise.all([
+    mindSignal(supabase, today).catch(() => null),
+    supabase.from("skipped_days").select("day, day_name, reason, note").gte("day", daysAgo(today, 14)).order("day", { ascending: false }),
+  ]);
+  const dayOff: DayOff[] = ((offRows ?? []) as { day: string; day_name: string | null; reason: string; note: string | null }[])
+    .filter((r) => isSkipReason(r.reason))
+    .map((r) => ({ date: r.day, day: r.day_name, reason: r.reason as DayOff["reason"], note: r.note }));
 
   // On a break you only have the travel bells, so the Coach never suggests going heavier than 12 kg.
   const onBreak = await getActiveBreak(supabase, today);
@@ -340,7 +349,7 @@ export async function gatherSignals(supabase: Supa, kind: ReadKind, sourceId?: s
     weight = { lines, latestKg: pts[0]?.weight_kg ?? null, rateKgWeek: rate == null ? null : r1(rate), targetKgWeek: target, behind };
   }
 
-  return { kind, today, sessionTitle, liftsFor, lifts, skipped, checkIn, splitDue: onBreak ? [] : due.slice(0, 4), sleep, weight, fuel, drinks, holiday: !!onBreak, mind };
+  return { kind, today, sessionTitle, liftsFor, lifts, skipped, checkIn, splitDue: onBreak ? [] : due.slice(0, 4), sleep, weight, fuel, drinks, holiday: !!onBreak, mind, dayOff };
 }
 
 export type Read = { headline: string; next_session: string | null; recovery: string | null; weight: string | null };
@@ -374,6 +383,26 @@ function painLine(ci: Signals["checkIn"]): string | null {
 /** When a Mind check-in suggests the person may be thinking about harming themselves: no coaching, just this. */
 export const SUPPORT_LINE = "Rough stretch. Please talk to someone you trust today, or call 024 (Spain) or 988 (US). That matters more than any lift.";
 
+/** Skipped lifting days: praise coming back, and one practical fix when the same reason keeps coming up. */
+function dayOffLine(s: Signals): string | null {
+  // Rest days and other sports are planned, not missed: only real skips count here.
+  const off = (s.dayOff ?? []).filter((d) => !isPlanned(d.reason));
+  if (!off.length) return null;
+  const count = new Map<string, number>();
+  for (const d of off) count.set(d.reason, (count.get(d.reason) ?? 0) + 1);
+  const [top, n] = [...count].sort((a, b) => b[1] - a[1])[0];
+  if (n >= 3) {
+    if (top === "time") return `${n} days skipped for no time in two weeks. On busy days, do the short kettlebell session instead of skipping.`;
+    if (top === "sore") return `${n} days skipped for soreness or pain in two weeks. Worth getting it looked at by a physio.`;
+    if (top === "tired") return `${n} days skipped for being tired in two weeks. Sleep is the fix: get to bed earlier this week.`;
+    if (top === "sick") return `${n} sick days in two weeks. Rest fully, and see a doctor if it isn't lifting.`;
+    return `${off.length} days skipped in two weeks. No guilt. Just start the next one.`;
+  }
+  const last = off[0];
+  if (s.kind === "session" && daysAgo(s.today, 3) <= last.date) return `Back after skipping ${last.day ?? "a day"}. That's how it's done.`;
+  return null;
+}
+
 /** Two short coach-voice sentences reacting to the session, built in code. */
 function ruleNote(s: Signals, up: LiftSignal[], stalled: LiftSignal[]): string | null {
   if (s.mind?.support) return SUPPORT_LINE;
@@ -383,6 +412,8 @@ function ruleNote(s: Signals, up: LiftSignal[], stalled: LiftSignal[]): string |
     if (s.checkIn?.feel === "sick") bits.push("Rest today, or keep it very light. Don't chase weights until you're over it.");
     const pain = painLine(s.checkIn);
     if (pain) bits.push(pain);
+    const off = dayOffLine(s);
+    if (off) bits.push(off);
     return bits.length ? bits.slice(0, 2).join(" ") : null;
   }
   const { heavier, lighter } = moves(s);
@@ -405,6 +436,8 @@ function ruleNote(s: Signals, up: LiftSignal[], stalled: LiftSignal[]): string |
   else if (stalled.length && !lowMind) first.push(`${stalled[0].name} has been stuck a while. Lock in, let's break through it.`);
   if (first.length < 2 && s.fuel?.wellUnder && s.fuel.avgKcal && s.fuel.targetKcal)
     first.push(`You've averaged ${s.fuel.avgKcal.toLocaleString("en-US")} kcal against ${s.fuel.targetKcal.toLocaleString("en-US")}. That far under can cost muscle: eat closer to target, especially on training days.`);
+  const off = dayOffLine(s);
+  if (first.length < 2 && off) first.push(off);
   const sk = s.skipped ?? [];
   if (first.length < 2 && sk.length) first.push(sk.length === 1
     ? `You skipped ${sk[0].lift} (${sk[0].reason}). I'll remind you to fit it in this week.`
@@ -462,6 +495,7 @@ async function polish(s: Signals, base: Read): Promise<{ read: Read; model: stri
     liftCalls: s.lifts.map((l) => ({ lift: l.name, call: l.call, instruction: l.line })),
     ...(s.kind === "session" ? moves(s) : {}),
     skipped: s.skipped ?? [],
+    daysSkipped: (s.dayOff ?? []).map((d) => ({ date: d.date, workout: d.day, reason: SKIP_DAY_LABEL[d.reason], note: d.note })),
     checkIn: s.checkIn ? { feel: s.checkIn.feel ? FEEL_LABEL[s.checkIn.feel] : null, pains: s.checkIn.pains, note: s.checkIn.note, painRepeats: s.checkIn.repeats } : null,
     nextUp: nextUpLine(s),
     sleep: { call: s.sleep.call, reasons: s.sleep.reasons, advice: s.sleep.line },
@@ -479,6 +513,7 @@ async function polish(s: Signals, base: Read): Promise<{ read: Read; model: stri
       "You are the coach in a personal training app, talking to one person you train. Encouraging, warm, direct and human, like a good personal trainer who believes in them: praise real wins, varying the wording every time (\"Nice work\", \"Well done\", \"Strong work\", \"Big win\", \"Nailed it\", \"That's how it's done\"; say \"Great work\" rarely, at most once in a read), fire them up (\"Lock in\", \"You've got this\"), push when it's earned (\"Come on, you can do better\"), and check in when something looks off. " +
       "If something slipped (a lighter lift, a skipped lift, a missed day), never guilt them: tell them they can get back on track and to just start now. " +
       "Tie praise to something they actually did, and don't use the same rally phrase twice in one read. " +
+      "`daysSkipped` is days in the last two weeks they didn't lift, with the reason and their own note. \"Rest day\" is a planned rest and \"Other sport\" is another activity like mountain biking: neither is a skip, never treat them as missed; an other-sport day is active recovery worth a quick nod, and it may explain tired legs the next day. For real skips, never guilt them. If this read is a workout after a skip, praise them for coming back. Respond to anything specific in a note. If the same reason shows up 3 or more times, suggest one practical fix: a short kettlebell session on days with no time, an earlier night if tired, a physio for pain, a doctor if sick that isn't lifting. " +
       "If `skipped` has lifts, say briefly that you'll remind them to come back to it (if sore, tell them to let it recover first). " +
       "`checkIn` is what they told you at the end of this workout or in this morning's check-in (how they felt, any pain, a note). If they are sick, put rest first and don't talk about weight. If they were sick or low on energy, acknowledge it warmly, praise them for showing up, and do NOT ask why a lift was lighter: you already know. If they flagged pain, name the area and tell them to go easy on it; if painRepeats shows 3 or more times in 30 days, suggest a physio or doctor. Never diagnose. Respond to anything specific in the note. " +
       "If `drinksLastNight` is set, mention once, without lecturing, that they trained after drinking, and if a lift is in `lighter` that the drinks likely explain it (so don't ask why). " +

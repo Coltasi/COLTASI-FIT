@@ -64,8 +64,8 @@ html[data-theme="dark"] {
   color-scheme: dark;
   --navy: #eef1f6;            /* navy text becomes light text */
   --navy-deep: #ffffff;
-  --navy-fill: #1f3b66;
-  --navy-2: #2b4b7d;
+  --navy-fill: #2a4f88;
+  --navy-2: #3a619d;
   --kingfisher-text: #5fc0dd;
   --ember: #ec8a57;
   --rust: #c4532c;

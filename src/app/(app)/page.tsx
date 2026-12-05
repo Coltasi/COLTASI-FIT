@@ -18,6 +18,7 @@ import { daysBetween } from "@/lib/dates";
 import { pepTalk } from "@/lib/pep";
 import { breakLabel } from "@/lib/breaks";
 import { getEnergy } from "@/lib/energy";
+import { dayOffStatus, type SkipDayReason } from "@/lib/skip-day";
 import { fmtShort, fmtMDY } from "@/lib/dates";
 
 
@@ -45,6 +46,7 @@ export default async function OverviewPage() {
     supabase.from("stack_items").select("id", { count: "exact", head: true }).is("stopped_on", null),
     supabase.from("stack_ticks").select("item_id", { count: "exact", head: true }).eq("day", today),
     supabase.from("mind_evenings").select(EVENING_COLS).gt("day", addDays(today, -7)).lte("day", today),
+    supabase.from("skipped_days").select("day_name, reason").eq("day", today).maybeSingle(),
   ]);
   const [week, { data: read }, { data: sleeps }, { data: weekSessions }, owedAll, { data: calRows }, { data: foodRows }] = await Promise.all([
     getWeekState(supabase, today, programP),
@@ -57,7 +59,8 @@ export default async function OverviewPage() {
   ]);
   const [{ data: stepToday }, energy] = await stepsP;
   const [{ data: recentFood }, { data: lastDrink }, { data: firstFood }, { data: lastScan }, { data: lastWeigh }] = await pepP;
-  const [{ data: mindToday }, { count: stackCount }, { count: tickCount }, { data: eveRows }] = await mindP;
+  const [{ data: mindToday }, { count: stackCount }, { count: tickCount }, { data: eveRows }, { data: skipRow }] = await mindP;
+  const skip = skipRow as { day_name: string | null; reason: SkipDayReason } | null;
   // Evening check-in shows on Today from 17:00 local, and stays for the evening so the Coach's reply shows too.
   const evenings = (eveRows ?? []) as EveningRow[];
   const eveToday = evenings.find((e) => e.day === today) ?? null;
@@ -126,6 +129,7 @@ export default async function OverviewPage() {
     bodyFat: { now: scan?.body_fat_pct == null ? null : Number(scan.body_fat_pct), goal: profile.goal_body_fat_pct == null ? null : Number(profile.goal_body_fat_pct) },
     weight: { now: nowKg, goal: profile.goal_weight_kg == null ? null : Number(profile.goal_weight_kg) },
     holiday: brk ? { target: brk.workouts_per_week, done: week.breakDone, lastDay: brk.end_date === today } : null,
+    skippedToday: skip ? { reason: skip.reason, day: skip.day_name } : null,
   });
 
   // On a break the calorie target is maintenance (TDEE). Protein stays the same.
@@ -144,7 +148,9 @@ export default async function OverviewPage() {
   const checkLeft = checkParts.filter((c) => !c.done).map((c) => c.label);
   // One line from the Coach: the punch from the latest read, else the first pep line.
   const punchSig = (latest?.signals as { punch?: string | null } | null)?.punch;
-  const coachLine = punchSig ?? pep[0];
+  // A skip today speaks first: the latest read was written before it.
+  const skippedNow = !!skip && !week.inProgress && !doneToday;
+  const coachLine = skippedNow ? pep[0] : punchSig ?? pep[0];
   const DAYNAME = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   const cardTitle = week.inProgress ? week.inProgress.title : doneToday ? doneToday[doneToday.length - 1].title : day ? day.name : "Rest and recover";
   const cardSub = day && !week.inProgress && !doneToday ? `${day.exercises.length} lifts` : null;
@@ -165,7 +171,7 @@ export default async function OverviewPage() {
 
   const lastScanDay = scan?.scanned_on ? fmtShort(scan.scanned_on) : "";
   const allCheck = checkLeft.filter((c) => c !== "weigh-in").length === 0;
-  const sessionLabel = week.inProgress ? "In progress" : doneToday ? "Done today ✓" : day ? `Session ${Math.min(weekCount + 1, 7)} of ${brk ? brk.workouts_per_week : 5}${cardSub ? ` · ${cardSub}` : ""}` : "Rest day";
+  const sessionLabel = week.inProgress ? "In progress" : doneToday ? "Done today ✓" : skippedNow ? dayOffStatus(skip!.reason) : day ? `Session ${Math.min(weekCount + 1, 7)} of ${brk ? brk.workouts_per_week : 5}${cardSub ? ` · ${cardSub}` : ""}` : "Rest day";
   const sessionBtn = week.inProgress ? (
     <Link prefetch={false} href={`/train/session/${week.inProgress.id}`} className="btn" style={{ height: 48, width: "auto", flexShrink: 0, padding: "0 18px", boxShadow: "none" }}>Resume</Link>
   ) : doneToday ? (

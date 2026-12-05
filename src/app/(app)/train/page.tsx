@@ -11,6 +11,8 @@ import { StartForm } from "./start-form";
 import { WeekPlan } from "./week-plan";
 import { WorkoutOptions } from "./session/[id]/workout-options";
 import { dayColor } from "@/lib/day-colors";
+import { SkipDayButton, SkippedToday } from "./skip-day";
+import type { SkipDayReason } from "@/lib/skip-day";
 
 export default async function TrainPage({ searchParams }: PageProps<"/train">) {
   const sp = await searchParams;
@@ -19,6 +21,8 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
   // Not tied to which day is picked, so these start now instead of waiting for the first batch.
   const finishersP = getFinishers(supabase);
   const readsP = supabase.from("coach_reads").select("signals").not("signals", "is", null).order("created_at", { ascending: false }).limit(15);
+  // Today's skip, if any (Skip today on this page). Missing table or no row: just no skip.
+  const skipP = supabase.from("skipped_days").select("day_name, reason, note").eq("day", today).maybeSingle();
   const [program, week, { data: weekRows }] = await Promise.all([
     programP,
     getWeekState(supabase, today, programP),
@@ -28,14 +32,16 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
   const weekDone = (weekRows ?? []) as { id: string; title: string; kind: string; session_date: string }[];
   const chosenId = typeof sp.day === "string" ? sp.day : undefined;
   const day = program.find((d) => d.id === chosenId) ?? week.nextDay;
-  const [last, finishers, { data: lastOfDay }, { data: reads }] = await Promise.all([
+  const [last, finishers, { data: lastOfDay }, { data: reads }, { data: skipRow }] = await Promise.all([
     getLastTimes(supabase, day ? day.exercises.map((e) => e.exercise_id) : []),
     finishersP,
     day
       ? supabase.from("sessions").select("session_date").eq("day_id", day.id).eq("status", "done").order("session_date", { ascending: false }).limit(1)
       : Promise.resolve({ data: null }),
     readsP,
+    skipP,
   ]);
+  const skip = skipRow as { day_name: string | null; reason: SkipDayReason; note: string | null } | null;
   // The Coach's latest call per lift, shown next to the plan so a changed prescription is never a surprise.
   const calls = new Map<string, LiftSignal>();
   for (const r of (reads ?? []) as { signals: { lifts?: LiftSignal[] } | null }[]) for (const l of r.signals?.lifts ?? []) {
@@ -44,6 +50,8 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
   }
   const totalSets = day ? day.exercises.reduce((s, e) => s + e.target_sets, 0) : 0;
   const suggested = !!day && day.id === week.nextDay?.id;
+  // Skip is offered for the next workout in the rotation, before anything is started or done today.
+  const canSkip = !skip && !week.inProgress && !week.doneToday.length && suggested && !!day;
 
   // "This week" follows the workout picked with Change. A picked Kettlebell day, or a Split day already
   // done this week, has no to-do tile of its own, so it gets one.
@@ -92,6 +100,8 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
           </div>
         </section>
       ) : null}
+
+      {skip ? <SkippedToday dayName={skip.day_name} reason={skip.reason} note={skip.note} /> : null}
 
       <WeekPlan
         count={week.doneThisWeek}
@@ -156,6 +166,8 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
       ) : (
         <p className="cap">No program found.</p>
       )}
+
+      {canSkip ? <SkipDayButton dayId={day!.id} dayName={day!.name} /> : null}
 
       {!week.inProgress ? (
         <section style={{ display: "flex", flexDirection: "column", gap: 10 }} aria-label="Something different">

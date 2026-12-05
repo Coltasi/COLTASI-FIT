@@ -7,6 +7,7 @@
  */
 import { w, unit, type Units } from "./units";
 import { praise } from "./praise";
+import type { SkipDayReason } from "./skip-day";
 
 export type PepInput = {
   today: string;
@@ -27,6 +28,8 @@ export type PepInput = {
   weight: { now: number | null; goal: number | null };
   /** Holiday mode: workouts done this week toward your break target, and whether today is its last day. */
   holiday?: { target: number; done: number; lastDay: boolean } | null;
+  /** Not lifting today (rest day, other sport, or a skip), set from Train. The same workout stays next. */
+  skippedToday?: { reason: SkipDayReason; day: string | null } | null;
 };
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
@@ -51,6 +54,20 @@ function holidayLine(p: PepInput, h: NonNullable<PepInput["holiday"]>): string {
 function mainLine(p: PepInput): string {
   if (p.holiday && !p.inProgressTitle) return holidayLine(p, p.holiday);
   if (p.inProgressTitle) return pick(p.today, [`Lock in. Finish ${p.inProgressTitle} strong.`, `You're in it. Finish ${p.inProgressTitle} strong.`]);
+
+  if (p.skippedToday && !p.doneTodayTitle) {
+    const next = p.skippedToday.day ?? "Your next workout";
+    switch (p.skippedToday.reason) {
+      case "rest": return pick(p.today, [`Rest day. Recovery is where the muscle gets built. ${next} next.`, `Rest day, earned. ${next} is next. Lock it in.`]);
+      case "sport": return pick(p.today, [`Active day. That counts. ${next} stays next.`, `Out riding? Love it. ${next} stays next.`]);
+      case "sick": return `Rest and get better. ${next} will be waiting.`;
+      case "sore": return `Let it settle today. ${next} stays next when you're ready.`;
+      case "tired": return `Sleep is training too. Early night, then ${next}.`;
+      case "time": return `Busy day, no guilt. ${next} is next. Lock it in tomorrow.`;
+      case "travel": return `Travel day. ${next} stays next. Even a short session counts when you can.`;
+      default: return `Day off noted. ${next} stays next. You've got this.`;
+    }
+  }
 
   if (p.doneTodayTitle) {
     if (p.workoutsThisWeek >= 3) return `That's ${p.workoutsThisWeek} workouts this week. ${praise(p.today + "week")}.`;
