@@ -10,13 +10,15 @@ export type LiftTile = "up" | "hold" | "down";
 export type RowHref = "/progress/body" | "/progress/lifting" | "/train/history" | "/progress/habits" | "/progress/habits?tab=sleep" | "/progress/habits?tab=steps" | "/mind" | "/food?view=week";
 
 /** Progress: the Coach's week as one punchy line, then one tappable row per area (picture + number), then the next move. */
-export function CoachReadVisual({ punch, weight, lifts, workouts, sleep, steps, mood, food, next }: {
+export function CoachReadVisual({ punch, body, lifts, workouts, sleep, steps, mood, food, next }: {
   punch: string;
-  weight: { pts: number[]; label: string; good: boolean | null } | null;
+  /** Latest scan's body fat, coloured by direction since the scan before; muscle change in words. */
+  body: { fat: number | null; fatDown: boolean | null; muscle: "up" | "holding" | "down" | null } | null;
   lifts: LiftTile[];
   workouts: { done: number; of: number; good: boolean };
   sleep: DayVal[]; steps: DayVal[]; mood: DayVal[];
-  food: { hit: number; of: number } | null;
+  /** Per finished day this week: protein hit or not (null = not a full day). Avg kcal against the target. */
+  food: { protein: (boolean | null)[]; avgKcal: number | null; targetKcal: number | null };
   next: { text: string } | null;
 }) {
   const ups = lifts.filter((l) => l === "up").length, downs = lifts.filter((l) => l === "down").length;
@@ -26,18 +28,20 @@ export function CoachReadVisual({ punch, weight, lifts, workouts, sleep, steps, 
   const stepVals = steps.filter((x) => x.v != null).map((x) => x.v as number);
   const aSleep = avg(sleepVals), aMood = avg(moodVals), aSteps = avg(stepVals);
   const stepTop = Math.max(10000, ...stepVals);
-  const foodGood = food && food.of ? food.hit >= Math.ceil(food.of * 0.7) : null;
+  // Calories are good inside 85–105% of the target: well under costs muscle, over stalls the cut.
+  const kcalGood = food.avgKcal != null && food.targetKcal ? food.avgKcal >= food.targetKcal * 0.85 && food.avgKcal <= food.targetKcal * 1.05 : null;
 
   return (
     <section className="feature clines" aria-label="Coach this week" style={{ padding: 20, gap: 0, borderRadius: 20 }}>
       <p className="eyebrow" style={{ display: "flex", alignItems: "center", gap: 8 }}><CoachMark size={22} />Coach · this week</p>
       <p className="disp" style={{ fontSize: 28, lineHeight: 1.15, fontWeight: 800, marginTop: 8, marginBottom: 12 }}>{punch}</p>
 
-      <Line href="/progress/body" label="Weight" value={weight?.label ?? "–"} tone={weight?.good}>
-        {weight && weight.pts.length > 1 ? <Spark pts={weight.pts} color={weight.good == null ? "#fff" : weight.good ? GOOD : BAD} /> : <Muted>Weigh in</Muted>}
-      </Line>
-      <Line href="/progress/lifting" label="Lifts" value={lifts.length ? (ups ? `↑ ${ups}` : downs ? `↓ ${downs}` : "=") : "–"} tone={lifts.length ? ups > 0 : null}>
-        <span style={{ fontSize: 16, fontWeight: 600 }}>{lifts.length ? (ups ? `${ups} going up` : downs ? `${downs} backing off` : "All the same") : <Muted>After your next workout</Muted>}</span>
+      <Line href="/progress/lifting" label="Lifts" value={lifts.length ? (ups ? `↑ ${ups}` : downs ? `↓ ${downs}` : "=") : "–"} tone={lifts.length ? (ups > 0 ? true : downs > 0 ? false : null) : null}>
+        {lifts.length ? (
+          <span style={{ display: "flex", gap: 5, alignItems: "center", flexWrap: "wrap" }} aria-label={`${ups} going up, ${downs} backing off`}>
+            {lifts.map((l, i) => <span key={i} style={{ width: 12, height: 12, flexShrink: 0, borderRadius: "50%", background: l === "up" ? GOOD : l === "down" ? BAD : EMPTY }} />)}
+          </span>
+        ) : <Muted>After your next workout</Muted>}
       </Line>
       <Line href="/train/history" label="Workouts" value={`${workouts.done} of ${workouts.of}`} tone={workouts.good}>
         <span style={{ display: "flex", gap: 5 }} aria-hidden>
@@ -47,11 +51,20 @@ export function CoachReadVisual({ punch, weight, lifts, workouts, sleep, steps, 
       <Line href="/progress/habits?tab=sleep" label="Sleep" value={aSleep != null ? `${aSleep.toFixed(1)} h` : "–"} tone={aSleep == null ? null : aSleep >= 7}>
         {aSleep != null ? <Gauge value={aSleep} max={9} target={7} good={aSleep >= 7} /> : <Muted>Log your sleep</Muted>}
       </Line>
+      <Line href="/food?view=week" label="Food" value={food.avgKcal != null ? `${(Math.round(food.avgKcal / 100) / 10).toFixed(1)}k` : "–"} tone={kcalGood}>
+        {food.protein.some((x) => x != null) ? (
+          <span style={{ display: "flex", gap: 5, alignItems: "center" }} aria-label={`Protein hit on ${food.protein.filter((x) => x).length} of ${food.protein.filter((x) => x != null).length} days`}>
+            {food.protein.map((x, i) => (
+              <span key={i} style={{ width: 12, height: 12, flexShrink: 0, borderRadius: "50%", background: x == null ? "transparent" : x ? GOOD : BAD, boxShadow: x == null ? "inset 0 0 0 1.5px rgba(255,255,255,.3)" : "none" }} />
+            ))}
+          </span>
+        ) : <Muted>Log full days</Muted>}
+      </Line>
       <Line href="/progress/habits?tab=steps" label="Steps" value={aSteps != null ? `${(Math.round(aSteps / 100) / 10).toFixed(1)}k` : "–"} tone={aSteps == null ? null : aSteps >= 10000} colors={[STEP_UP, STEP_DOWN]}>
         {stepVals.length ? (
-          <span style={{ display: "flex", gap: 5, alignItems: "flex-end", height: 24 }} aria-hidden>
+          <span style={{ display: "flex", gap: 4, alignItems: "flex-end", height: 24, paddingRight: 6 }} aria-hidden>
             {steps.map((x) => (
-              <span key={x.d} style={{ width: 12, flexShrink: 0, borderRadius: 3, height: x.v == null ? 4 : `${Math.max(18, (x.v / stepTop) * 100)}%`, background: x.v == null ? EMPTY : x.v >= 10000 ? STEP_UP : STEP_DOWN }} />
+              <span key={x.d} style={{ width: 10, flexShrink: 0, borderRadius: 3, height: x.v == null ? 4 : `${Math.max(18, (x.v / stepTop) * 100)}%`, background: x.v == null ? EMPTY : x.v >= 10000 ? STEP_UP : STEP_DOWN }} />
             ))}
           </span>
         ) : <Muted>Log your steps</Muted>}
@@ -63,13 +76,17 @@ export function CoachReadVisual({ punch, weight, lifts, workouts, sleep, steps, 
           ))}
         </span>
       </Line>
-      <Line href="/food?view=week" label="Food" value={foodGood == null ? "–" : foodGood ? "✓" : "✗"} tone={foodGood}>
-        <span style={{ fontSize: 16, fontWeight: 600 }}>{food && food.of ? `${food.hit} of ${food.of} days` : <Muted>Log full days</Muted>}</span>
+      <Line href="/progress/body" label="Body" value={body?.fat != null ? `${body.fat.toFixed(1)}%` : "–"} tone={body?.fatDown ?? null}>
+        {body?.muscle ? (
+          <span style={{ fontSize: 16, fontWeight: 700, color: body.muscle === "down" ? BAD : body.muscle === "up" ? GOOD : "#fff" }}>
+            {body.muscle === "up" ? "Muscle up" : body.muscle === "down" ? "Muscle down" : "Muscle holding"}
+          </span>
+        ) : <Muted>{body?.fat != null ? "Body fat" : "Log a Tanita scan"}</Muted>}
       </Line>
 
       {next ? (
         <Link prefetch={false} href="/coach" className="btn" style={{ marginTop: 18, justifyContent: "space-between", boxShadow: "none", height: "auto", minHeight: 54, padding: "14px 16px", textAlign: "left", lineHeight: 1.3 }}>
-          <span>Next: {next.text}</span><IconChevron stroke="currentColor" />
+          <span>Next: {next.text.replace(/ (kg|lb)\b/g, "\u00a0$1")}</span><IconChevron stroke="currentColor" />
         </Link>
       ) : null}
     </section>
@@ -98,17 +115,5 @@ function Gauge({ value, max, target, good }: { value: number; max: number; targe
         <span style={{ position: "absolute", left: `${(target / max) * 100}%`, top: -4, bottom: -4, width: 2, background: "#fff" }} />
       </span>
     </span>
-  );
-}
-
-function Spark({ pts, color }: { pts: number[]; color: string }) {
-  const W = 120, H = 28, min = Math.min(...pts), max = Math.max(...pts), span = max - min || 1;
-  const xy = pts.map((v, i) => [3 + (i * (W - 6)) / (pts.length - 1), 3 + ((max - v) / span) * (H - 6)]);
-  const last = xy[xy.length - 1];
-  return (
-    <svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" style={{ display: "block", maxWidth: W, overflow: "visible" }} aria-hidden>
-      <polyline points={xy.map((p) => p.join(",")).join(" ")} fill="none" stroke={color} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-      <circle cx={last[0]} cy={last[1]} r={3.5} fill={color} />
-    </svg>
   );
 }
