@@ -51,9 +51,9 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
   const kcalLeft = tK != null ? Math.round(tK - kcal) : null;
   // EU label order: fat, carbs, protein.
   const macros = [
-    { name: "Fat", eaten: fat, target: profile.fat_g ?? null, bg: "var(--cream)", fg: "var(--fat-fg)" },
-    { name: "Carbs", eaten: carbs, target: profile.carbs_g ?? null, bg: "var(--kingfisher)", fg: "#fff" },
-    { name: "Protein", eaten: protein, target: tP, bg: "var(--rust)", fg: "#fff" },
+    { name: "Fat", eaten: fat, target: profile.fat_g ?? null, bar: "#f2ebd7" },
+    { name: "Carbs", eaten: carbs, target: profile.carbs_g ?? null, bar: "var(--kingfisher)" },
+    { name: "Protein", eaten: protein, target: tP, bar: "var(--ember)" },
   ];
   const totals = new Map(dayTotals((week ?? []) as FoodRow[]).map((d) => [d.day, d]));
 
@@ -107,94 +107,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
   const dayTitle = day === today ? `Today, ${fmtShortDay(day)}` : day === yesterday ? `Yesterday, ${fmtShortDay(day)}` : fmtLong(day);
   const loggedKcal = Math.round(kcal).toLocaleString("en-US");
 
-  return (
-    <main className="screen" style={{ gap: 24 }}>
-      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-        <PageHeader
-          title="Food"
-          above={edit ? <span style={{ color: "var(--rust)", fontWeight: 700 }}>Editing</span> : undefined}
-        />
-        <DayNav day={day} today={today} min={min} edit={edit} label={dayTitle} />
-      </div>
-
-      {edit ? (
-        <>
-          <div style={{ background: "var(--tint-ember)", border: "1.5px solid var(--rust)", borderRadius: 14, padding: "12px 14px", display: "flex", gap: 10, alignItems: "center", color: "var(--rust)" }}>
-            <IconPen size={18} />
-            <p style={{ fontSize: 15, fontWeight: 600, margin: 0 }}>Change the name, numbers or day, or remove it.</p>
-          </div>
-          <EditFoods key={day + (focusId ?? "")} items={focusId ? items.filter((r) => r.id === focusId) : items} day={day} today={today} min={min} exitHref={viewHref} />
-        </>
-      ) : (
-      <>
-      {view === "week" ? (
-        <>
-          <Link prefetch={false} href={q({})} className="pill" style={{ alignSelf: "flex-start" }}><IconBack size={18} />Back to today</Link>
-          <section className="feature" aria-label="Trends" style={{ padding: 20, gap: 20, borderRadius: 20 }}>
-            <WeekView today={today} day={day} range={range} totals={totals} energy={energy} proteinTarget={tP} currentKg={currentKg} goalKg={profile.goal_weight_kg == null ? null : Number(profile.goal_weight_kg)} units={units} />
-          </section>
-        </>
-      ) : (
-      <>
-      <Link prefetch={false} href={`/food/add${day === today ? "" : `?day=${day}`}`} className="btn"
-        style={{ height: 60, borderRadius: 16, fontSize: 18, boxShadow: "0 6px 16px rgba(180,72,36,.28)" }}>
-        <IconPlus size={22} />Add food
-      </Link>
-
-      <section className="feature" aria-label="Calories and macros" style={{ padding: 20, gap: 16, borderRadius: 20 }}>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-          <div>
-            <p style={{ fontSize: 16, color: "var(--on-navy-muted)", fontWeight: 600 }}>Eaten</p>
-            <p className="num" style={{ fontSize: 36, fontWeight: 800, lineHeight: 1.1 }}>{loggedKcal}</p>
-            <p style={{ fontSize: 16, fontWeight: 600 }}>kcal</p>
-          </div>
-          <div>
-            <p style={{ fontSize: 16, color: "var(--on-navy-muted)", fontWeight: 600 }}>{kcalLeft != null && kcalLeft < 0 ? "Over" : "Left"}</p>
-            <p className="num" style={{ fontSize: 36, fontWeight: 800, lineHeight: 1.1, color: kcalLeft != null && kcalLeft < 0 ? BAD : undefined }}>{kcalLeft != null ? Math.abs(kcalLeft).toLocaleString("en-US") : "–"}</p>
-            <p style={{ fontSize: 16, fontWeight: 600 }}>{tK ? `of ${tK.toLocaleString("en-US")} kcal` : "Set a target in Settings"}</p>
-          </div>
-        </div>
-        {tK ? <Bar value={kcal} target={tK} color={kcal > tK ? BAD : "#fff"} /> : null}
-        <div style={{ display: "grid", gap: 8 }}>
-          {macros.map((m) => {
-            const left = m.target != null ? Math.round(m.target - m.eaten) : null;
-            // Protein is a floor: reaching it is a win, never "over".
-            const hit = m.name === "Protein" && left != null && left <= 0;
-            return (
-              <div key={m.name} style={{ background: hit ? "var(--jade)" : m.bg, color: hit ? "#fff" : m.fg, borderRadius: 12, padding: "12px 14px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, fontSize: 17, fontWeight: 700 }}>
-                <span>{m.name}</span>
-                {hit ? (
-                  <span className="num" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><IconCheck size={18} />Hit, {Math.round(m.eaten)} g</span>
-                ) : (
-                  <span className="num">{left == null ? `${Math.round(m.eaten)} g eaten` : left >= 0 ? `${left} g left` : `${Math.abs(left)} g over`}</span>
-                )}
-              </div>
-            );
-          })}
-        </div>
-        {coachLine ? (
-          <div style={{ background: "var(--bg)", color: "var(--navy)", borderRadius: 14, padding: "12px 14px", display: "flex", gap: 10, alignItems: "flex-start" }}>
-            <span style={{ color: "var(--rust)", flexShrink: 0, marginTop: 2 }}><IconCoach size={22} /></span>
-            <p style={{ fontSize: 16, fontWeight: 600, lineHeight: 1.45, margin: 0 }}>{coachLine}</p>
-          </div>
-        ) : null}
-        {brkDay ? <p style={{ fontSize: 15, color: "var(--on-navy-muted)" }}>Holiday mode: target is maintenance.</p> : null}
-      </section>
-
-      {check ? <MuscleCard c={check} units={units} weekLine={weekLine} weekHref={q({ view: "week" })} /> : (
-        <section className="card" aria-label="This week" style={{ padding: 16 }}>
-          <Link prefetch={false} href={q({ view: "week" })} className="navbtn">
-            <span style={{ flex: 1, minWidth: 0 }}>
-              <span className="t" style={{ display: "block" }}>This week</span>
-              <span className="s" style={{ display: "block" }}>{weekLine}</span>
-            </span>
-            <IconChevron className="chev" />
-          </Link>
-        </section>
-      )}
-
-
-      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+  const foodLog = (
         <details className="card" style={dropCard}>
           <summary style={dropSummary}>
             <span>
@@ -220,7 +133,8 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
             <p style={{ padding: "0 20px 20px", fontSize: 17, color: "var(--muted)", lineHeight: 1.5 }}>Add what you eat as you go. Saved shakes and repeat meals are one tap.</p>
           )}
         </details>
-
+  );
+  const burnDetails = (
         <details className="card" style={dropCard}>
           <summary style={dropSummary}>
             <span>
@@ -252,7 +166,97 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
             ) : null}
           </div>
         </details>
+  );
+
+  return (
+    <main className="screen" style={{ gap: 20 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <PageHeader
+          title="Food"
+          above={edit ? <span style={{ color: "var(--rust)", fontWeight: 700 }}>Editing</span> : undefined}
+        />
+        <DayNav day={day} today={today} min={min} edit={edit} label={dayTitle} />
       </div>
+
+      {edit ? (
+        <>
+          <div style={{ background: "var(--tint-ember)", border: "1.5px solid var(--rust)", borderRadius: 14, padding: "12px 14px", display: "flex", gap: 10, alignItems: "center", color: "var(--rust)" }}>
+            <IconPen size={18} />
+            <p style={{ fontSize: 15, fontWeight: 600, margin: 0 }}>Change the name, numbers or day, or remove it.</p>
+          </div>
+          <EditFoods key={day + (focusId ?? "")} items={focusId ? items.filter((r) => r.id === focusId) : items} day={day} today={today} min={min} exitHref={viewHref} />
+        </>
+      ) : (
+      <>
+      {view === "week" ? (
+        <>
+          <Link prefetch={false} href={q({})} className="pill" style={{ alignSelf: "flex-start" }}><IconBack size={18} />Back to today</Link>
+          <section className="feature" aria-label="Trends" style={{ padding: 20, gap: 20, borderRadius: 20 }}>
+            <WeekView today={today} day={day} range={range} totals={totals} energy={energy} proteinTarget={tP} currentKg={currentKg} goalKg={profile.goal_weight_kg == null ? null : Number(profile.goal_weight_kg)} units={units} />
+          </section>
+          {check ? <MuscleCard c={check} units={units} /> : null}
+          {burnDetails}
+        </>
+      ) : (
+      <>
+      <Link prefetch={false} href={`/food/add${day === today ? "" : `?day=${day}`}`} className="btn"
+        style={{ height: 60, borderRadius: 16, fontSize: 18, boxShadow: "0 6px 16px rgba(180,72,36,.28)" }}>
+        <IconPlus size={22} />Add food
+      </Link>
+
+      <section className="feature" aria-label="Calories and macros" style={{ padding: 18, gap: 14, borderRadius: 20 }}>
+        <div>
+          <p style={{ fontSize: 16, color: "var(--on-navy-muted)", fontWeight: 600 }}>{tK == null ? "Eaten" : kcalLeft! < 0 ? "Calories over" : "Calories left"}</p>
+          <p className="num" style={{ fontSize: 42, fontWeight: 800, lineHeight: 1.05, color: kcalLeft != null && kcalLeft < 0 ? BAD : undefined }}>
+            {tK == null ? loggedKcal : Math.abs(kcalLeft!).toLocaleString("en-US")}
+          </p>
+          <p style={{ fontSize: 16, color: "var(--on-navy-muted)", fontWeight: 600, marginTop: 2 }}>
+            {tK == null ? "kcal · set a target in Settings" : `${loggedKcal} eaten of ${tK.toLocaleString("en-US")}`}
+          </p>
+        </div>
+        {tK ? <Bar value={kcal} target={tK} color={kcal > tK ? BAD : "#fff"} /> : null}
+        <div style={{ display: "grid", gap: 12, paddingTop: 4 }}>
+          {macros.map((m) => {
+            const left = m.target != null ? Math.round(m.target - m.eaten) : null;
+            // Protein is a floor: reaching it is a win, never "over".
+            const hit = m.name === "Protein" && left != null && left <= 0;
+            const pct = m.target ? Math.min(100, (m.eaten / m.target) * 100) : 0;
+            return (
+              <div key={m.name}>
+                <div style={{ display: "flex", justifyContent: "space-between", gap: 12, fontSize: 17, fontWeight: 700, marginBottom: 6 }}>
+                  <span>{m.name}</span>
+                  <span className="num" style={{ display: "inline-flex", alignItems: "center", gap: 6, color: hit ? "#7fd8b8" : left != null && left < 0 ? BAD : undefined }}>
+                    {hit ? <><IconCheck size={18} />Hit, {Math.round(m.eaten)} g</> : left == null ? `${Math.round(m.eaten)} g eaten` : left >= 0 ? `${left} g left` : `${Math.abs(left)} g over`}
+                  </span>
+                </div>
+                <div style={{ height: 10, borderRadius: 999, background: "var(--navy-2)", overflow: "hidden" }}>
+                  <div style={{ width: `${pct}%`, height: "100%", borderRadius: 999, background: hit ? "var(--jade)" : m.bar }} />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        {coachLine ? (
+          <p style={{ borderTop: "1px solid var(--navy-2)", paddingTop: 12, fontSize: 16, fontWeight: 600, lineHeight: 1.45, margin: 0 }}>
+            <span style={{ color: "var(--ember)", fontWeight: 800 }}>Coach</span> · {coachLine}
+          </p>
+        ) : null}
+        {brkDay ? <p style={{ fontSize: 15, color: "var(--on-navy-muted)" }}>Holiday mode: target is maintenance.</p> : null}
+      </section>
+
+      {foodLog}
+
+      <Link prefetch={false} href={q({ view: "week" })} className="card" aria-label="This week"
+        style={{ display: "flex", alignItems: "center", gap: 12, padding: "14px 16px", color: "var(--navy)", textDecoration: "none",
+          boxShadow: check ? `inset 5px 0 0 ${check.ok ? "var(--jade)" : "var(--crimson)"}` : undefined }}>
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <span style={{ display: "block", fontSize: 17, fontWeight: 700 }}>This week</span>
+          <span style={{ display: "block", fontSize: 16, fontWeight: 600, lineHeight: 1.35, marginTop: 2, color: check ? (check.ok ? "var(--jade)" : "var(--crimson)") : "var(--muted)" }}>
+            {check ? check.title : weekLine}
+          </span>
+        </span>
+        <IconChevron className="chev" />
+      </Link>
       </>
       )}
       </>
@@ -536,7 +540,7 @@ const fmtRate = (r: number, units: Units) => `${r > 0 ? "+" : r < 0 ? "−" : ""
 const LIFT_LABEL = { up: "Going up", holding: "Holding", slipping: "Slipping" } as const;
 
 /** Weekly muscle check: green when the week protects muscle, red with one instruction when it doesn't. */
-function MuscleCard({ c, units, weekLine, weekHref }: { c: NonNullable<ReturnType<typeof muscleCheck>>; units: Units; weekLine: string; weekHref: string }) {
+function MuscleCard({ c, units }: { c: NonNullable<ReturnType<typeof muscleCheck>>; units: Units }) {
   const color = c.ok ? "var(--jade)" : "var(--crimson)";
   const stats = [
     { label: "Avg, last 7 days", value: c.avgKcal != null ? `${c.avgKcal.toLocaleString("en-US")} kcal` : "–" },
@@ -558,13 +562,6 @@ function MuscleCard({ c, units, weekLine, weekHref }: { c: NonNullable<ReturnTyp
           </div>
         ))}
       </div>
-      <Link prefetch={false} href={weekHref} className="navbtn">
-        <span style={{ flex: 1, minWidth: 0 }}>
-          <span className="t" style={{ display: "block" }}>This week</span>
-          <span className="s" style={{ display: "block" }}>{weekLine}</span>
-        </span>
-        <IconChevron className="chev" />
-      </Link>
     </section>
   );
 }
