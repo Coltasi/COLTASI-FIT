@@ -138,6 +138,8 @@ h1, h2, h3 { margin: 0; }
 
 .screen { max-width: 480px; margin: 0 auto; padding: 20px 20px 180px; display: flex; flex-direction: column; gap: 16px; }
 .screen.no-tabs { padding-bottom: 120px; }
+/* Room to scroll the last item clear of a docked button. */
+.screen:has(.dock):not(.no-tabs), .screen:not(.no-tabs):has(+ .dock) { padding-bottom: 220px; }
 
 /* Surfaces, in order of prominence: feature (navy) > card (white) > flat section > list rows */
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
@@ -197,7 +199,8 @@ a.row:hover { background: var(--hover); color: var(--navy); }
   display: flex; align-items: center; justify-content: center; height: 52px; border-radius: 12px; border: 1px solid var(--line-strong);
   background: var(--surface); font-size: 16px; font-weight: 600; color: var(--navy); cursor: pointer; width: 100%;
 }
-.dock { position: fixed; left: 0; right: 0; bottom: calc(88px + env(safe-area-inset-bottom)); padding: 0 20px; z-index: 20; }
+/* Sits clear of the round Log button, which rises ~30px above the tab bar. */
+.dock { position: fixed; left: 0; right: 0; bottom: calc(118px + env(safe-area-inset-bottom)); padding: 0 20px; z-index: 20; }
 .dock > * { max-width: 440px; margin: 0 auto; }
 .screen.no-tabs + .dock, .dock.no-tabs { bottom: calc(20px + env(safe-area-inset-bottom)); }
 
