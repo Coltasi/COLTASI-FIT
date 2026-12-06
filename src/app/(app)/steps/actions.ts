@@ -22,7 +22,8 @@ export async function saveSteps(_prev: { error: string | null }, fd: FormData) {
   );
   if (error) return { error: error.message };
   revalidatePath("/", "layout");
-  redirect(fd.get("next") === "/steps" ? "/steps" : "/");
+  if (fd.get("next") === "/steps") redirect(day === today ? "/steps" : `/steps?d=${day}`);
+  redirect("/");
 }
 
 export async function deleteSteps(fd: FormData) {
