@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { AB_FINISHER_NAME, DEFAULT_AB_MOVES } from "@/lib/finisher";
 import { useFormStatus } from "react-dom";
@@ -8,6 +9,8 @@ import { unit, w, type Units } from "@/lib/units";
 import type { Finisher } from "@/lib/data";
 import { WarmupLength } from "@/components/warmup-length";
 import { DEFAULT_WARMUP_MIN } from "@/lib/warmup";
+import { Sheet } from "@/components/sheet";
+import { SkipDayButton } from "./skip-day";
 
 const WARMUPS = [
   { v: "stairs", l: "Stairs" },
@@ -15,28 +18,49 @@ const WARMUPS = [
   { v: "treadmill", l: "Treadmill" },
   { v: "rower", l: "Rower" },
 ];
+/** Lifts shown before "Show all": enough to see the shape of the day, short enough that Start stays on screen. */
+const FOLD = 3;
 
 function StartButton({ label, disabled }: { label: string; disabled: boolean }) {
   const { pending } = useFormStatus();
   return (
-    <button className="btn" type="submit" disabled={disabled || pending}>
+    <button className="btn" type="submit" disabled={disabled || pending} style={{ height: 56, fontSize: 18, boxShadow: "none" }}>
       {pending ? "Starting…" : label}
     </button>
   );
 }
 
-export function StartForm({ dayId, dayName, units, lifts, finishers, disabled }: {
-  dayId: string; dayName: string; units: Units; disabled: boolean; finishers: Finisher[];
+const secondary = {
+  height: 46, borderRadius: 12, border: 0, background: "var(--navy-2)", color: "#fff", fontSize: 16, fontWeight: 700,
+  display: "flex", alignItems: "center", justifyContent: "center", textDecoration: "none", cursor: "pointer", fontFamily: "inherit",
+  padding: "0 10px", whiteSpace: "nowrap" as const, overflow: "hidden", textOverflow: "ellipsis", minWidth: 0,
+};
+
+/**
+ * Train: the workout card (name, Start, Change, Skip), one line for the session extras
+ * (warm-up, ab finisher, cool-down) that opens a sheet, then the lifts folded after the first few.
+ */
+export function StartForm({ dayId, dayName, eyebrow, meta, units, lifts, finishers, disabled, canChange, canSkip, backTo }: {
+  dayId: string; dayName: string; eyebrow: string; meta: string; units: Units; disabled: boolean; finishers: Finisher[];
+  canChange: boolean; canSkip: boolean;
+  /** When a non-suggested day is picked: the next day in the rotation, to jump back to. */
+  backTo: string | null;
   lifts: { key: string; position: number; name: string; plan: string; lastKg: number | null; hasLast: boolean; coach: { tone: "up" | "down"; text: string } | null }[];
 }) {
   const [warmup, setWarmup] = useState("treadmill");
   const [warmupMin, setWarmupMin] = useState(DEFAULT_WARMUP_MIN);
   const [finisherOn, setFinisherOn] = useState(true);
   const [cooldown, setCooldown] = useState(true);
+  const [extrasOpen, setExtrasOpen] = useState(false);
+  const [all, setAll] = useState(false);
   const fin = (finishers.find((f) => f.is_default) ?? finishers[0] ?? { id: "", name: AB_FINISHER_NAME, moves: DEFAULT_AB_MOVES, is_default: true }) as Finisher;
 
+  const warmText = warmup ? `${WARMUPS.find((o) => o.v === warmup)?.l}\u00a0·\u00a0${warmupMin}\u00a0min` : "No warm-up";
+  const extraText = finisherOn && cooldown ? "Then abs and cool-down" : finisherOn ? "Then abs" : cooldown ? "Then cool-down" : "No abs or cool-down";
+  const shown = all ? lifts : lifts.slice(0, FOLD);
+
   return (
-    <form action={startSession} style={{ display: "flex", flexDirection: "column", gap: 22 }}>
+    <form action={startSession} style={{ display: "flex", flexDirection: "column", gap: 20 }}>
       <input type="hidden" name="day_id" value={dayId} />
       <input type="hidden" name="warmup" value={warmup} />
       <input type="hidden" name="warmup_min" value={warmupMin} />
@@ -44,90 +68,108 @@ export function StartForm({ dayId, dayName, units, lifts, finishers, disabled }:
       <input type="hidden" name="finisher_moves" value={finisherOn && fin ? JSON.stringify(fin.moves) : ""} />
       {cooldown ? <input type="hidden" name="cooldown" value="on" /> : null}
 
-      <section style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        <h2 className="sec">Warm-up</h2>
-        <details className="card">
-          <summary style={{ listStyle: "none", padding: 16, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, cursor: "pointer" }}>
-            <span className="ln">{warmup ? `${WARMUPS.find((o) => o.v === warmup)?.l} · ${warmupMin} min` : "No warm-up"}</span>
-            <span className="pill">Edit</span>
-          </summary>
-          <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: 16, borderTop: "1px solid var(--line-soft)" }}>
-            <p className="lab">Machine</p>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 }}>
-              {WARMUPS.map((o) => {
-                const on = warmup === o.v;
-                return (
-                  <button key={o.v} type="button" aria-pressed={on} onClick={() => setWarmup(on ? "" : o.v)}
-                    style={{
-                      height: 48, borderRadius: 12, fontSize: 16, fontWeight: on ? 700 : 600, cursor: "pointer",
-                      border: on ? "2px solid var(--rust)" : "1px solid var(--line-strong)",
-                      background: on ? "var(--tint-ember)" : "var(--surface)", color: on ? "var(--rust)" : "var(--navy)",
-                    }}>
-                    {on ? "✓ " : ""}{o.l}
-                  </button>
-                );
-              })}
-            </div>
-            {warmup ? (
-              <>
-                <p className="lab" style={{ marginTop: 8 }}>Length</p>
-                <WarmupLength value={warmupMin} onChange={setWarmupMin} />
-              </>
-            ) : null}
+      <section aria-label="Selected workout"
+        style={{ background: "var(--navy-fill)", color: "#fff", borderRadius: 22, padding: 18, display: "flex", flexDirection: "column", gap: 14 }}>
+        <div style={{ minWidth: 0 }}>
+          <p className="eyebrow" style={{ color: "var(--on-navy-muted)" }}>{eyebrow}</p>
+          <h2 className="feature-title" style={{ fontSize: 32, marginTop: 2, overflowWrap: "anywhere" }}>{dayName}</h2>
+          <p style={{ fontSize: 16, lineHeight: 1.4, color: "var(--on-navy-muted)", marginTop: 4 }}>{meta}</p>
+        </div>
+        <StartButton label={disabled ? "Finish your open workout first" : `Start ${dayName}`} disabled={disabled} />
+        {canChange || canSkip ? (
+          <div style={{ display: "grid", gridTemplateColumns: canChange && canSkip ? "repeat(2, minmax(0,1fr))" : "minmax(0,1fr)", gap: 8 }}>
+            {canChange ? <Link prefetch={false} href="/train/choose" style={secondary}>Change</Link> : null}
+            {canSkip ? <SkipDayButton dayId={dayId} dayName={dayName} label="Skip today" className="" style={secondary} /> : null}
           </div>
-        </details>
+        ) : null}
+        {backTo ? (
+          <Link prefetch={false} scroll={false} href="/train" style={{ ...secondary, background: "transparent", border: "1.5px solid rgba(255,255,255,.35)" }}>
+            Back to {backTo}
+          </Link>
+        ) : null}
       </section>
 
+      <div style={{ display: "flex", alignItems: "center", gap: 12, minHeight: 60, padding: "10px 12px 10px 16px", borderRadius: 16, background: "var(--surface)" }}>
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <span style={{ display: "block", fontSize: 17, fontWeight: 700, lineHeight: 1.3 }}>{warmText}</span>
+          <span style={{ display: "block", fontSize: 16, color: "var(--muted)", lineHeight: 1.3, marginTop: 2 }}>{extraText}</span>
+        </span>
+        <button type="button" className="pill" onClick={() => setExtrasOpen(true)} style={{ flexShrink: 0 }}>Edit</button>
+      </div>
+
       <section style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-          <h2 className="sec">{dayName} plan</h2>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
+          <h2 className="sec">The lifts</h2>
           <span className="cap">Last time</span>
         </div>
         <div className="list">
-          {lifts.map((l) => (
+          {shown.map((l) => (
             <div key={l.key} className="li">
               <div style={{ minWidth: 0, flexGrow: 1 }}>
-                <p className="t">{l.name}</p>
+                <p className="t" style={{ overflowWrap: "anywhere" }}>{l.name}</p>
                 <p className="s">{l.plan}</p>
                 {l.coach ? (
-                  <p style={{ display: "inline-flex", alignItems: "center", gap: 6, marginTop: 6, fontSize: 15, fontWeight: 700, color: l.coach.tone === "up" ? "var(--jade)" : "var(--rust)" }}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src="/brand/coltasi-bird.svg" alt="" width={18} height={18} />
+                  <p style={{ marginTop: 6, fontSize: 15, fontWeight: 700, lineHeight: 1.35, color: l.coach.tone === "up" ? "var(--jade)" : "var(--rust)" }}>
                     Coach: {l.coach.text}
                   </p>
                 ) : null}
               </div>
               <div className="v">
-                {l.lastKg != null ? `${w(l.lastKg, units)} ${unit(units)}` : <span className="cap" style={{ fontWeight: 500 }}>{l.hasLast ? "Bodyweight" : "New"}</span>}
+                {l.lastKg != null ? `${w(l.lastKg, units)} ${unit(units)}` : <span className="cap" style={{ fontWeight: 600 }}>{l.hasLast ? "Bodyweight" : "New"}</span>}
               </div>
             </div>
           ))}
         </div>
+        {lifts.length > FOLD ? (
+          <button type="button" className="pill" onClick={() => setAll((a) => !a)} aria-expanded={all} style={{ alignSelf: "flex-start", marginTop: 10 }}>
+            {all ? "Show fewer" : `Show all ${lifts.length} lifts`}
+          </button>
+        ) : null}
       </section>
 
-      <section style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        <h2 className="sec">After your lifts</h2>
-        <div className="card">
-          <div className="row" style={{ justifyContent: "space-between", padding: 16 }}>
-            <div>
-              <p className="ln">Ab finisher</p>
-              <p className="cap">Pick at least one move during the workout</p>
-            </div>
-            <button type="button" className={`sw${finisherOn ? " on" : ""}`} aria-pressed={finisherOn} aria-label="Ab finisher" onClick={() => setFinisherOn(!finisherOn)}><span /></button>
+      {extrasOpen ? (
+        <Sheet title="Warm-up and extras" onClose={() => setExtrasOpen(false)}>
+          <p className="lab">Warm-up machine</p>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 }}>
+            {WARMUPS.map((o) => {
+              const on = warmup === o.v;
+              return (
+                <button key={o.v} type="button" aria-pressed={on} onClick={() => setWarmup(on ? "" : o.v)}
+                  style={{
+                    height: 50, borderRadius: 12, fontSize: 16, fontWeight: 700, cursor: "pointer", fontFamily: "inherit",
+                    border: on ? "2px solid var(--rust)" : "1px solid var(--line-strong)",
+                    background: on ? "var(--tint-ember)" : "var(--surface)", color: on ? "var(--rust)" : "var(--navy)",
+                  }}>
+                  {on ? "✓ " : ""}{o.l}
+                </button>
+              );
+            })}
           </div>
-          <div className="row" style={{ justifyContent: "space-between", padding: 16 }}>
-            <div>
-              <p className="ln">Cool-down · 5 min</p>
-              <p className="cap">Stretch and breathing</p>
+          {warmup ? (
+            <>
+              <p className="lab">Length</p>
+              <WarmupLength value={warmupMin} onChange={setWarmupMin} />
+            </>
+          ) : null}
+          <div className="card">
+            <div className="row" style={{ justifyContent: "space-between", gap: 12, padding: 16 }}>
+              <div style={{ minWidth: 0 }}>
+                <p className="ln">Ab finisher</p>
+                <p className="cap">Pick at least one move during the workout</p>
+              </div>
+              <button type="button" className={`sw${finisherOn ? " on" : ""}`} aria-pressed={finisherOn} aria-label="Ab finisher" onClick={() => setFinisherOn(!finisherOn)} style={{ flexShrink: 0 }}><span /></button>
             </div>
-            <button type="button" className={`sw${cooldown ? " on" : ""}`} aria-pressed={cooldown} aria-label="Cool-down" onClick={() => setCooldown(!cooldown)}><span /></button>
+            <div className="row" style={{ justifyContent: "space-between", gap: 12, padding: 16 }}>
+              <div style={{ minWidth: 0 }}>
+                <p className="ln">Cool-down · 5 min</p>
+                <p className="cap">Stretch and breathing</p>
+              </div>
+              <button type="button" className={`sw${cooldown ? " on" : ""}`} aria-pressed={cooldown} aria-label="Cool-down" onClick={() => setCooldown(!cooldown)} style={{ flexShrink: 0 }}><span /></button>
+            </div>
           </div>
-        </div>
-      </section>
-
-      <div className="dock">
-        <div><StartButton label={disabled ? "Finish your open session first" : `Start ${dayName} →`} disabled={disabled} /></div>
-      </div>
+          <button type="button" className="btn" onClick={() => setExtrasOpen(false)}>Done</button>
+        </Sheet>
+      ) : null}
     </form>
   );
 }

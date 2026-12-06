@@ -144,11 +144,12 @@ export function StepsScreen({ data, today, initialDay }: { data: { day: string; 
           </div>
         ) : null}
 
-        <p style={{ fontSize: 17, fontWeight: 700, lineHeight: 1.4 }}>
-          {avg == null ? "Nothing logged in this range yet." : (
-            <>Avg <span style={{ color: txt(avg) }}>{n0(avg)}</span> a day · {hits} of {done.length} days at 10k</>
-          )}
-        </p>
+        {avg == null ? <p style={{ fontSize: 17, fontWeight: 700 }}>Nothing logged in this range yet.</p> : (
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", fontSize: 17, fontWeight: 700, lineHeight: 1.4 }}>
+            <span>Avg <span style={{ color: txt(avg) }}>{n0(avg)}</span> a day</span>
+            <span>{hits} of {done.length} days at 10k</span>
+          </div>
+        )}
       </section>
     </>
   );

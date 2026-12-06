@@ -1,12 +1,12 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, type CSSProperties } from "react";
 import { Sheet } from "@/components/sheet";
 import { skipDay, undoSkipDay } from "./actions";
 import { SKIP_DAY_LABEL, SKIP_DAY_REASONS, dayOffStatus, isPlanned, type SkipDayReason } from "@/lib/skip-day";
 
 /** "Not lifting today" on Train: rest day, other sport, or a skip with a reason (note optional). The same workout stays next. */
-export function SkipDayButton({ dayId, dayName, date, initial, label = "Rest or skip today", className = "ghost" }: {
+export function SkipDayButton({ dayId, dayName, date, initial, label = "Rest or skip today", className = "ghost", style }: {
   dayId: string | null;
   dayName: string | null;
   /** A past day picked on the history calendar; today when left out. */
@@ -15,6 +15,7 @@ export function SkipDayButton({ dayId, dayName, date, initial, label = "Rest or 
   initial?: { reason: SkipDayReason; note: string | null };
   label?: string;
   className?: string;
+  style?: CSSProperties;
 }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState<SkipDayReason | null>(initial?.reason ?? null);
@@ -32,7 +33,7 @@ export function SkipDayButton({ dayId, dayName, date, initial, label = "Rest or 
 
   return (
     <>
-      <button type="button" className={className} onClick={() => { setErr(null); setOpen(true); }}>{label}</button>
+      <button type="button" className={className} style={style} onClick={() => { setErr(null); setOpen(true); }}>{label}</button>
       {open ? (
         <Sheet title={date ? "Not lifting this day" : "Not lifting today"} onClose={() => setOpen(false)}>
           <p style={{ fontSize: 16, lineHeight: 1.45, color: "var(--muted)" }}>{dayName && !date ? `${dayName} stays next, so nothing gets dropped. ` : ""}Your coach will see why.</p>

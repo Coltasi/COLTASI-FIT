@@ -2,16 +2,13 @@ import Link from "next/link";
 import { PageHeader } from "@/components/ui";
 import { liftChange } from "@/components/coach-plan";
 import type { LiftSignal } from "@/lib/coach-signals";
-import { IconKettlebell } from "@/components/icons";
-import { CustomButton } from "./choose/custom-button";
-import { startCustom } from "./actions";
 import { getContext, getFinishers, getLastTimes, getProgram, getWeekState } from "@/lib/data";
 import { daysBetween, fmtDow, weekStartOf as week0 } from "@/lib/dates";
 import { StartForm } from "./start-form";
 import { WeekPlan } from "./week-plan";
 import { WorkoutOptions } from "./session/[id]/workout-options";
 import { dayColor } from "@/lib/day-colors";
-import { SkipDayButton, SkippedToday } from "./skip-day";
+import { SkippedToday } from "./skip-day";
 import type { SkipDayReason } from "@/lib/skip-day";
 
 export default async function TrainPage({ searchParams }: PageProps<"/train">) {
@@ -68,7 +65,6 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
   });
   // On a break the only upcoming tile is the suggested holiday workout.
   const todoTiles = week.brk && week.nextDay ? [week.nextDay] : todo;
-  const color = day ? dayColor(day.name, day.program === "split" ? null : day.program) : "var(--navy-fill)";
 
   const lastAgo = lastOfDay?.[0] ? ago(daysBetween(lastOfDay[0].session_date, today)) : null;
 
@@ -119,35 +115,17 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
       />
 
       {day ? (
-        <section style={{ background: color, color: "#fff", borderRadius: 24, padding: "20px 20px 22px", display: "flex", flexDirection: "column", gap: 8 }} aria-label="Selected workout">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-            <p className="eyebrow" style={{ color: "rgba(255,255,255,.85)" }}>
-              {suggested ? (week.brk ? "Holiday mode · next up" : "Next up") : "You picked"}
-            </p>
-          </div>
-          <h2 className="feature-title" style={{ fontSize: 34 }}>{day.name}</h2>
-          <p style={{ fontSize: 17, fontWeight: 600 }}>{day.exercises.length} exercises · {totalSets} sets</p>
-          <p style={{ fontSize: 16, color: "rgba(255,255,255,.85)" }}>{lastAgo ? `Last trained ${lastAgo}` : "First time on this day"}</p>
-          {!week.inProgress ? (
-            <div style={{ display: "flex", marginTop: 6 }}>
-              <Link prefetch={false} href="/train/choose" className="pill" style={{ background: "#fff", borderColor: "#fff", color }}>Change workout</Link>
-            </div>
-          ) : null}
-          {!suggested && week.nextDay ? (
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", marginTop: 4, paddingTop: 10, borderTop: "1px solid rgba(255,255,255,.25)" }}>
-              <span style={{ fontSize: 15, fontWeight: 600 }}>Next in your rotation is {week.nextDay.name}</span>
-              <Link prefetch={false} scroll={false} href="/train" className="pill" style={{ background: "#fff", borderColor: "#fff", color }}>Back to {week.nextDay.name}</Link>
-            </div>
-          ) : null}
-        </section>
-      ) : null}
-
-      {day ? (
         <StartForm
+          key={day.id}
           dayId={day.id}
           dayName={day.name}
+          eyebrow={suggested ? (week.brk ? "Holiday mode · next up" : "Next up") : "You picked"}
+          meta={`${day.exercises.length} lifts · ${totalSets} sets · ${lastAgo ? `last done ${lastAgo}` : "first time"}`}
           units={units}
           finishers={finishers}
+          canChange={!week.inProgress}
+          canSkip={canSkip}
+          backTo={!suggested && week.nextDay ? week.nextDay.name : null}
           lifts={day.exercises.map((e) => {
             const call = calls.get(e.name.toLowerCase());
             const c = call ? liftChange(call, units) : null;
@@ -155,7 +133,7 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
               key: `${e.position}:${e.exercise_id}`,
               position: e.position,
               name: e.name,
-              plan: `${e.target_sets} sets × ${e.rep_range}${e.sub_for && e.sub_for.name !== e.name ? ` · in for ${e.sub_for.name}` : e.added ? " · added last time" : ""}`,
+              plan: `${e.target_sets} × ${e.rep_range}${e.sub_for && e.sub_for.name !== e.name ? ` · in for ${e.sub_for.name}` : e.added ? " · added last time" : ""}`,
               lastKg: last.get(e.exercise_id)?.top ?? null,
               hasLast: last.has(e.exercise_id),
               coach: c ? { tone: c.tone, text: c.short } : null,
@@ -167,24 +145,6 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
         <p className="cap">No program found.</p>
       )}
 
-      {canSkip ? <SkipDayButton dayId={day!.id} dayName={day!.name} /> : null}
-
-      {!week.inProgress ? (
-        <section style={{ display: "flex", flexDirection: "column", gap: 10 }} aria-label="Something different">
-          <h2 className="sec" style={{ fontSize: 17 }}>Something different?</h2>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 10 }}>
-            {program.filter((d) => d.program === "kettlebell" || (week.brk && d.program === "holiday")).map((d) => (
-              <Link key={d.id} prefetch={false} scroll={false} href={`/train?day=${d.id}`} className="logtile">
-                <span className="logtile-ic"><IconKettlebell size={22} /></span>
-                <span className="logtile-t">{d.program === "kettlebell" ? "Kettlebell" : d.name}</span>
-                <span className="logtile-s">{d.exercises.length} lifts</span>
-              </Link>
-            ))}
-            <form action={startCustom} style={{ display: "contents" }}><CustomButton /></form>
-          </div>
-          <p className="cap">Or tap Change workout to pick any day instead of {week.nextDay?.name ?? "the next one"}.</p>
-        </section>
-      ) : null}
     </main>
   );
 }
