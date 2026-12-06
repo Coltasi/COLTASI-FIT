@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { todayIn } from "@/lib/dates";
+import { addDays, todayIn } from "@/lib/dates";
 import { getTz } from "@/lib/tz";
 import { writeCoachRead } from "@/lib/coach";
 import { parseCheckIn } from "@/lib/check-in";
@@ -66,6 +66,12 @@ function parseMoves(raw: FormDataEntryValue | null): { name: string; dose: strin
   }
 }
 
+/** A day picked on the history calendar: today or up to a year back. Anything else means today. */
+function pickDate(v: FormDataEntryValue | string | null | undefined, today: string): string {
+  const d = typeof v === "string" ? v : "";
+  return /^\d{4}-\d{2}-\d{2}$/.test(d) && d <= today && d >= addDays(today, -366) ? d : today;
+}
+
 /**
  * Starts a program day. Builds from the user's plan override for that day when there is one.
  * With quick=1 (the Start button on Overview) it uses the defaults: 10 min Treadmill warm-up, the default
@@ -76,6 +82,8 @@ export async function startSession(formData: FormData) {
   const today = todayIn(await getTz());
   const dayId = String(formData.get("day_id") ?? "");
   const quick = formData.get("quick") === "1";
+  // Logging a past day from the history calendar files the workout under that day.
+  const date = pickDate(formData.get("date"), today);
 
   await goToOpenSession(supabase);
 
@@ -112,7 +120,7 @@ export async function startSession(formData: FormData) {
       kind: day.program === "split" ? "split" : "kettlebell",
       day_id: day.id,
       title: day.name,
-      session_date: today,
+      session_date: date,
       warmup: WARMUPS.includes(warmup) ? warmup : null,
       warmup_min: isWarmupMin(warmupMin) ? warmupMin : DEFAULT_WARMUP_MIN,
       finisher,
@@ -164,15 +172,16 @@ export async function addOwed(sessionId: string, owedId: string): Promise<string
   return ids[0] ?? null;
 }
 
-export async function startCustom() {
+export async function startCustom(fd?: FormData) {
   const { supabase } = await ctx();
   const today = todayIn(await getTz());
+  const date = pickDate(fd instanceof FormData ? fd.get("date") : null, today);
   // Only one workout can be open at a time (also enforced by the database), so a double tap
   // or a second device lands on the session that's already running instead of making a twin.
   await goToOpenSession(supabase);
   const { data: session, error } = await supabase
     .from("sessions")
-    .insert({ kind: "custom", title: "Custom workout", session_date: today })
+    .insert({ kind: "custom", title: "Custom workout", session_date: date })
     .select("id")
     .single();
   if (error?.code === "23505") await goToOpenSession(supabase);
@@ -312,7 +321,7 @@ export async function finishSession(sessionId: string, fd?: FormData) {
   const { supabase, user } = await ctx();
   const checkIn = parseCheckIn(fd);
   // Saving an edit of a finished workout: keep its original finish time, don't touch next time's plan.
-  const { data: cur } = await supabase.from("sessions").select("edit_snapshot").eq("id", sessionId).maybeSingle();
+  const { data: cur } = await supabase.from("sessions").select("edit_snapshot, session_date, started_at").eq("id", sessionId).maybeSingle();
   const snap = (cur?.edit_snapshot ?? null) as { finished_at?: string | null } | null;
   if (snap) {
     const { data: saved } = await supabase
@@ -339,11 +348,14 @@ export async function finishSession(sessionId: string, fd?: FormData) {
   // Unticked sets stay in the session but never count as logged (only done sets feed history).
   // Only an open session can be finished. A second tap on Finish (or a retry) would otherwise
   // re-stamp the finish time and write a duplicate Coach read.
+  const tz = await getTz();
+  // A workout logged for a past day (from the history calendar) keeps that day: its date never matched the day it was opened.
+  const backdated = !!cur?.started_at && !!cur.session_date && cur.session_date !== todayIn(tz, new Date(cur.started_at));
   const { data: s } = await supabase
     .from("sessions")
     // The workout counts on the day you finish it, not the day you opened it (opening it late the night before
     // used to file a morning workout under the previous day).
-    .update({ status: "done", finished_at: new Date().toISOString(), session_date: todayIn(await getTz()), ...checkIn })
+    .update({ status: "done", finished_at: new Date().toISOString(), session_date: backdated ? cur!.session_date : todayIn(tz), ...checkIn })
     .eq("id", sessionId)
     .eq("status", "in_progress")
     .select("kind, day_id, session_exercises(exercise_id, position, target_sets, rep_range, sub_for, added, one_off, session_sets(id))")
@@ -543,25 +555,23 @@ export async function cancelEdit(sessionId: string) {
 }
 
 /** Not lifting today: rest day, other sport, or a skip with a reason (note optional). The rotation doesn't move. */
-export async function skipDay(dayId: string | null, dayName: string | null, reason: string, note: string): Promise<string | null> {
+export async function skipDay(dayId: string | null, dayName: string | null, reason: string, note: string, date?: string): Promise<string | null> {
   if (!isSkipReason(reason)) return "Pick a reason.";
   const { supabase } = await ctx();
-  const today = todayIn(await getTz());
+  const today = pickDate(date, todayIn(await getTz()));
   const { error } = await supabase.from("skipped_days").upsert(
     { day: today, day_id: dayId || null, day_name: dayName || null, reason, note: note.trim().slice(0, 500) || null },
     { onConflict: "user_id,day" },
   );
-  if (error) return "Couldn't save the skip. Try again.";
-  revalidatePath("/train");
-  revalidatePath("/");
+  if (error) return "Couldn't save that. Try again.";
+  revalidatePath("/", "layout");
   return null;
 }
 
 /** Undo today's rest day or skip. */
-export async function undoSkipDay() {
+export async function undoSkipDay(date?: string) {
   const { supabase } = await ctx();
-  const today = todayIn(await getTz());
-  await supabase.from("skipped_days").delete().eq("day", today);
-  revalidatePath("/train");
-  revalidatePath("/");
+  const day = pickDate(date, todayIn(await getTz()));
+  await supabase.from("skipped_days").delete().eq("day", day);
+  revalidatePath("/", "layout");
 }

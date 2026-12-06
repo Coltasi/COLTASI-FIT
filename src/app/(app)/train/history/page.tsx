@@ -8,7 +8,7 @@ import { EFFORT_LABEL, gradeSession, isEffort } from "@/lib/effort";
 import type { SignalsJson } from "@/lib/rows";
 import type { LiftLike } from "@/lib/effort";
 import { WorkoutCalendar, type CalSession, type CalSkip } from "./workout-calendar";
-import { SKIP_DAY_LABEL, type SkipDayReason } from "@/lib/skip-day";
+import { SKIP_DAY_LABEL, isPlanned, isSkipReason, type SkipDayReason } from "@/lib/skip-day";
 
 const FILTERS = [
   { k: "all", l: "All" }, { k: "split", l: "Split" }, { k: "kettlebell", l: "Kettlebell" }, { k: "custom", l: "Custom" },
@@ -33,14 +33,19 @@ export default async function HistoryPage({ searchParams }: PageProps<"/train/hi
     .limit(80);
   if (f !== "all") q = q.eq("kind", f);
   if (day) q = q.eq("session_date", day);
-  const [{ data }, { data: allDone }, { data: offRows }] = await Promise.all([
+  const [{ data }, { data: allDone }, { data: offRows }, { data: dayRows }] = await Promise.all([
     q,
     supabase.from("sessions").select("id, session_date, kind, title").eq("status", "done").order("session_date"),
     // Skipped days (Rest or skip today on Train); rest days and other sports aren't skips, so they stay plain.
-    supabase.from("skipped_days").select("day, day_name, reason, note").not("reason", "in", "(rest,sport)"),
+    supabase.from("skipped_days").select("day, day_name, reason, note"),
+    supabase.from("program_days").select("id, name, program").neq("program", "holiday").order("program").order("day_order"),
   ]);
+  // Days off from Rest or skip (Train). Only real skips show red; rest days and other sports show when tapped.
   const skips: CalSkip[] = ((offRows ?? []) as { day: string; day_name: string | null; reason: SkipDayReason; note: string | null }[])
-    .map((r) => ({ date: r.day, title: `Skipped${r.day_name ? ` ${r.day_name}` : ""} · ${SKIP_DAY_LABEL[r.reason] ?? "Other"}`, note: r.note }));
+    .filter((r) => isSkipReason(r.reason))
+    .map((r) => ({ date: r.day, reason: r.reason, title: isPlanned(r.reason) ? SKIP_DAY_LABEL[r.reason] : `Skipped${r.day_name ? ` ${r.day_name}` : ""} · ${SKIP_DAY_LABEL[r.reason]}`, note: r.note }));
+  // Split days first, then the kettlebell day: the choices for logging a past workout.
+  const days = ((dayRows ?? []) as { id: string; name: string; program: string }[]).sort((a, b) => (a.program === "split" ? 0 : 1) - (b.program === "split" ? 0 : 1)).map((d) => ({ id: d.id, name: d.name }));
   // Summary: total workouts, days trained this month, and the weekly streak (Sunday-start weeks, as on Today).
   const doneRows = (allDone ?? []) as { id: string; session_date: string; kind: string; title: string }[];
   const doneDates = doneRows.map((r) => r.session_date);
@@ -74,7 +79,7 @@ export default async function HistoryPage({ searchParams }: PageProps<"/train/hi
     <main className="screen" style={{ gap: 22 }}>
       <BackHeader href="/train" label="Train" title="Workout history" />
 
-      <WorkoutCalendar sessions={cal} skips={skips} today={today} />
+      <WorkoutCalendar sessions={cal} skips={skips} days={days} today={today} />
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 10 }}>
         {[[doneDates.length, "workouts"], [monthDays, "days this month"], [streak, "week streak"]].map(([v, l]) => (
