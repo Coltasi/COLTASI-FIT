@@ -22,7 +22,7 @@ import { dayOffStatus, type SkipDayReason } from "@/lib/skip-day";
 import { fmtShort, fmtMDY } from "@/lib/dates";
 
 
-/** Today: Stoic line, the workout, one Coach line, then the check-in and today's bars. */
+/** Today: Stoic line, the workout with the Coach's line inside it, the check-in while it's due, then today's bars. */
 export default async function OverviewPage() {
   const { supabase, today, units, profile, tz } = await getContext();
   const programP = getProgram(supabase);
@@ -91,7 +91,7 @@ export default async function OverviewPage() {
   // Skipped lifts that suit the next workout: the Coach reminds you before you start.
   const owed = !week.inProgress && !doneToday && day ? owedFor(owedAll, day.name, day.exercises.map((x) => x.name)) : [];
   const owedNote = owed.length ? (
-    <p style={{ fontSize: 16, lineHeight: 1.45, color: "var(--on-navy)" }}>
+    <p style={{ fontSize: 17, lineHeight: 1.45, color: "var(--on-navy)", fontWeight: 600 }}>
       {owed.length === 1
         ? `You still owe ${owed[0].name} from ${owed[0].from} (skipped, ${SKIP_LABEL[owed[0].reason]}). Fit it into ${day!.name} today: tap Add once you start.`
         : `You still owe ${owed.length} skipped lifts: ${owed.map((o) => o.name).join(", ")}. Add them once you start ${day!.name}.`}
@@ -159,7 +159,6 @@ export default async function OverviewPage() {
   // Bars: green only once the target is hit, otherwise the bar's own colour.
   const burn = energy.tdee ? Math.round(energy.tdee) : null;
   const steps = stepToday?.steps == null ? null : Number(stepToday.steps);
-  const sleepH = lastNight?.hours == null ? null : Number(lastNight.hours);
   const pct = (v: number, max: number) => Math.max(0, Math.min(100, Math.round((v / max) * 100)));
   const bars: { href: string; label: string; value: string; pct: number; color: string }[] = [];
   if (tProt) bars.push({ href: "/food", label: "Protein", value: `${Math.round(foodProtein)} / ${tProt} g`, pct: pct(foodProtein, tProt), color: foodProtein >= tProt ? "var(--jade)" : "var(--rust)" });
@@ -169,10 +168,13 @@ export default async function OverviewPage() {
     bars.push({ href: "/food", label: "Calories", value: left >= 0 ? `${left.toLocaleString("en-US")} left` : `${Math.abs(left).toLocaleString("en-US")} over`, pct: pct(foodKcal, kTarget), color: left >= 0 ? "var(--navy-fill)" : "var(--crimson)" });
   }
   bars.push({ href: "/steps", label: "Steps", value: `${(steps ?? 0).toLocaleString("en-US")} / 10k`, pct: pct(steps ?? 0, 10000), color: (steps ?? 0) >= 10000 ? "var(--jade)" : "#5a6f93" });
-  if (sleepH != null) bars.push({ href: "/sleep", label: "Sleep last night", value: `${sleepH} / 7 h`, pct: pct(sleepH, 7), color: sleepH >= 7 ? "var(--jade)" : "#5a6f93" });
 
   const allCheck = checkLeft.filter((c) => c !== "weigh-in").length === 0;
   const sessionLabel = week.inProgress ? "In progress" : doneToday ? "Done today ✓" : skippedNow ? dayOffStatus(skip!.reason) : day ? `Session ${Math.min(weekCount + 1, 7)} of ${brk ? brk.workouts_per_week : 5}${cardSub ? ` · ${cardSub}` : ""}` : "Rest day";
+  const restDay = skippedNow || (!week.inProgress && !doneToday && !day);
+  const checkinBtn = evening
+    ? { done: eveDone, due: !eveDone, status: eveDone ? "Done" : "Evening", href: "/mind#evening" }
+    : { done: allCheck, due: !allCheck, status: allCheck ? "Done" : `${checkLeft.filter((c) => c !== "weigh-in").length} left`, href: "/checkin" };
   const sessionBtn = week.inProgress ? (
     <Link prefetch={false} href={`/train/session/${week.inProgress.id}`} className="btn" style={{ height: 48, width: "auto", flexShrink: 0, padding: "0 18px", boxShadow: "none" }}>Resume</Link>
   ) : doneToday ? (
@@ -191,22 +193,36 @@ export default async function OverviewPage() {
 
       <StoicCard line={stoicFor(today)} />
 
-      <section className="feature" aria-label="Today's workout" style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: "14px 14px 14px 18px", borderRadius: 18 }}>
-        <span style={{ flex: 1, minWidth: 0 }}>
-          <span className="eyebrow" style={{ display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{sessionLabel}</span>
-          <span className="disp" style={{ display: "block", fontSize: 24, fontWeight: 800, lineHeight: 1.15 }}>{cardTitle}</span>
-        </span>
-        {sessionBtn}
-      </section>
-      {owedNote && !week.inProgress && !doneToday ? <div style={{ marginTop: -8 }}>{owedNote}</div> : null}
-
-      <Link prefetch={false} href="/progress" className="coachcard" aria-label="Open the Coach on Progress">
-        <span style={{ flex: 1, minWidth: 0 }}>
-          <span className="lab" style={{ display: "block", color: "var(--rust)", fontWeight: 800, letterSpacing: ".06em" }}>COACH</span>
-          <span className="disp" style={{ display: "block", fontSize: 21, fontWeight: 800, lineHeight: 1.2, marginTop: 2 }}>{coachLine}</span>
-        </span>
-        <IconChevron className="chev" />
-      </Link>
+      {restDay ? (
+        // Rest day or a skipped day: one slim line with the Coach, no big navy card.
+        <Link prefetch={false} href="/progress" className="coachcard" aria-label="Open the Coach on Progress">
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span className="lab" style={{ display: "block", color: "var(--rust)", fontWeight: 800, letterSpacing: ".06em" }}>{sessionLabel.toUpperCase()}</span>
+            <span className="disp" style={{ display: "block", fontSize: 19, fontWeight: 800, lineHeight: 1.25, marginTop: 2 }}>{coachLine}</span>
+          </span>
+          <IconChevron className="chev" />
+        </Link>
+      ) : (
+        <section className="feature" aria-label="Today's workout" style={{ gap: 12, padding: "14px 14px 16px 18px", borderRadius: 18 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <span className="eyebrow" style={{ display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{sessionLabel}</span>
+              <span className="disp" style={{ display: "block", fontSize: 24, fontWeight: 800, lineHeight: 1.15 }}>{cardTitle}</span>
+            </span>
+            {sessionBtn}
+          </div>
+          {/* The Coach's line lives in the workout card: it's almost always about this session. */}
+          <Link prefetch={false} href="/progress" aria-label="Open the Coach on Progress"
+            style={{ display: "flex", alignItems: "center", gap: 10, paddingTop: 12, borderTop: "1px solid rgba(255,255,255,.16)", color: "#fff", textDecoration: "none" }}>
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <span style={{ display: "block", fontSize: 14, fontWeight: 800, letterSpacing: ".06em", color: "var(--ember)" }}>COACH</span>
+              <span style={{ display: "block", fontSize: 17, fontWeight: 700, lineHeight: 1.35, marginTop: 2 }}>{coachLine}</span>
+            </span>
+            <IconChevron />
+          </Link>
+          {owedNote && !week.inProgress && !doneToday ? owedNote : null}
+        </section>
+      )}
 
       <InstallCard />
 
@@ -217,9 +233,7 @@ export default async function OverviewPage() {
         </section>
       ) : null}
 
-      <TodayLog checkin={evening
-          ? { done: eveDone, due: !eveDone, status: eveDone ? "Done" : "Evening", href: "/mind#evening" }
-          : { done: allCheck, due: !allCheck, status: allCheck ? "Done" : `${checkLeft.filter((c) => c !== "weigh-in").length} left`, href: "/checkin" }} />
+      {checkinBtn.due ? <TodayLog checkin={checkinBtn} /> : null}
 
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         {bars.map((b) => (
