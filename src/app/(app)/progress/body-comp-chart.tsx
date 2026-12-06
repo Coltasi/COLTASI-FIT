@@ -14,7 +14,7 @@ export type CompPoint = { d: string; kg: number | null; pct: number | null; src:
 type Mode = "kg" | "pct";
 type Metric = { key: MetricKey; label: string; mode: Mode; toggle: boolean; color: string; goodDown: boolean };
 const METRICS: Metric[] = [
-  { key: "weight", label: "Weight", mode: "kg", toggle: false, color: "var(--navy)", goodDown: true },
+  { key: "weight", label: "Weight", mode: "kg", toggle: false, color: "var(--navy-fill)", goodDown: true },
   { key: "fat", label: "Body fat", mode: "pct", toggle: true, color: "var(--rust)", goodDown: true },
   { key: "muscle", label: "Muscle", mode: "pct", toggle: true, color: "var(--kingfisher)", goodDown: false },
 ];
