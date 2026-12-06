@@ -23,12 +23,12 @@ export function BrandRow({ right, gear = false }: { right?: ReactNode; gear?: bo
 }
 
 /** Tab-level page header: brand line, big title, optional context line under it. */
-export function PageHeader({ title, sub, right, above, gear }: { title: ReactNode; sub?: ReactNode; right?: ReactNode; above?: ReactNode; gear?: boolean }) {
+export function PageHeader({ title, sub, right, above, gear, aboveGap = 6 }: { title: ReactNode; sub?: ReactNode; right?: ReactNode; above?: ReactNode; gear?: boolean; aboveGap?: number }) {
   return (
     <header style={{ display: "flex", flexDirection: "column", gap: 10 }}>
       <BrandRow right={right} gear={gear} />
       <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 6 }}>
-        {above ? <p className="cap" style={{ fontSize: 16 }}>{above}</p> : null}
+        {above ? <p className="cap" style={{ fontSize: 16, marginBottom: aboveGap - 6 }}>{above}</p> : null}
         <h1 className="ptitle">{title}</h1>
         {sub ? <div className="cap" style={{ fontSize: 16 }}>{sub}</div> : null}
       </div>

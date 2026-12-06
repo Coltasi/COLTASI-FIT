@@ -22,7 +22,7 @@ import { dayOffStatus, type SkipDayReason } from "@/lib/skip-day";
 import { fmtShort, fmtMDY } from "@/lib/dates";
 
 
-/** Today: Stoic line, the workout, one Coach line, then check-in/body and today's bars. */
+/** Today: Stoic line, the workout, one Coach line, then the check-in and today's bars. */
 export default async function OverviewPage() {
   const { supabase, today, units, profile, tz } = await getContext();
   const programP = getProgram(supabase);
@@ -151,6 +151,7 @@ export default async function OverviewPage() {
   // A skip today speaks first: the latest read was written before it.
   const skippedNow = !!skip && !week.inProgress && !doneToday;
   const coachLine = skippedNow ? pep[0] : punchSig ?? pep[0];
+  const firstName = (profile.display_name ?? "").trim().split(/\s+/)[0] || null;
   const DAYNAME = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   const cardTitle = week.inProgress ? week.inProgress.title : doneToday ? doneToday[doneToday.length - 1].title : day ? day.name : "Rest and recover";
   const cardSub = day && !week.inProgress && !doneToday ? `${day.exercises.length} lifts` : null;
@@ -170,7 +171,6 @@ export default async function OverviewPage() {
   bars.push({ href: "/steps", label: "Steps", value: `${(steps ?? 0).toLocaleString("en-US")} / 10k`, pct: pct(steps ?? 0, 10000), color: (steps ?? 0) >= 10000 ? "var(--jade)" : "#5a6f93" });
   if (sleepH != null) bars.push({ href: "/sleep", label: "Sleep last night", value: `${sleepH} / 7 h`, pct: pct(sleepH, 7), color: sleepH >= 7 ? "var(--jade)" : "#5a6f93" });
 
-  const lastScanDay = scan?.scanned_on ? fmtShort(scan.scanned_on) : "";
   const allCheck = checkLeft.filter((c) => c !== "weigh-in").length === 0;
   const sessionLabel = week.inProgress ? "In progress" : doneToday ? "Done today ✓" : skippedNow ? dayOffStatus(skip!.reason) : day ? `Session ${Math.min(weekCount + 1, 7)} of ${brk ? brk.workouts_per_week : 5}${cardSub ? ` · ${cardSub}` : ""}` : "Rest day";
   const sessionBtn = week.inProgress ? (
@@ -187,7 +187,7 @@ export default async function OverviewPage() {
 
   return (
     <main className="screen" style={{ gap: 24 }}>
-      <PageHeader gear above={`${DAYNAME[dow]} ${fmtDayMonth(today)}`} title="Today" />
+      <PageHeader gear aboveGap={14} above={`${DAYNAME[dow]} ${fmtDayMonth(today)}`} title={firstName ? `Hello, ${firstName}` : "Hello"} />
 
       <StoicCard line={stoicFor(today)} />
 
@@ -217,9 +217,7 @@ export default async function OverviewPage() {
         </section>
       ) : null}
 
-      <TodayLog day={lastScanDay}
-        body={{ done: weighedToday, due: weighDay && !weighedToday, status: weighedToday ? `${Number(wi!.weight_kg)} kg` : weighDay ? "Due" : "Weigh or scan" }}
-        checkin={evening
+      <TodayLog checkin={evening
           ? { done: eveDone, due: !eveDone, status: eveDone ? "Done" : "Evening", href: "/mind#evening" }
           : { done: allCheck, due: !allCheck, status: allCheck ? "Done" : `${checkLeft.filter((c) => c !== "weigh-in").length} left`, href: "/checkin" }} />
 
