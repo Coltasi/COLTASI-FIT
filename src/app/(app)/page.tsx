@@ -22,7 +22,7 @@ import { dayOffStatus, type SkipDayReason } from "@/lib/skip-day";
 import { fmtShort, fmtMDY } from "@/lib/dates";
 
 
-/** Today: the Coach's note and today's workout in one card, then quick check-ins and the week. */
+/** Today: Stoic line, the workout, one Coach line, then check-in/body and today's bars. */
 export default async function OverviewPage() {
   const { supabase, today, units, profile, tz } = await getContext();
   const programP = getProgram(supabase);
@@ -162,9 +162,10 @@ export default async function OverviewPage() {
   const pct = (v: number, max: number) => Math.max(0, Math.min(100, Math.round((v / max) * 100)));
   const bars: { href: string; label: string; value: string; pct: number; color: string }[] = [];
   if (tProt) bars.push({ href: "/food", label: "Protein", value: `${Math.round(foodProtein)} / ${tProt} g`, pct: pct(foodProtein, tProt), color: foodProtein >= tProt ? "var(--jade)" : "var(--rust)" });
-  if (burn) {
-    const under = Math.round(burn - foodKcal);
-    bars.push({ href: "/food", label: under >= 0 ? "Under your burn" : "Over your burn", value: `${Math.abs(under).toLocaleString("en-US")} kcal`, pct: pct(foodKcal, burn), color: under >= 0 ? "var(--navy-fill)" : "var(--crimson)" });
+  const kTarget = maintKcal ?? profile.target_kcal ?? burn;
+  if (kTarget) {
+    const left = Math.round(kTarget - foodKcal);
+    bars.push({ href: "/food", label: "Calories", value: left >= 0 ? `${left.toLocaleString("en-US")} left` : `${Math.abs(left).toLocaleString("en-US")} over`, pct: pct(foodKcal, kTarget), color: left >= 0 ? "var(--navy-fill)" : "var(--crimson)" });
   }
   bars.push({ href: "/steps", label: "Steps", value: `${(steps ?? 0).toLocaleString("en-US")} / 10k`, pct: pct(steps ?? 0, 10000), color: (steps ?? 0) >= 10000 ? "var(--jade)" : "#5a6f93" });
   if (sleepH != null) bars.push({ href: "/sleep", label: "Sleep last night", value: `${sleepH} / 7 h`, pct: pct(sleepH, 7), color: sleepH >= 7 ? "var(--jade)" : "#5a6f93" });
@@ -185,10 +186,19 @@ export default async function OverviewPage() {
   ) : null;
 
   return (
-    <main className="screen" style={{ gap: 20 }}>
+    <main className="screen" style={{ gap: 24 }}>
       <PageHeader gear above={`${DAYNAME[dow]} ${fmtDayMonth(today)}`} title="Today" />
 
       <StoicCard line={stoicFor(today)} />
+
+      <section className="feature" aria-label="Today's workout" style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: "14px 14px 14px 18px", borderRadius: 18 }}>
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <span className="eyebrow" style={{ display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{sessionLabel}</span>
+          <span className="disp" style={{ display: "block", fontSize: 24, fontWeight: 800, lineHeight: 1.15 }}>{cardTitle}</span>
+        </span>
+        {sessionBtn}
+      </section>
+      {owedNote && !week.inProgress && !doneToday ? <div style={{ marginTop: -8 }}>{owedNote}</div> : null}
 
       <Link prefetch={false} href="/progress" className="coachcard" aria-label="Open the Coach on Progress">
         <span style={{ flex: 1, minWidth: 0 }}>
@@ -208,21 +218,10 @@ export default async function OverviewPage() {
       ) : null}
 
       <TodayLog day={lastScanDay}
-        food={{ done: false, due: false, status: foodKcal ? `${Math.round(foodKcal).toLocaleString("en-US")} kcal` : "Nothing yet" }}
         body={{ done: weighedToday, due: weighDay && !weighedToday, status: weighedToday ? `${Number(wi!.weight_kg)} kg` : weighDay ? "Due" : "Weigh or scan" }}
         checkin={evening
           ? { done: eveDone, due: !eveDone, status: eveDone ? "Done" : "Evening", href: "/mind#evening" }
-          : { done: allCheck, due: !allCheck, status: allCheck ? "Done" : `${checkLeft.filter((c) => c !== "weigh-in").length} left`, href: "/checkin" }}
-        steps={{ done: (steps ?? 0) >= 10000, due: false, status: steps ? `${(steps / 1000).toFixed(1)}k` : "Add" }} />
-
-      <section className="feature" aria-label="Today's workout" style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: "14px 14px 14px 18px", borderRadius: 18 }}>
-        <span style={{ flex: 1, minWidth: 0 }}>
-          <span className="eyebrow" style={{ display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{sessionLabel}</span>
-          <span className="disp" style={{ display: "block", fontSize: 24, fontWeight: 800, lineHeight: 1.15 }}>{cardTitle}</span>
-        </span>
-        {sessionBtn}
-      </section>
-      {owedNote && !week.inProgress && !doneToday ? <div style={{ marginTop: -8 }}>{owedNote}</div> : null}
+          : { done: allCheck, due: !allCheck, status: allCheck ? "Done" : `${checkLeft.filter((c) => c !== "weigh-in").length} left`, href: "/checkin" }} />
 
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         {bars.map((b) => (
