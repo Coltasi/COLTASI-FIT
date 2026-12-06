@@ -33,7 +33,7 @@ export function CoachReadVisual({ punch, body, lifts, workouts, sleep, steps, mo
 
   return (
     <section className="feature clines" aria-label="Coach this week" style={{ padding: 20, gap: 0, borderRadius: 20 }}>
-      <p className="eyebrow" style={{ display: "flex", alignItems: "center", gap: 8 }}><CoachMark size={22} />Coach · this week</p>
+      <p className="eyebrow" style={{ display: "flex", alignItems: "center", gap: 8 }}><CoachMark size={22} />Coach · last 7 days</p>
       <p className="disp" style={{ fontSize: 28, lineHeight: 1.15, fontWeight: 800, marginTop: 8, marginBottom: 12 }}>{punch}</p>
 
       <Line href="/progress/lifting" label="Lifts" value={lifts.length ? (ups ? `↑ ${ups}` : downs ? `↓ ${downs}` : "=") : "–"} tone={lifts.length ? (ups > 0 ? true : downs > 0 ? false : null) : null}>

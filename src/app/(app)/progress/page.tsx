@@ -2,7 +2,7 @@ import Link from "next/link";
 import { PageHeader } from "@/components/ui";
 import { IconChevron } from "@/components/icons";
 import { getContext, getProgram } from "@/lib/data";
-import { addDays, weekStartOf } from "@/lib/dates";
+import { addDays } from "@/lib/dates";
 import { dayTotals } from "@/lib/energy";
 import { headline } from "@/lib/points";
 import { liftChange } from "@/components/coach-plan";
@@ -15,7 +15,8 @@ const GOOD = "var(--jade)", BAD = "var(--crimson)";
 /** Progress is where the Coach lives: the week as one line and five small pictures, then plain rows for each area. */
 export default async function ProgressPage() {
   const { supabase, today, units, profile } = await getContext();
-  const wk = weekStartOf(today);
+  // A rolling last 7 days (today included), so the card is never empty on a Sunday.
+  const wk = addDays(today, -6);
   const days = Array.from({ length: 7 }, (_, i) => addDays(wk, i));
   const [{ count: weekDone }, program, { data: food }, { data: moods }, { data: sleeps }, { data: reads }, { data: stepRows }, { data: bodyScans }] = await Promise.all([
     supabase.from("sessions").select("id", { count: "exact", head: true }).eq("status", "done").gte("session_date", wk),
@@ -40,7 +41,7 @@ export default async function ProgressPage() {
   const tiles: LiftTile[] = liftSigs.map((l) => (l.call === "up" ? "up" : l.call === "back_off" ? "down" : "hold"));
   const nextLift = liftSigs.map((l) => ({ l, c: liftChange(l, units) })).find((x) => x.c);
 
-  // This week, Sunday to Saturday. Sleep is filed under the night before (night_of = day - 1).
+  // The last 7 days. Sleep is filed under the night before (night_of = day - 1).
   const sleepBy = new Map(((sleeps ?? []) as { night_of: string; hours: number | string | null }[]).map((r) => [addDays(r.night_of, 1), r.hours == null ? null : Number(r.hours)]));
   const moodBy = new Map(((moods ?? []) as { day: string; mood: number | null }[]).map((r) => [r.day, r.mood]));
   // Steps leave today out: the count is still growing.
@@ -50,10 +51,10 @@ export default async function ProgressPage() {
 
   // Rows.
   const splitDays = program.filter((d) => d.program === "split").length || 4;
-  const dow = new Date(today + "T12:00:00Z").getUTCDay();
   // Days marked sick in the morning check-in don't count against the week.
   const sickDays = ((moods ?? []) as { day: string; sick: boolean | null }[]).filter((r) => r.sick && r.day <= today).length;
-  const expected = Math.max(0, Math.floor((splitDays * dow) / 7) - sickDays);
+  // Over any 7 days, one short of the full split still counts as on track (weekends off, life happens).
+  const expected = Math.max(0, splitDays - 1 - sickDays);
   const done = weekDone ?? 0;
   const tK = profile.target_kcal ?? null;
   const full = dayTotals((food ?? []) as { day: string; kcal: number; protein_g: number }[]).filter((d) => d.kcal >= 1000);
