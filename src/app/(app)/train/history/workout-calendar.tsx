@@ -101,28 +101,32 @@ export function WorkoutCalendar({ sessions, skips = [], days = [], today, bare =
         <div key={picked} style={{ marginTop: 12, paddingTop: 12, borderTop: "1px solid var(--line)", display: "flex", flexDirection: "column", gap: 8 }}>
           <p style={{ fontSize: 16, fontWeight: 700 }}>{fmtLong(picked)}</p>
           {pickedSessions.map((s) => (
-            <Link prefetch={false} key={s.id} href={`/train/session/${s.id}`} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 15, fontWeight: 600, color: "var(--navy)", minHeight: 44 }}>
-              <span aria-hidden style={{ width: 8, height: 8, borderRadius: "50%", background: KIND[s.kind]?.color ?? "var(--kingfisher)", flexShrink: 0 }} />
-              {s.title}<span className="pill" style={{ marginLeft: "auto" }}>View or edit</span>
+            <Link prefetch={false} key={s.id} href={`/train/session/${s.id}`} className="ghost" style={{ justifyContent: "space-between", gap: 10, padding: "0 16px", height: "auto", minHeight: 52, textDecoration: "none" }}>
+              <span style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+                <span aria-hidden style={{ width: 10, height: 10, borderRadius: "50%", background: KIND[s.kind]?.color ?? "var(--kingfisher)", flexShrink: 0 }} />
+                <span style={{ fontWeight: 700 }}>{s.title}</span>
+              </span>
+              <span style={{ color: "var(--ember-text)", fontWeight: 700, whiteSpace: "nowrap" }}>View or edit ›</span>
             </Link>
           ))}
           {pickedSkip ? (
             <div style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
-              <span aria-hidden style={{ width: 8, height: 8, borderRadius: "50%", background: isPlanned(pickedSkip.reason) ? "var(--mist)" : "var(--crimson)", marginTop: 7, flexShrink: 0 }} />
+              <span aria-hidden style={{ width: 10, height: 10, borderRadius: "50%", background: isPlanned(pickedSkip.reason) ? "var(--mist)" : "var(--crimson)", marginTop: 6, flexShrink: 0 }} />
               <div style={{ minWidth: 0 }}>
-                <p style={{ fontSize: 15, fontWeight: 600 }}>{pickedSkip.title}</p>
+                <p style={{ fontSize: 16, fontWeight: 700 }}>{pickedSkip.title}</p>
                 {pickedSkip.note ? <p className="cap" style={{ marginTop: 2, lineHeight: 1.45 }}>{pickedSkip.note}</p> : null}
               </div>
             </div>
           ) : !pickedSessions.length ? <p className="cap">Nothing logged.</p> : null}
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-            <button type="button" className="pill" onClick={() => setLogOpen(true)}>{pickedSessions.length ? "Add a workout" : "Log a workout"}</button>
-            {!pickedSessions.length ? (
-              <SkipDayButton dayId={null} dayName={null} date={picked} className="pill"
+          {/* Full-width buttons, stacked: they stay even with large text on the phone. */}
+          <button type="button" className="ghost" onClick={() => setLogOpen(true)}>{pickedSessions.length ? "Add a workout" : "Log a workout"}</button>
+          {!pickedSessions.length ? (
+            <div style={{ display: "grid", gridTemplateColumns: pickedSkip ? "repeat(2, minmax(0, 1fr))" : "minmax(0, 1fr)", gap: 8 }}>
+              <SkipDayButton dayId={null} dayName={null} date={picked} className="ghost"
                 label={pickedSkip ? "Change" : "Rest, sport or skip"} initial={pickedSkip ? { reason: pickedSkip.reason, note: pickedSkip.note } : undefined} />
-            ) : null}
-            {pickedSkip ? <button type="button" className="pill" disabled={busy} onClick={() => startT(() => undoSkipDay(picked))}>{busy ? "Removing…" : "Remove"}</button> : null}
-          </div>
+              {pickedSkip ? <button type="button" className="ghost" style={{ color: "var(--crimson)" }} disabled={busy} onClick={() => startT(() => undoSkipDay(picked))}>{busy ? "Removing…" : "Remove"}</button> : null}
+            </div>
+          ) : null}
         </div>
       ) : null}
 
