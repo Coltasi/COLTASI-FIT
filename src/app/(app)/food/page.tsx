@@ -226,11 +226,11 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
                 <div style={{ display: "flex", justifyContent: "space-between", gap: 12, fontSize: 17, fontWeight: 700, marginBottom: 6 }}>
                   <span>{m.name}</span>
                   <span className="num" style={{ display: "inline-flex", alignItems: "center", gap: 6, color: hit ? "#7fd8b8" : left != null && left < 0 ? BAD : undefined }}>
-                    {hit ? <><IconCheck size={18} />Hit, {Math.round(m.eaten)} g</> : left == null ? `${Math.round(m.eaten)} g eaten` : left >= 0 ? `${left} g left` : `${Math.abs(left)} g over`}
+                    {hit ? <IconCheck size={18} /> : null}{m.target == null ? `${Math.round(m.eaten)} g eaten` : `${Math.round(m.eaten)} / ${m.target} g`}
                   </span>
                 </div>
                 <div style={{ height: 10, borderRadius: 999, background: "var(--navy-2)", overflow: "hidden" }}>
-                  <div style={{ width: `${pct}%`, height: "100%", borderRadius: 999, background: hit ? "var(--jade)" : m.bar }} />
+                  <div style={{ width: `${pct}%`, height: "100%", borderRadius: 999, background: hit ? "var(--jade)" : left != null && left < 0 && m.name !== "Protein" ? BAD : m.bar }} />
                 </div>
               </div>
             );
