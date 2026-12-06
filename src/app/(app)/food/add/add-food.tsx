@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { IconGlass, IconCamera, IconImage, IconPen, IconSearch } from "@/components/icons";
+import { IconGlass, IconCamera, IconImage, IconPen, IconSearch, IconX } from "@/components/icons";
 import { deleteSaved, estimateFood, logFood, logSaved } from "../actions";
 import { Portion, type Draft, draftLabel, draftAmount, labelKey } from "./portion";
 import { macroLine, portionText, scale, type Label } from "@/lib/portion";
@@ -34,6 +34,7 @@ export function AddFood({ day, back, saved }: { day: string; back: string; saved
   // One box for everything: typing filters saved foods, and the same words feed Estimate when nothing matches.
   // With no search, the 8 most recently used saved foods show and the rest are one tap away.
   const [q, setQ] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
   const desc = q;
   const [showAll, setShowAll] = useState(false);
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
@@ -159,7 +160,13 @@ export function AddFood({ day, back, saved }: { day: string; back: string; saved
         <span aria-hidden="true" style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "var(--rust)", display: "flex" }}><IconSearch size={20} /></span>
         <input className="fld" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search or describe a meal" aria-label="Search saved foods or describe a meal"
           onKeyDown={(e) => { if (e.key === "Enter" && q.trim() && !shown.length) { e.preventDefault(); onDescribe(); } }}
-          style={{ paddingLeft: 44, border: "2px solid var(--rust)", width: "100%" }} />
+          style={{ paddingLeft: 44, paddingRight: q ? 52 : undefined, border: "2px solid var(--rust)", width: "100%" }} ref={searchRef} />
+        {q ? (
+          <button type="button" aria-label="Clear search" onClick={() => { setQ(""); setErr(null); searchRef.current?.focus(); }}
+            style={{ position: "absolute", right: 4, top: "50%", transform: "translateY(-50%)", width: 44, height: 44, border: 0, borderRadius: 10, background: "transparent", color: "var(--muted)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
+            <IconX size={22} />
+          </button>
+        ) : null}
       </div>
 
       {!q.trim() ? (

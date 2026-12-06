@@ -204,6 +204,8 @@ a.row:hover { background: var(--hover); color: var(--navy); }
 .dock > * { max-width: 440px; margin: 0 auto; }
 .screen.no-tabs + .dock, .dock.no-tabs { bottom: calc(20px + env(safe-area-inset-bottom)); }
 
+/* Search boxes use the app's own clear (x) button. */
+.fld::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
 .fld {
   width: 100%; height: 50px; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--surface);
   padding: 0 14px; font-size: 16px; color: var(--navy);

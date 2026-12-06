@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { IconChevron } from "@/components/icons";
+import { IconChevron, IconX } from "@/components/icons";
 import { GUIDES } from "@/lib/exercise-guides";
 
 export function LibraryList({ groups }: { groups: { name: string; items: { id: string; name: string }[] }[] }) {
@@ -21,9 +21,17 @@ export function LibraryList({ groups }: { groups: { name: string; items: { id: s
 
   return (
     <>
-      <label><span className="sr-only">Search lifts or muscles</span>
-        <input className="fld" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search lifts or muscles" autoComplete="off" />
-      </label>
+      <div style={{ position: "relative" }}>
+        <label><span className="sr-only">Search lifts or muscles</span>
+          <input className="fld" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search lifts or muscles" autoComplete="off" style={{ paddingRight: q ? 52 : undefined }} />
+        </label>
+        {q ? (
+          <button type="button" aria-label="Clear search" onClick={() => setQ("")}
+            style={{ position: "absolute", right: 4, top: "50%", transform: "translateY(-50%)", width: 44, height: 44, border: 0, borderRadius: 10, background: "transparent", color: "var(--muted)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
+            <IconX size={22} />
+          </button>
+        ) : null}
+      </div>
       {shown.map((g) => (
         <div key={g.name} className="card clip">
           <div style={{ padding: "12px 16px 8px" }}><p className="ln" style={{ fontSize: 17 }}>{g.name}</p></div>
