@@ -1,5 +1,5 @@
 /**
-^ * Nutrition: what the food log says about the last couple of weeks, with no AI calls.
+ * Nutrition: what the food log says about the last couple of weeks, with no AI calls.
  * Every food is judged by how much protein it gives per 100 kcal (bigger is better on a cut).
  * Self-contained on purpose: supabase/functions/weekly-summary/plate.ts is a copy of this file. Keep them in sync.
  */

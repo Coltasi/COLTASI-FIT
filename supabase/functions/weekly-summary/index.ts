@@ -361,7 +361,6 @@ ${evHtml}
 </td></tr>`;
 }
 
-// ---------- email ----------
 // ---------- nutrition (one swap, one best protein) ----------
 function plateLines(d: Awaited<ReturnType<typeof buildFor>>) {
   const s = d.plate.swaps.find((x) => x.swap), b = d.plate.best.find((x) => !/whey|powder|shake|isolate/i.test(x.name));
@@ -379,6 +378,7 @@ ${lines.map((l) => `<div style="font-size:13px;color:${C.navy};line-height:1.55;
 </td></tr>`;
 }
 
+// ---------- email ----------
 function statCell(label: string, value: string, sub: string, subColor: string, width = "33%") {
   return `<td width="${width}" valign="top" style="padding:4px;"><div style="background:${C.cream};border-radius:8px;padding:10px 10px 9px;">
 <div style="font-size:11px;color:${C.slate};">${label}</div>
