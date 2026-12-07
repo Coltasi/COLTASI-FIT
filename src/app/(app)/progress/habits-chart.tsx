@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import { stepTotalLine } from "@/lib/step-total";
 import { addDays, daysBetween, fmtDay, fmtShort } from "@/lib/dates";
 
 /** One logged day. `target` is that day's goal (food: calories, which is maintenance on a break day). */
@@ -124,6 +125,7 @@ export function HabitsChart({ data, stages = [], lastDay, kcalTarget, proteinTar
           </div>
         )}
       </div>
+      {tab === "steps" && rows.length ? <p style={{ fontSize: 17, fontWeight: 600, color: "var(--muted)", margin: 0 }}>{stepTotalLine(rows.reduce((t, d) => t + d.value, 0))}</p> : null}
       {tab === "food" && scored.length ? <p style={{ fontSize: 16, fontWeight: 600 }}>{hits} of {scored.length} {goalText}</p> : null}
 
       {rows.length ? (

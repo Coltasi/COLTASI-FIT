@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { addDays, daysBetween, fmtDay, fmtShort } from "@/lib/dates";
 import { deleteSteps, saveSteps } from "./actions";
+import { stepTotalLine } from "@/lib/step-total";
 
 const GOAL = 10000;
 const MAIN = [{ k: "1w", l: "1W", days: 7 }, { k: "1m", l: "1M", days: 31 }, { k: "3m", l: "3M", days: 91 }] as const;
@@ -51,6 +52,8 @@ export function StepsScreen({ data, today, initialDay }: { data: { day: string; 
   const done = data.filter((x) => x.day >= from && x.day < today);
   const avg = mean(done.map((x) => x.steps));
   const hits = done.filter((x) => x.steps >= GOAL).length;
+  // Total counts every logged day in the range, today's steps so far included.
+  const total = data.filter((x) => x.day >= from && x.day <= today).reduce((t, x) => t + x.steps, 0);
   const [pickedWeek, setPickedWeek] = useState<string | null>(null);
   const week = pickedWeek ? bars.find((b) => b.key === pickedWeek) : null;
 
@@ -150,6 +153,7 @@ export function StepsScreen({ data, today, initialDay }: { data: { day: string; 
             <span>{hits} of {done.length} days at 10k</span>
           </div>
         )}
+        {total > 0 ? <p style={{ fontSize: 17, fontWeight: 700, margin: 0 }}>{stepTotalLine(total)}</p> : null}
       </section>
     </>
   );
