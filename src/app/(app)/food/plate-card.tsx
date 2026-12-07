@@ -4,14 +4,14 @@ import type { Plate } from "@/lib/plate";
 
 const mmdd = (d: string) => `${d.slice(5, 7)}-${d.slice(8, 10)}`;
 
-/** "Your plate": the Coach's read on the last 14 days of food, easy swaps, best protein, and entries that look wrong. */
+/** Nutrition: the Coach's read on the last 14 days of food, easy swaps, best protein, and entries that look wrong. */
 export function PlateCard({ plate }: { plate: Plate }) {
   const { coach, swaps, best, checks } = plate;
   return (
-    <section id="plate" aria-label="Your plate" style={{ display: "flex", flexDirection: "column", gap: 14, scrollMarginTop: 16 }}>
+    <section id="plate" aria-label="Nutrition" style={{ display: "flex", flexDirection: "column", gap: 14, scrollMarginTop: 16 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-        <h2 style={{ fontSize: 22, fontWeight: 800, color: "var(--navy)", margin: 0 }}>Your plate</h2>
-        <span className="pill" style={{ pointerEvents: "none" }}>Last 14 days</span>
+        <h2 style={{ fontSize: 22, fontWeight: 800, color: "var(--navy)", margin: 0 }}>Nutrition</h2>
+        <span style={{ fontSize: 16, fontWeight: 600, color: "var(--muted)" }}>Last 14 days</span>
       </div>
 
       <div className="feature" style={{ padding: 18, gap: 8, borderRadius: 20 }}>
@@ -30,9 +30,10 @@ export function PlateCard({ plate }: { plate: Plate }) {
                   <span>{s.name}</span>
                   <span className="num" style={{ color: "var(--rust)", fontWeight: 800 }}>{s.per100} g</span>
                 </div>
-                <p style={{ fontSize: 16, fontWeight: 600, color: "var(--kingfisher-text)", margin: "4px 0 0" }}>
-                  {s.swap ? `Swap for ${s.swap}${s.swapPer100 ? `: about ${s.swapPer100} g` : ""}` : "Use less of it"}
-                </p>
+                <div style={{ ...rowLine, fontSize: 16, color: "var(--kingfisher-text)", marginTop: 4 }}>
+                  <span>{s.swap ? `Swap for ${s.swap}` : "Use less of it"}</span>
+                  {s.swapPer100 ? <span className="num" style={{ color: "var(--jade)", fontWeight: 800, whiteSpace: "nowrap" }}>{s.swapPer100} g</span> : null}
+                </div>
               </div>
             ))}
           </div>

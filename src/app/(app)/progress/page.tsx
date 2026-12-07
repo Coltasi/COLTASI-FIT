@@ -29,7 +29,7 @@ export default async function ProgressPage() {
     supabase.from("step_logs").select("day, steps").gte("day", wk).lt("day", today),
     // Body: the two latest scans with body fat or muscle, to show direction rather than distance from the goal.
     supabase.from("scans").select("scanned_on, body_fat_pct, muscle_mass_kg").or("body_fat_pct.not.is.null,muscle_mass_kg.not.is.null").order("scanned_on", { ascending: false }).limit(2),
-    // Your plate (Food tab): the same 14 days, for the Coach's one food line on the Food row.
+    // Nutrition card (Food tab): the same 14 days, for the Coach's one food line on the Food row.
     supabase.from("food_logs").select("id, day, name, kcal, protein_g, carbs_g, fat_g, source").gte("day", addDays(today, -13)).lte("day", today),
   ]);
 

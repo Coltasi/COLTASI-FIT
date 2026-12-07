@@ -1,5 +1,5 @@
 /**
- * "Your plate": what the food log says about the last couple of weeks, with no AI calls.
+^ * Nutrition: what the food log says about the last couple of weeks, with no AI calls.
  * Every food is judged by how much protein it gives per 100 kcal (bigger is better on a cut).
  * COPY of src/lib/plate.ts for the weekly email (Deno). Keep the two in sync.
  */

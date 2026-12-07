@@ -73,7 +73,7 @@ async function buildFor(userId: string, monday: string) {
     admin.from("mind_evenings").select("day, enjoyed, connected, spoke_up, stress").eq("user_id", userId).gte("day", monday).lte("day", sunday),
     admin.from("food_logs").select("day, kcal, protein_g").eq("user_id", userId).gte("day", monday).lte("day", sunday),
     admin.from("profiles").select("target_kcal, protein_g").eq("id", userId).maybeSingle(),
-    // Your plate: the last 14 days, same as the Food tab.
+    // Nutrition: the last 14 days, same as the Food tab.
     admin.from("food_logs").select("id, day, name, kcal, protein_g, carbs_g, fat_g, source").eq("user_id", userId).gte("day", addDays(monday, -7)).lte("day", sunday),
   ]);
   const sessions = (sessQ.data ?? []).filter((s) => s.status === "done");
@@ -362,7 +362,7 @@ ${evHtml}
 }
 
 // ---------- email ----------
-// ---------- your plate (one swap, one best protein) ----------
+// ---------- nutrition (one swap, one best protein) ----------
 function plateLines(d: Awaited<ReturnType<typeof buildFor>>) {
   const s = d.plate.swaps.find((x) => x.swap), b = d.plate.best.find((x) => !/whey|powder|shake|isolate/i.test(x.name));
   return [
@@ -374,7 +374,7 @@ function plateBlock(d: Awaited<ReturnType<typeof buildFor>>) {
   const lines = plateLines(d);
   if (!lines.length) return "";
   return `<tr><td style="padding:16px 24px 0;">
-<div style="font-size:14px;font-weight:700;color:${C.navy};">Your plate</div>
+<div style="font-size:14px;font-weight:700;color:${C.navy};">Nutrition</div>
 ${lines.map((l) => `<div style="font-size:13px;color:${C.navy};line-height:1.55;padding-top:4px;">${esc(l)}</div>`).join("")}
 </td></tr>`;
 }
