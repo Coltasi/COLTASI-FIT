@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { addDays, daysBetween, fmtDay, fmtShort } from "@/lib/dates";
 
 /** One logged day. `target` is that day's goal (food: calories, which is maintenance on a break day). */
@@ -157,7 +157,7 @@ export function HabitsChart({ data, stages = [], lastDay, kcalTarget, proteinTar
         // The tapped night (or week), otherwise the average over the range.
         const inRange = stages.filter((x) => x.day >= from && x.day <= lastDay);
         const pool = !sel ? inRange : weekly ? inRange.filter((x) => x.day >= sel && x.day < addDays(sel, 7)) : inRange.filter((x) => x.day === sel);
-        const title = !sel ? "Sleep stages, average" : weekly ? `Sleep stages, week of ${fmtShort(sel)}` : `Sleep stages, ${fmtDay(sel)}`;
+        const title = !sel ? "Average sleep stages" : weekly ? `Average sleep stages, week of ${fmtShort(sel)}` : `Sleep stages for ${fmtDay(sel)}`;
         return <StageBlock title={title} pool={pool} />;
       })() : null}
     </section>
@@ -185,24 +185,24 @@ function StageBlock({ title, pool }: { title: string; pool: SleepStages[] }) {
   const total = v.deep + v.rem + v.light + v.awake || 1;
   const scores = pool.map((x) => x.score).filter((x): x is number => x != null);
   const score = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null;
+  // One full-width row per stage (colour, name, time) so nothing wraps on a phone; score last, same style.
+  const line = (key: string, swatch: string | null, label: string, value: ReactNode) => (
+    <div key={key} style={{ display: "flex", alignItems: "center", gap: 12, fontSize: 18, padding: "10px 0", borderTop: "1px solid var(--line-soft)" }}>
+      <span aria-hidden style={{ width: 16, height: 16, borderRadius: 4, background: swatch ?? "transparent", flexShrink: 0 }} />
+      <span style={{ fontWeight: 600 }}>{label}</span>
+      <b style={{ fontWeight: 800, marginLeft: "auto", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>{value}</b>
+    </div>
+  );
   return (
     <div style={{ display: "grid", gap: 14, borderTop: "1px solid var(--line-soft)", paddingTop: 16 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
-        <p style={{ fontSize: 18, fontWeight: 800 }}>{title}</p>
-        {score != null ? <p style={{ fontSize: 17, fontWeight: 600, whiteSpace: "nowrap" }}>Score <b style={{ fontWeight: 800, color: score >= 70 ? "var(--jade)" : "var(--crimson)" }}>{score}</b></p> : null}
-      </div>
+      <p style={{ fontSize: 18, fontWeight: 800 }}>{title}</p>
       <div role="img" aria-label={STAGES.map((s) => `${s.l} ${hm(v[s.k])}`).join(", ")}
         style={{ display: "flex", height: 22, borderRadius: 11, overflow: "hidden", gap: 2 }}>
         {STAGES.map((s) => v[s.k] > 0 ? <span key={s.k} style={{ flex: v[s.k] / total, background: s.c }} /> : null)}
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px 16px" }}>
-        {STAGES.map((s) => (
-          <div key={s.k} style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 17 }}>
-            <span aria-hidden style={{ width: 14, height: 14, borderRadius: 4, background: s.c, flexShrink: 0 }} />
-            <span style={{ fontWeight: 600 }}>{s.l}</span>
-            <b style={{ fontWeight: 800, marginLeft: "auto" }}>{hm(v[s.k])}</b>
-          </div>
-        ))}
+      <div>
+        {STAGES.map((s) => line(s.k, s.c, s.l, hm(v[s.k])))}
+        {score != null ? line("score", null, "Sleep score", <span style={{ color: score >= 70 ? "var(--jade)" : "var(--crimson)" }}>{score}</span>) : null}
       </div>
     </div>
   );
