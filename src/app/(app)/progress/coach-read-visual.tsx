@@ -51,7 +51,7 @@ export function CoachReadVisual({ punch, body, lifts, workouts, sleep, steps, mo
       <Line href="/progress/habits?tab=sleep" label="Sleep" value={aSleep != null ? `${aSleep.toFixed(1)} h` : "–"} tone={aSleep == null ? null : aSleep >= 7}>
         {aSleep != null ? <Gauge value={aSleep} max={9} target={7} good={aSleep >= 7} /> : <Muted>Log your sleep</Muted>}
       </Line>
-      <Line href={food.note ? "/food#plate" : "/food?view=week"} label="Food" value={food.avgKcal != null ? `${(Math.round(food.avgKcal / 100) / 10).toFixed(1)}k` : "–"} tone={kcalGood}>
+      <Line href={food.note ? "/food#plate" : "/food?view=week"} label="Food" note={food.note} value={food.avgKcal != null ? `${(Math.round(food.avgKcal / 100) / 10).toFixed(1)}k kcal` : "–"} tone={kcalGood}>
         {food.protein.some((x) => x != null) ? (
           <span style={{ display: "flex", gap: 5, alignItems: "center" }} aria-label={`Protein hit on ${food.protein.filter((x) => x).length} of ${food.protein.filter((x) => x != null).length} days`}>
             {food.protein.map((x, i) => (
@@ -59,7 +59,6 @@ export function CoachReadVisual({ punch, body, lifts, workouts, sleep, steps, mo
             ))}
           </span>
         ) : <Muted>Log full days</Muted>}
-        {food.note ? <span style={{ display: "block", fontSize: 15, fontWeight: 600, color: "#fff", marginTop: 6, lineHeight: 1.35 }}>{food.note}</span> : null}
       </Line>
       <Line href="/progress/habits?tab=steps" label="Steps" value={aSteps != null ? `${(Math.round(aSteps / 100) / 10).toFixed(1)}k` : "–"} tone={aSteps == null ? null : aSteps >= 10000} colors={[STEP_UP, STEP_DOWN]}>
         {stepVals.length ? (
@@ -94,13 +93,15 @@ export function CoachReadVisual({ punch, body, lifts, workouts, sleep, steps, mo
   );
 }
 
-function Line({ href, label, value, tone, colors = [GOOD, BAD], children }: { href: RowHref; label: string; value: string; tone: boolean | null | undefined; colors?: [string, string]; children: React.ReactNode }) {
+function Line({ href, label, value, tone, colors = [GOOD, BAD], note, children }: { href: RowHref; label: string; value: string; tone: boolean | null | undefined; colors?: [string, string]; note?: string | null; children: React.ReactNode }) {
   return (
     <Link prefetch={false} href={href as never} className="cline">
       <span className="cl-l">{label}</span>
       <span className="cl-v">{children}</span>
       <span className="num cl-n" style={{ color: tone == null ? "#fff" : tone ? colors[0] : colors[1] }}>{value}</span>
       <IconChevron size={18} stroke="var(--on-navy-muted)" className="cl-c" />
+      {/* A note gets its own full-width line, so it never squeezes into the middle column. */}
+      {note ? <span style={{ gridColumn: "1 / -1", fontSize: 16, fontWeight: 600, color: "#fff", lineHeight: 1.35 }}>{note}</span> : null}
     </Link>
   );
 }

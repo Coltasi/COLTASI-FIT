@@ -105,16 +105,16 @@ function coachLine(full: { k: number; p: number }[], tK: number | null, tP: numb
   if (!tK) return { coach: swapIt ? `${swapIt}. It's the easiest protein upgrade in your log.` : "Set a calorie target in Settings so the Coach can judge your days.", short: swapIt ?? "Set a calorie target" };
   const gap = tK - avg;
   if (gap >= 300 && proteinOk) return {
-    coach: `You're about ${fmt(r50(gap))} under target most days, and in a cut that's where muscle goes. Add ${add} each day${ease}.`,
-    short: `Eat about ${fmt(r50(gap))} more a day`,
+    coach: `You're about ${fmt(r50(gap))} kcal under target most days, and in a cut that's where muscle goes. Add ${add} each day${ease}.`,
+    short: `Eat about ${fmt(r50(gap))} kcal more a day`,
   };
   if (gap >= 300) return {
     coach: `You're under on calories and protein most days. One more portion of ${b ? b.name.toLowerCase() : "chicken or skyr"} a day fixes both.`,
     short: "Short on calories and protein",
   };
   if (gap <= -150) return {
-    coach: `You're about ${fmt(r50(-gap))} over target most days. ${swapIt ? `${swapIt}: it's the easiest cut.` : "Drop one snack a day."}`,
-    short: swapIt ?? `About ${fmt(r50(-gap))} over a day`,
+    coach: `You're about ${fmt(r50(-gap))} kcal over target most days. ${swapIt ? `${swapIt}: it's the easiest cut.` : "Drop one snack a day."}`,
+    short: swapIt ?? `About ${fmt(r50(-gap))} kcal over a day`,
   };
   if (!proteinOk) return {
     coach: `Calories are on target but protein isn't. ${swapIt ? `${swapIt} to close the gap.` : "Add a shake or skyr on the short days."}`,
