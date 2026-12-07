@@ -5,6 +5,7 @@
 // POST ?test=1 (with the cron secret) sends this week's email right away, marked [Test].
 // Charts are PNG images rendered by quickchart.io, because email clients strip live charts.
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { analyzePlate, type PlateRow } from "./plate.ts";
 
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const TZ = "Europe/Madrid";
@@ -58,7 +59,7 @@ async function buildFor(userId: string, monday: string) {
   const histStart = addDays(monday, -90);
   const fourWkStart = addDays(monday, -21);
 
-  const [sessQ, sleepQ, stepQ, weighQ, scanQ, coachQ, mindQ, eveQ, foodQ, profQ] = await Promise.all([
+  const [sessQ, sleepQ, stepQ, weighQ, scanQ, coachQ, mindQ, eveQ, foodQ, profQ, plateQ] = await Promise.all([
     admin.from("sessions").select("id, kind, title, session_date, status")
       .eq("user_id", userId).gte("session_date", histStart).lte("session_date", sunday).order("session_date"),
     admin.from("sleep_logs").select("night_of, hours, wake_feeling")
@@ -72,6 +73,8 @@ async function buildFor(userId: string, monday: string) {
     admin.from("mind_evenings").select("day, enjoyed, connected, spoke_up, stress").eq("user_id", userId).gte("day", monday).lte("day", sunday),
     admin.from("food_logs").select("day, kcal, protein_g").eq("user_id", userId).gte("day", monday).lte("day", sunday),
     admin.from("profiles").select("target_kcal, protein_g").eq("id", userId).maybeSingle(),
+    // Your plate: the last 14 days, same as the Food tab.
+    admin.from("food_logs").select("id, day, name, kcal, protein_g, carbs_g, fat_g, source").eq("user_id", userId).gte("day", addDays(monday, -7)).lte("day", sunday),
   ]);
   const sessions = (sessQ.data ?? []).filter((s) => s.status === "done");
   const ids = sessions.map((s) => s.id);
@@ -211,6 +214,7 @@ async function buildFor(userId: string, monday: string) {
     proteinHit: pT ? fullFood.filter((x) => x.p >= pT * 0.95).length : null,
     targetKcal: kT,
   };
+  const plate = analyzePlate((plateQ.data ?? []) as PlateRow[], { today: addDays(sunday, 1), targetKcal: kT, targetProtein: pT });
 
   // Next split day, from the latest Coach read.
   const nextLine = (coachQ.data?.[0]?.next_session ?? "").split("\n")[0].trim();
@@ -218,7 +222,7 @@ async function buildFor(userId: string, monday: string) {
 
   return {
     monday, sunday, thisWeek, lastWeek, volThis, volLast, ups, downs, news, owed,
-    sleepWeek, avgSleep, avgSleepLast, shortNights, logged, roughMornings, weeks, avgSteps, avgStepsLast, stepDays, latestW, prevW, weighedThisWeek, nextUp, mind, evening, moodSplit, food,
+    sleepWeek, avgSleep, avgSleepLast, shortNights, logged, roughMornings, weeks, avgSteps, avgStepsLast, stepDays, latestW, prevW, weighedThisWeek, nextUp, mind, evening, moodSplit, food, plate,
   };
 }
 
@@ -358,6 +362,23 @@ ${evHtml}
 }
 
 // ---------- email ----------
+// ---------- your plate (one swap, one best protein) ----------
+function plateLines(d: Awaited<ReturnType<typeof buildFor>>) {
+  const s = d.plate.swaps.find((x) => x.swap), b = d.plate.best.find((x) => !/whey|powder|shake|isolate/i.test(x.name));
+  return [
+    ...(s ? [`Easy swap: ${s.name} for ${s.swap}`] : []),
+    ...(b ? [`Best protein: ${b.name}`] : []),
+  ];
+}
+function plateBlock(d: Awaited<ReturnType<typeof buildFor>>) {
+  const lines = plateLines(d);
+  if (!lines.length) return "";
+  return `<tr><td style="padding:16px 24px 0;">
+<div style="font-size:14px;font-weight:700;color:${C.navy};">Your plate</div>
+${lines.map((l) => `<div style="font-size:13px;color:${C.navy};line-height:1.55;padding-top:4px;">${esc(l)}</div>`).join("")}
+</td></tr>`;
+}
+
 function statCell(label: string, value: string, sub: string, subColor: string, width = "33%") {
   return `<td width="${width}" valign="top" style="padding:4px;"><div style="background:${C.cream};border-radius:8px;padding:10px 10px 9px;">
 <div style="font-size:11px;color:${C.slate};">${label}</div>
@@ -436,6 +457,7 @@ ${workoutList ? `<div style="font-size:12px;color:${C.stone};padding:8px 4px 0;"
 <div style="background:${C.tint};border-left:3px solid ${C.king};padding:10px 14px;margin-top:8px;">
 <table role="presentation" cellpadding="0" cellspacing="0">${recsHtml}</table></div>
 </td></tr>
+${plateBlock(d)}
 ${mindBlock(d)}
 <tr><td style="padding:20px 24px 0;">
 <div style="font-size:14px;font-weight:700;color:${C.navy};">Sleep, night by night</div>
@@ -460,7 +482,7 @@ ${mindBlock(d)}
   const text = [
     `${test ? "[Test] " : ""}Coltasi Fit, week of ${range}`, headline(d), "",
     `Workouts: ${n} (${wDelta.t})`, `Avg sleep: ${d.avgSleep != null ? r1(d.avgSleep) + "h" : "not logged"}`,
-    `Weight: ${wtVal}`, ...(d.mind ? [`Mood: ${d.mind.mood}/10 (energy ${d.mind.energy}, anxiety ${d.mind.anxiety})`] : []), ...eveningLines(d), "", "This week, focus on:", ...recs.map((r, i) => `${i + 1}. ${r}`), "", APP,
+    `Weight: ${wtVal}`, ...(d.mind ? [`Mood: ${d.mind.mood}/10 (energy ${d.mind.energy}, anxiety ${d.mind.anxiety})`] : []), ...eveningLines(d), ...plateLines(d), "", "This week, focus on:", ...recs.map((r, i) => `${i + 1}. ${r}`), "", APP,
   ].join("\n");
   return { html, text, subject: `${test ? "[Test] " : ""}Your week: ${headline(d)}` };
 }

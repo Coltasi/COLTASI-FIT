@@ -7,7 +7,7 @@ const GOOD = "#4fc59f", BAD = "#f08a7a", STEP_UP = "var(--lagoon)", STEP_DOWN = 
 export type DayVal = { d: string; v: number | null; future: boolean };
 export type LiftTile = "up" | "hold" | "down";
 
-export type RowHref = "/progress/body" | "/progress/lifting" | "/train/history" | "/progress/habits" | "/progress/habits?tab=sleep" | "/progress/habits?tab=steps" | "/mind" | "/food?view=week";
+export type RowHref = "/progress/body" | "/progress/lifting" | "/train/history" | "/progress/habits" | "/progress/habits?tab=sleep" | "/progress/habits?tab=steps" | "/mind" | "/food?view=week" | "/food#plate";
 
 /** Progress: the Coach's week as one punchy line, then one tappable row per area (picture + number), then the next move. */
 export function CoachReadVisual({ punch, body, lifts, workouts, sleep, steps, mood, food, next }: {
@@ -18,7 +18,7 @@ export function CoachReadVisual({ punch, body, lifts, workouts, sleep, steps, mo
   workouts: { done: number; of: number; good: boolean };
   sleep: DayVal[]; steps: DayVal[]; mood: DayVal[];
   /** Per finished day this week: protein hit or not (null = not a full day). Avg kcal against the target. */
-  food: { protein: (boolean | null)[]; avgKcal: number | null; targetKcal: number | null };
+  food: { protein: (boolean | null)[]; avgKcal: number | null; targetKcal: number | null; note?: string | null };
   next: { text: string } | null;
 }) {
   const ups = lifts.filter((l) => l === "up").length, downs = lifts.filter((l) => l === "down").length;
@@ -51,7 +51,7 @@ export function CoachReadVisual({ punch, body, lifts, workouts, sleep, steps, mo
       <Line href="/progress/habits?tab=sleep" label="Sleep" value={aSleep != null ? `${aSleep.toFixed(1)} h` : "–"} tone={aSleep == null ? null : aSleep >= 7}>
         {aSleep != null ? <Gauge value={aSleep} max={9} target={7} good={aSleep >= 7} /> : <Muted>Log your sleep</Muted>}
       </Line>
-      <Line href="/food?view=week" label="Food" value={food.avgKcal != null ? `${(Math.round(food.avgKcal / 100) / 10).toFixed(1)}k` : "–"} tone={kcalGood}>
+      <Line href={food.note ? "/food#plate" : "/food?view=week"} label="Food" value={food.avgKcal != null ? `${(Math.round(food.avgKcal / 100) / 10).toFixed(1)}k` : "–"} tone={kcalGood}>
         {food.protein.some((x) => x != null) ? (
           <span style={{ display: "flex", gap: 5, alignItems: "center" }} aria-label={`Protein hit on ${food.protein.filter((x) => x).length} of ${food.protein.filter((x) => x != null).length} days`}>
             {food.protein.map((x, i) => (
@@ -59,6 +59,7 @@ export function CoachReadVisual({ punch, body, lifts, workouts, sleep, steps, mo
             ))}
           </span>
         ) : <Muted>Log full days</Muted>}
+        {food.note ? <span style={{ display: "block", fontSize: 15, fontWeight: 600, color: "#fff", marginTop: 6, lineHeight: 1.35 }}>{food.note}</span> : null}
       </Line>
       <Line href="/progress/habits?tab=steps" label="Steps" value={aSteps != null ? `${(Math.round(aSteps / 100) / 10).toFixed(1)}k` : "–"} tone={aSteps == null ? null : aSteps >= 10000} colors={[STEP_UP, STEP_DOWN]}>
         {stepVals.length ? (

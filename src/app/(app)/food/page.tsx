@@ -13,6 +13,8 @@ import type { FoodRow } from "@/lib/rows";
 import { activeBreak, getBreaks } from "@/lib/breaks";
 import { todayLine, liftTrend, muscleCheck, proteinHitAt, type DayFull } from "@/lib/food-coach";
 import { trendPoints, trendRate } from "@/lib/coach";
+import { analyzePlate, type PlateRow } from "@/lib/plate";
+import { PlateCard } from "./plate-card";
 
 export default async function FoodPage({ searchParams }: { searchParams: Promise<{ day?: string; edit?: string; view?: string; range?: string; item?: string }> }) {
   const { supabase, today, profile, units, tz } = await getContext();
@@ -29,6 +31,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
     supabase.from("sessions").select("id").eq("status", "done").eq("session_date", today).limit(1),
     supabase.from("session_exercises").select("exercise_id, sessions!inner(session_date, status), session_sets(weight_kg, done)")
       .eq("sessions.status", "done").gte("sessions.session_date", addDays(today, -42)),
+    supabase.from("food_logs").select("id, day, name, kcal, protein_g, carbs_g, fat_g, source").gte("day", addDays(today, -13)).lte("day", today),
   ]);
   const [{ data: rows }, energy, { data: week }, { data: lastWeigh }, { data: lastScan }, breaks] = await Promise.all([
     supabase.from("food_logs").select("id, name, kcal, protein_g, carbs_g, fat_g, portion, source, saved_food_id, saved_foods(kcal, protein_g, carbs_g, fat_g, base_g)").eq("day", day).order("created_at"),
@@ -38,7 +41,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
     supabase.from("scans").select("scanned_on, weight_kg").not("weight_kg", "is", null).order("scanned_on", { ascending: false }).limit(1),
     getBreaks(supabase),
   ]);
-  const [{ data: last7 }, points, { data: doneToday }, { data: liftRows }] = await checkP;
+  const [{ data: last7 }, points, { data: doneToday }, { data: liftRows }, { data: plateRows }] = await checkP;
   const items = (rows ?? []) as unknown as { id: string; name: string; kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; portion: string | null; source: string; saved_foods: { kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; base_g: number | null } | null }[];
   const kcal = items.reduce((s, r) => s + Number(r.kcal), 0);
   const protein = items.reduce((s, r) => s + Number(r.protein_g), 0);
@@ -76,6 +79,8 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
     rateKgWeek: trendRate(points, today), currentKg, lifts: liftTrend([...liftMap.values()], checkFrom),
     burn: energy.tdee ? Math.round(energy.tdee) : null, targetKcal: tK, targetProtein: tP,
   });
+
+  const plate = analyzePlate((plateRows ?? []) as PlateRow[], { today, targetKcal: tK, targetProtein: tP });
 
   const yesterday = addDays(today, -1);
   const edit = sp.edit === "1";
@@ -257,6 +262,8 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
         </span>
         <IconChevron className="chev" />
       </Link>
+
+      {day === today ? <PlateCard plate={plate} /> : null}
       </>
       )}
       </>

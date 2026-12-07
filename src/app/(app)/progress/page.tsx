@@ -8,6 +8,7 @@ import { headline } from "@/lib/points";
 import { liftChange } from "@/components/coach-plan";
 import type { LiftSignal } from "@/lib/coach-signals";
 import { AskBox } from "../coach/ask-box";
+import { analyzePlate, type PlateRow } from "@/lib/plate";
 import { CoachReadVisual, type DayVal, type LiftTile } from "./coach-read-visual";
 
 const GOOD = "var(--jade)", BAD = "var(--crimson)";
@@ -18,7 +19,7 @@ export default async function ProgressPage() {
   // A rolling last 7 days (today included), so the card is never empty on a Sunday.
   const wk = addDays(today, -6);
   const days = Array.from({ length: 7 }, (_, i) => addDays(wk, i));
-  const [{ count: weekDone }, program, { data: food }, { data: moods }, { data: sleeps }, { data: reads }, { data: stepRows }, { data: bodyScans }] = await Promise.all([
+  const [{ count: weekDone }, program, { data: food }, { data: moods }, { data: sleeps }, { data: reads }, { data: stepRows }, { data: bodyScans }, { data: plateRows }] = await Promise.all([
     supabase.from("sessions").select("id", { count: "exact", head: true }).eq("status", "done").gte("session_date", wk),
     getProgram(supabase),
     supabase.from("food_logs").select("day, kcal, protein_g").gte("day", wk).lt("day", today),
@@ -28,6 +29,8 @@ export default async function ProgressPage() {
     supabase.from("step_logs").select("day, steps").gte("day", wk).lt("day", today),
     // Body: the two latest scans with body fat or muscle, to show direction rather than distance from the goal.
     supabase.from("scans").select("scanned_on, body_fat_pct, muscle_mass_kg").or("body_fat_pct.not.is.null,muscle_mass_kg.not.is.null").order("scanned_on", { ascending: false }).limit(2),
+    // Your plate (Food tab): the same 14 days, for the Coach's one food line on the Food row.
+    supabase.from("food_logs").select("id, day, name, kcal, protein_g, carbs_g, fat_g, source").gte("day", addDays(today, -13)).lte("day", today),
   ]);
 
 
@@ -83,7 +86,7 @@ export default async function ProgressPage() {
         lifts={tiles}
         workouts={{ done, of: splitDays, good: done >= expected }}
         sleep={series(sleepBy)} steps={stepSeries} mood={series(moodBy)}
-        food={{ protein: proteinDots, avgKcal, targetKcal: tK }}
+        food={{ protein: proteinDots, avgKcal, targetKcal: tK, note: analyzePlate((plateRows ?? []) as PlateRow[], { today, targetKcal: tK, targetProtein: tP }).short }}
         next={nextLift ? { text: `${nextLift.l.name} ${nextLift.c!.short}` } : null}
       />
 

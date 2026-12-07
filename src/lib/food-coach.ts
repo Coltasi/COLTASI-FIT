@@ -25,7 +25,8 @@ export function todayLine(o: {
     if (late) return `${p} g protein short. Close it with a shake or Greek yogurt before bed.`;
     return `${p} g protein to go. Build your next meal around it.`;
   }
-  const lead = tP ? "Protein's locked in." : "";
+  // No stock "protein's locked in" opener: the macro bar already shows protein hit.
+  const lead = "";
   if (Math.abs(left) <= 150) return `${lead} Calories on target. Clean day.`.trim();
   if (left < -150) return `${lead} ${fmt(-left)} over. One day doesn't decide anything, the week does.`.trim();
   if (o.holiday) return `${lead} ${fmt(left)} left at maintenance. Eat normally.`.trim();
