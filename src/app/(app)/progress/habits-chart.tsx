@@ -5,6 +5,8 @@ import { addDays, daysBetween, fmtDay, fmtShort } from "@/lib/dates";
 
 /** One logged day. `target` is that day's goal (food: calories, which is maintenance on a break day). */
 export type HabitDay = { day: string; value: number; target?: number | null; protein?: number };
+/** Garmin's sleep stages for a night (filed under night_of, like sleep), in hours. */
+export type SleepStages = { day: string; deep: number; rem: number; light: number; awake: number; score: number | null };
 export type HabitKey = "sleep" | "steps" | "food";
 
 const RANGES = [{ k: "1w", l: "1W", days: 7 }, { k: "1m", l: "1M", days: 31 }, { k: "3m", l: "3M", days: 91 }, { k: "6m", l: "6M", days: 183 }, { k: "ytd", l: "YTD", days: null }, { k: "1y", l: "1Y", days: 365 }] as const;
@@ -31,8 +33,8 @@ function hit(k: HabitKey, d: { value: number; target?: number | null }): boolean
  * Up to 1M it's one bar per day; longer ranges show weekly averages so the bars stay readable.
  * Green bars hit the goal, red ones didn't. Today is left out (steps and food are still filling in).
  */
-export function HabitsChart({ data, lastDay, kcalTarget, proteinTarget, initialTab, only }: {
-  data: Record<HabitKey, HabitDay[]>; lastDay: string; kcalTarget: number | null; proteinTarget: number | null;
+export function HabitsChart({ data, stages = [], lastDay, kcalTarget, proteinTarget, initialTab, only }: {
+  data: Record<HabitKey, HabitDay[]>; stages?: SleepStages[]; lastDay: string; kcalTarget: number | null; proteinTarget: number | null;
   /** Open on this tab (e.g. from the Steps row) instead of the last one used. */
   initialTab?: HabitKey;
   /** Show just this one habit, with no tab switcher (the Steps page). */
@@ -151,6 +153,57 @@ export function HabitsChart({ data, lastDay, kcalTarget, proteinTarget, initialT
         <p className="cap">Nothing logged in this range.</p>
       )}
       <p className="cap">{fmtShort(from)} to {fmtShort(lastDay)}{weekly ? ", one bar per week" : ""}. Dashed line is {lineText}.</p>
+      {tab === "sleep" ? (() => {
+        // The tapped night (or week), otherwise the average over the range.
+        const inRange = stages.filter((x) => x.day >= from && x.day <= lastDay);
+        const pool = !sel ? inRange : weekly ? inRange.filter((x) => x.day >= sel && x.day < addDays(sel, 7)) : inRange.filter((x) => x.day === sel);
+        const title = !sel ? "Sleep stages, average" : weekly ? `Sleep stages, week of ${fmtShort(sel)}` : `Sleep stages, ${fmtDay(sel)}`;
+        return <StageBlock title={title} pool={pool} />;
+      })() : null}
     </section>
+  );
+}
+
+const STAGES = [
+  { k: "deep", l: "Deep", c: "var(--navy-fill)" },
+  { k: "rem", l: "REM", c: "var(--kingfisher)" },
+  { k: "light", l: "Light", c: "var(--lagoon)" },
+  { k: "awake", l: "Awake", c: "var(--ember)" },
+] as const;
+const hm = (h: number) => { const m = Math.round(h * 60); return m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m` : `${m}m`; };
+
+/** One stacked bar (deep / REM / light / awake) plus a legend with the time in each, and Garmin's sleep score. */
+function StageBlock({ title, pool }: { title: string; pool: SleepStages[] }) {
+  if (!pool.length) return (
+    <div style={{ display: "grid", gap: 6, borderTop: "1px solid var(--line-soft)", paddingTop: 16 }}>
+      <p style={{ fontSize: 18, fontWeight: 800 }}>{title}</p>
+      <p style={{ fontSize: 16, color: "var(--muted)" }}>No Garmin stages for this.</p>
+    </div>
+  );
+  const avg = (f: (x: SleepStages) => number) => pool.reduce((t, x) => t + f(x), 0) / pool.length;
+  const v = { deep: avg((x) => x.deep), rem: avg((x) => x.rem), light: avg((x) => x.light), awake: avg((x) => x.awake) };
+  const total = v.deep + v.rem + v.light + v.awake || 1;
+  const scores = pool.map((x) => x.score).filter((x): x is number => x != null);
+  const score = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null;
+  return (
+    <div style={{ display: "grid", gap: 14, borderTop: "1px solid var(--line-soft)", paddingTop: 16 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
+        <p style={{ fontSize: 18, fontWeight: 800 }}>{title}</p>
+        {score != null ? <p style={{ fontSize: 17, fontWeight: 600, whiteSpace: "nowrap" }}>Score <b style={{ fontWeight: 800, color: score >= 70 ? "var(--jade)" : "var(--crimson)" }}>{score}</b></p> : null}
+      </div>
+      <div role="img" aria-label={STAGES.map((s) => `${s.l} ${hm(v[s.k])}`).join(", ")}
+        style={{ display: "flex", height: 22, borderRadius: 11, overflow: "hidden", gap: 2 }}>
+        {STAGES.map((s) => v[s.k] > 0 ? <span key={s.k} style={{ flex: v[s.k] / total, background: s.c }} /> : null)}
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px 16px" }}>
+        {STAGES.map((s) => (
+          <div key={s.k} style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 17 }}>
+            <span aria-hidden style={{ width: 14, height: 14, borderRadius: 4, background: s.c, flexShrink: 0 }} />
+            <span style={{ fontWeight: 600 }}>{s.l}</span>
+            <b style={{ fontWeight: 800, marginLeft: "auto" }}>{hm(v[s.k])}</b>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
