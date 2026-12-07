@@ -428,7 +428,7 @@ function renderEmail(d: Awaited<ReturnType<typeof buildFor>>, recs: string[], te
 <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;background:#FFFFFF;border-radius:12px;overflow:hidden;font-family:Montserrat,'Helvetica Neue',Arial,sans-serif;">
 <tr><td style="background:${C.navy};padding:22px 24px 0;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-<td width="52" valign="middle"><a href="${APP}" style="text-decoration:none;"><img src="${APP}/icons/icon-192.png" width="44" height="44" alt="Coltasi" style="display:block;width:44px;height:44px;border-radius:11px;border:0;"></a></td>
+<td width="52" valign="middle"><a href="${APP}" style="text-decoration:none;"><img src="${APP}/icons/icon-v3-192.png" width="44" height="44" alt="Coltasi" style="display:block;width:44px;height:44px;border-radius:11px;border:0;"></a></td>
 <td valign="middle" style="padding-left:12px;">
 <div style="font-size:22px;font-weight:800;color:#FFFFFF;letter-spacing:-.2px;line-height:1.1;">Coltasi Fit</div>
 <div style="font-size:12px;color:${C.lagoon};margin-top:3px;">Your weekly summary${test ? " · test" : ""}</div>
