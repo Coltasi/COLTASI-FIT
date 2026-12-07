@@ -1,5 +1,5 @@
 // Pulls steps, sleep and calories from the Garmin Connect Personal API.
-// - Hourly via pg_cron (x-cron-secret): syncs the last 3 days for every linked user.
+// - Hourly via pg_cron (x-cron-secret): syncs the last 3 days for every linked user (body { days } for a backfill).
 // - From the app (signed-in user's JWT), body { action }:
 //     "connect"    { key }  checks the key with Garmin, stores it, backfills 90 days
 //     "sync"                syncs the last 3 days now
@@ -56,7 +56,7 @@ async function get(link: Link, path: string, params: Record<string, string>) {
   }
 }
 
-type Day = { day: string; steps?: number | null; kcal_total?: number | null; kcal_active?: number | null; kcal_resting?: number | null; resting_hr?: number | null; stress_avg?: number | null; body_battery_max?: number | null; sleep_seconds?: number | null; deep_seconds?: number | null; rem_seconds?: number | null; sleep_score?: number | null };
+type Day = { day: string; steps?: number | null; kcal_total?: number | null; kcal_active?: number | null; kcal_resting?: number | null; resting_hr?: number | null; stress_avg?: number | null; body_battery_max?: number | null; sleep_seconds?: number | null; deep_seconds?: number | null; rem_seconds?: number | null; light_seconds?: number | null; awake_seconds?: number | null; sleep_score?: number | null };
 
 /** Syncs [from, to] (inclusive) in 28-day chunks. Returns how many days came back. */
 async function syncRange(link: Link, from: string, to: string) {
@@ -83,6 +83,8 @@ async function syncRange(link: Link, from: string, to: string) {
       d.sleep_seconds = s.sleepTimeSeconds;
       d.deep_seconds = s.deepSleepSeconds ?? null;
       d.rem_seconds = s.remSleepSeconds ?? null;
+      d.light_seconds = s.lightSleepSeconds ?? null;
+      d.awake_seconds = s.awakeSleepSeconds ?? null;
       const o = s.sleepScores?.overall ?? s.sleepScores?.overallScore;
       d.sleep_score = typeof o === "object" ? o?.value ?? null : o ?? null;
     }
@@ -98,7 +100,13 @@ async function syncRange(link: Link, from: string, to: string) {
 
   // Sleep: Garmin files sleep under the morning you woke; the app files it under the night before.
   // Only hours are written, so how you woke up, flags and notes are kept.
-  const sleep = rows.filter((r) => r.sleep_seconds).map((r) => ({ user_id: uid, night_of: addDays(r.day, -1), hours: Math.round((r.sleep_seconds! / 3600) * 10) / 10, source: "garmin" }));
+  // A night whose hours you corrected yourself (source 'manual') is left alone: your number wins.
+  let sleep = rows.filter((r) => r.sleep_seconds).map((r) => ({ user_id: uid, night_of: addDays(r.day, -1), hours: Math.round((r.sleep_seconds! / 3600) * 10) / 10, source: "garmin" }));
+  if (sleep.length) {
+    const { data: mine } = await admin.from("sleep_logs").select("night_of").eq("user_id", uid).eq("source", "manual").in("night_of", sleep.map((x) => x.night_of));
+    const keep = new Set(((mine ?? []) as { night_of: string }[]).map((x) => x.night_of));
+    sleep = sleep.filter((x) => !keep.has(x.night_of));
+  }
   if (sleep.length) await admin.from("sleep_logs").upsert(sleep, { onConflict: "user_id,night_of" });
 
   // Daily burn for Food: average total calories over the last 14 finished days (needs 7).
@@ -130,8 +138,11 @@ Deno.serve(async (req) => {
   try {
     if (req.headers.get("x-cron-secret") === (await secret("reminder_cron_secret"))) {
       const { data: links } = await admin.from("garmin_links").select("user_id, api_key, access_token, token_expires_at");
+      // The hourly run re-checks 3 days; a one-off backfill can pass { days } (up to 120).
+      const cb = await req.json().catch(() => ({}));
+      const back = Math.min(120, Math.max(3, Number(cb?.days) || 3));
       const out = [];
-      for (const l of (links ?? []) as Link[]) out.push(await syncUser(l, 3));
+      for (const l of (links ?? []) as Link[]) out.push(await syncUser(l, back));
       return json({ users: out.length, out });
     }
 

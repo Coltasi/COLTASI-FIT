@@ -5,6 +5,7 @@ import { after } from "next/server";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { currentUser } from "@/lib/supabase/user";
+import { sleepSource } from "@/lib/sleep-source";
 import { getContext } from "@/lib/data";
 import { writeCoachRead } from "@/lib/coach";
 import { SCALES, needsSupport } from "@/lib/mind";
@@ -28,9 +29,11 @@ export async function saveMorning(_prev: { error: string | null }, fd: FormData)
   const hours = Number(fd.get("hours"));
   if (!(hours >= 0 && hours <= 24)) return { error: "Hours should be between 0 and 24." };
   const feeling = String(fd.get("wake_feeling") ?? "");
+  const source = await sleepSource(supabase, String(fd.get("night_of")), hours);
   const { error: sErr } = await supabase.from("sleep_logs").upsert({
     night_of: String(fd.get("night_of")),
     hours,
+    source,
     wake_feeling: FEELINGS.includes(feeling) ? feeling : null,
     flags: fd.getAll("flags").map(String).filter((f) => FLAGS.includes(f)),
   }, { onConflict: "user_id,night_of" });
