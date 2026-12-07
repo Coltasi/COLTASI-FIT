@@ -60,9 +60,7 @@ export function HabitsChart({ data, stages = [], lastDay, kcalTarget, proteinTar
   const len = daysBetween(from, lastDay) + 1;
   const all = data[tab];
   const rows = all.filter((d) => d.day >= from && d.day <= lastDay);
-  const prev = all.filter((d) => d.day >= addDays(from, -len) && d.day < from);
   const avg = mean(rows.map((d) => d.value));
-  const avgPrev = mean(prev.map((d) => d.value));
   const scored = rows.map((d) => hit(tab, d)).filter((x): x is boolean => x != null);
   const hits = scored.filter(Boolean).length;
 
@@ -87,7 +85,8 @@ export function HabitsChart({ data, stages = [], lastDay, kcalTarget, proteinTar
   const fmt = (v: number) => (tab === "sleep" ? h1(v) : n0(v));
   const avgProtein = tab === "food" ? mean(rows.map((d) => d.protein ?? 0)) : null;
   const goalText = tab === "sleep" ? `nights at ${SLEEP_H} h or more` : tab === "steps" ? "days at 10,000 or more" : "days on calorie target";
-  const avgLabel = tab === "sleep" ? "avg per night" : tab === "steps" ? "avg steps a day" : `avg kcal${kcalTarget ? ` / ${n0(kcalTarget)}` : ""}`;
+  const goalShort = tab === "steps" ? "days at 10k" : tab === "food" ? "days on target" : "nights at 7 h";
+  const avgLabel = tab === "sleep" ? "avg per night" : tab === "steps" ? "avg a day" : `avg kcal${kcalTarget ? ` / ${n0(kcalTarget)}` : ""}`;
   const avgGood = avg == null ? null : tab === "food" ? (kcalTarget ? avg <= kcalTarget * 1.05 : null) : hit(tab, { value: avg });
   const lineText = tab === "sleep" ? `${SLEEP_H} hours` : tab === "steps" ? "10,000 steps" : "your calorie target";
 
@@ -111,12 +110,17 @@ export function HabitsChart({ data, stages = [], lastDay, kcalTarget, proteinTar
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
         <div className="stat">
           <b style={{ color: avgGood == null ? undefined : avgGood ? tone.goodText : tone.badText }}>{avg == null ? "–" : fmt(avg)}</b>
-          <span>{avgLabel}{avg != null && avgPrev != null ? `, ${avg >= avgPrev ? "up" : "down"} from ${fmt(avgPrev)}` : ""}</span>
+          <span>{avgLabel}</span>
         </div>
         {tab === "food" ? (
           <div className="stat">
             <b style={{ color: avgProtein == null || !proteinTarget ? undefined : avgProtein >= proteinTarget * 0.95 ? "var(--jade)" : "var(--crimson)" }}>{avgProtein == null ? "–" : `${Math.round(avgProtein)} g`}</b>
             <span>avg protein{proteinTarget ? ` / ${proteinTarget} g` : ""}</span>
+          </div>
+        ) : tab === "steps" ? (
+          <div className="stat">
+            <b>{rows.length ? stepTotalLine(rows.reduce((t, d) => t + d.value, 0)) : "–"}</b>
+            <span>total steps</span>
           </div>
         ) : (
           <div className="stat">
@@ -125,16 +129,6 @@ export function HabitsChart({ data, stages = [], lastDay, kcalTarget, proteinTar
           </div>
         )}
       </div>
-      {tab === "steps" && rows.length ? <p style={{ fontSize: 17, fontWeight: 600, color: "var(--muted)", margin: 0 }}>{stepTotalLine(rows.reduce((t, d) => t + d.value, 0))}</p> : null}
-      {tab === "food" && scored.length ? <p style={{ fontSize: 16, fontWeight: 600 }}>{hits} of {scored.length} {goalText}</p> : null}
-
-      {rows.length ? (
-        <p aria-live="polite" style={{ fontSize: 17, fontWeight: 600, minHeight: 24, color: picked ? "var(--navy)" : "var(--muted)" }}>
-          {picked
-            ? <>{weekly ? `Week of ${fmtShort(picked.key)}` : fmtDay(picked.key)}: <b style={{ fontWeight: 800, color: picked.v == null || picked.ok == null ? undefined : picked.ok ? tone.goodText : tone.badText }}>{picked.v == null ? "nothing logged" : `${fmt(picked.v)}${tab === "steps" ? " steps" : tab === "food" ? " kcal" : ""}${weekly && picked.v != null ? " avg" : ""}`}</b></>
-            : "Tap a bar to see that day"}
-        </p>
-      ) : null}
       {rows.length ? (
         <div style={{ position: "relative", height: 96 }} role="group"
           aria-label={`${TABS.find((t) => t.k === tab)!.l} ${weekly ? "per week on average" : "per day"} since ${fmtShort(from)}. Dashed line is ${lineText}. ${tab === "steps" ? "Blue hit it, orange didn't." : "Green hit it, red didn't."}`}>
@@ -154,7 +148,13 @@ export function HabitsChart({ data, stages = [], lastDay, kcalTarget, proteinTar
       ) : (
         <p className="cap">Nothing logged in this range.</p>
       )}
-      <p className="cap">{fmtShort(from)} to {fmtShort(lastDay)}{weekly ? ", one bar per week" : ""}. Dashed line is {lineText}.</p>
+      {rows.length && (picked || tab !== "sleep") ? (
+        <p aria-live="polite" style={{ fontSize: 17, fontWeight: 600, minHeight: 24, margin: 0, color: picked ? "var(--navy)" : "var(--muted)" }}>
+          {picked
+            ? <>{weekly ? `Week of ${fmtShort(picked.key)}` : fmtDay(picked.key)}: <b style={{ fontWeight: 800, color: picked.v == null || picked.ok == null ? undefined : picked.ok ? tone.goodText : tone.badText }}>{picked.v == null ? "nothing logged" : `${fmt(picked.v)}${tab === "steps" ? " steps" : tab === "food" ? " kcal" : ""}${weekly && picked.v != null ? " avg" : ""}`}</b></>
+            : tab !== "sleep" && scored.length ? `${hits} of ${scored.length} ${goalShort}` : null}
+        </p>
+      ) : null}
       {tab === "sleep" ? (() => {
         // The tapped night (or week), otherwise the average over the range.
         const inRange = stages.filter((x) => x.day >= from && x.day <= lastDay);

@@ -153,7 +153,7 @@ export function StepsScreen({ data, today, initialDay }: { data: { day: string; 
             <span>{hits} of {done.length} days at 10k</span>
           </div>
         )}
-        {total > 0 ? <p style={{ fontSize: 17, fontWeight: 700, margin: 0 }}>{stepTotalLine(total)}</p> : null}
+        {total > 0 ? <p style={{ fontSize: 17, fontWeight: 700, margin: 0 }}>Total {stepTotalLine(total)} steps</p> : null}
       </section>
     </>
   );
