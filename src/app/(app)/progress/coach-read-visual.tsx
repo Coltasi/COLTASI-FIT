@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CoachMark } from "@/components/ui";
 import { IconChevron } from "@/components/icons";
+import { unit, w, type Units } from "@/lib/units";
 
 const GOOD = "#4fc59f", BAD = "#f08a7a", STEP_UP = "var(--lagoon)", STEP_DOWN = "var(--ember)", EMPTY = "rgba(255,255,255,.2)";
 
@@ -10,10 +11,11 @@ export type LiftTile = "up" | "hold" | "down";
 export type RowHref = "/progress/body" | "/progress/lifting" | "/train/history" | "/progress/habits" | "/progress/habits?tab=sleep" | "/progress/habits?tab=steps" | "/mind" | "/food?view=week" | "/food#plate";
 
 /** Progress: the Coach's week as one punchy line, then one tappable row per area (picture + number), then the next move. */
-export function CoachReadVisual({ punch, body, lifts, workouts, sleep, steps, mood, food, next }: {
+export function CoachReadVisual({ punch, body, units, lifts, workouts, sleep, steps, mood, food, next }: {
   punch: string;
-  /** Latest scan's body fat, coloured by direction since the scan before; muscle change in words. */
-  body: { fat: number | null; fatDown: boolean | null; muscle: "up" | "holding" | "down" | null } | null;
+  /** Latest weigh-in and its change over about a week (the headline); muscle change since the last scan in words. */
+  body: { weightKg: number | null; weightChangeKg: number | null; weightDays: number | null; fat: number | null; fatDown: boolean | null; muscle: "up" | "holding" | "down" | null } | null;
+  units: Units;
   lifts: LiftTile[];
   workouts: { done: number; of: number; good: boolean };
   sleep: DayVal[]; steps: DayVal[]; mood: DayVal[];
@@ -76,12 +78,15 @@ export function CoachReadVisual({ punch, body, lifts, workouts, sleep, steps, mo
           ))}
         </span>
       </Line>
-      <Line href="/progress/body" label="Body" value={body?.fat != null ? `${body.fat.toFixed(1)}%` : "–"} tone={body?.fatDown ?? null}>
-        {body?.muscle ? (
-          <span style={{ fontSize: 16, fontWeight: 700, color: body.muscle === "down" ? BAD : body.muscle === "up" ? GOOD : "#fff" }}>
-            {body.muscle === "up" ? "Muscle up" : body.muscle === "down" ? "Muscle down" : "Muscle holding"}
-          </span>
-        ) : <Muted>{body?.fat != null ? "Body fat" : "Log a Tanita scan"}</Muted>}
+      <Line href="/progress/body" label="Body" value={body?.weightKg != null ? `${w(body.weightKg, units)} ${unit(units)}` : "–"}
+        tone={body?.weightChangeKg == null || body.weightChangeKg === 0 ? null : body.weightChangeKg < 0}
+        note={[
+          body?.weightChangeKg == null ? null
+            : body.weightChangeKg === 0 ? `No change in ${body.weightDays} days`
+            : `${body.weightChangeKg < 0 ? "Down" : "Up"} ${w(Math.abs(body.weightChangeKg), units)} ${unit(units)} in ${body.weightDays} days`,
+          body?.muscle ? (body.muscle === "up" ? "muscle up" : body.muscle === "down" ? "muscle down" : "muscle holding") : null,
+        ].filter(Boolean).join(" · ").replace(/^./, (c) => c.toUpperCase()) || null}>
+        {body?.weightKg == null ? <Muted>Log a weigh-in</Muted> : null}
       </Line>
 
       {next ? (

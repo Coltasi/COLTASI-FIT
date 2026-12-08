@@ -19,7 +19,7 @@ export default async function ProgressPage() {
   // A rolling last 7 days (today included), so the card is never empty on a Sunday.
   const wk = addDays(today, -6);
   const days = Array.from({ length: 7 }, (_, i) => addDays(wk, i));
-  const [{ count: weekDone }, program, { data: food }, { data: moods }, { data: sleeps }, { data: reads }, { data: stepRows }, { data: bodyScans }, { data: plateRows }] = await Promise.all([
+  const [{ count: weekDone }, program, { data: food }, { data: moods }, { data: sleeps }, { data: reads }, { data: stepRows }, { data: bodyScans }, { data: plateRows }, { data: weighs }] = await Promise.all([
     supabase.from("sessions").select("id", { count: "exact", head: true }).eq("status", "done").gte("session_date", wk),
     getProgram(supabase),
     supabase.from("food_logs").select("day, kcal, protein_g").gte("day", wk).lt("day", today),
@@ -31,6 +31,7 @@ export default async function ProgressPage() {
     supabase.from("scans").select("scanned_on, body_fat_pct, muscle_mass_kg").or("body_fat_pct.not.is.null,muscle_mass_kg.not.is.null").order("scanned_on", { ascending: false }).limit(2),
     // Nutrition card (Food tab): the same 14 days, for the Coach's one food line on the Food row.
     supabase.from("food_logs").select("id, day, name, kcal, protein_g, carbs_g, fat_g, source").gte("day", addDays(today, -13)).lte("day", today),
+    supabase.from("weigh_ins").select("measured_on, weight_kg").gte("measured_on", addDays(today, -30)).order("measured_on", { ascending: false }),
   ]);
 
 
@@ -69,11 +70,18 @@ export default async function ProgressPage() {
   const [s0, s1] = (bodyScans ?? []) as { scanned_on: string; body_fat_pct: number | string | null; muscle_mass_kg: number | string | null }[];
   const num = (v: number | string | null | undefined) => (v == null ? null : Number(v));
   const fat0 = num(s0?.body_fat_pct), fat1 = num(s1?.body_fat_pct), m0 = num(s0?.muscle_mass_kg), m1 = num(s1?.muscle_mass_kg);
-  const body = s0 ? {
+  // Body row leads with weight: the latest weigh-in against the one about a week before it.
+  const wRows = ((weighs ?? []) as { measured_on: string; weight_kg: number | string }[]).map((r) => ({ d: r.measured_on, kg: Number(r.weight_kg) }));
+  const w0 = wRows[0] ?? null;
+  const wPrev = w0 ? (wRows.find((r) => r.d <= addDays(w0.d, -6)) ?? wRows[1] ?? null) : null;
+  const body = s0 || w0 ? {
+    weightKg: w0?.kg ?? null,
+    weightChangeKg: w0 && wPrev ? Math.round((w0.kg - wPrev.kg) * 10) / 10 : null,
+    weightDays: w0 && wPrev ? Math.round((Date.parse(w0.d) - Date.parse(wPrev.d)) / 86400000) : null,
     fat: fat0,
     fatDown: fat0 != null && fat1 != null ? fat0 <= fat1 : null,
     // Tanita muscle wobbles a few hundred grams scan to scan: under 0.3 kg counts as holding.
-    muscle: m0 != null && m1 != null ? (m0 - m1 >= 0.3 ? "up" as const : m1 - m0 >= 0.3 ? "down" as const : "holding" as const) : null,
+    muscle: s0 && m0 != null && m1 != null ? (m0 - m1 >= 0.3 ? "up" as const : m1 - m0 >= 0.3 ? "down" as const : "holding" as const) : null,
   } : null;
 
   return (
@@ -83,6 +91,7 @@ export default async function ProgressPage() {
       <CoachReadVisual
         punch={punch}
         body={body}
+        units={units}
         lifts={tiles}
         workouts={{ done, of: splitDays, good: done >= expected }}
         sleep={series(sleepBy)} steps={stepSeries} mood={series(moodBy)}
