@@ -109,7 +109,6 @@ export function SessionView({ session, exercises: initial, candidates, owed: ini
   const [warmSheet, setWarmSheet] = useState(false);
   const [openId, setOpenId] = useState<string | null>(() =>
     (initialOpen && initial.some((e) => e.id === initialOpen) ? initialOpen : null) ?? initial.find((e) => !isDone(e))?.id ?? null);
-  const [rampTicks, setRampTicks] = useState<boolean[]>([false, false, false]);
   const [owed, setOwed] = useState(initialOwed);
   /** Pending move to the next lift after the last rating tap. */
   const advance = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -192,15 +191,10 @@ export function SessionView({ session, exercises: initial, candidates, owed: ini
     });
   }
 
-  // Ramp-up sets are their own entry, right before the first weighted lift of the day (not logged, not counted).
-  const rampEx = editing ? null : rampLift(exs);
-  const rampLogged = !!rampEx && rampEx.sets.some((s) => s.done);
-  const ramp = rampEx ? rampRows(rampEx, units) : [];
-  // Ramp-ups live inside their lift's card (a dropdown above the working sets), not as rows of their own.
+  // Ramp-up is its own block in the workout: you pick which lift it's for (not logged, not counted).
+  const rampChoices = editing ? [] : rampCandidates(exs);
   type Item = { kind: "ex"; id: string; ex: SEx };
   const items: Item[] = exs.map((e): Item => ({ kind: "ex", id: e.id, ex: e }));
-
-  const tickRamp = (i: number) => setRampTicks((t) => t.map((v, j) => (j === i ? !v : v)));
 
   // Plan order: rows before the open entry (warm-up first), the open entry, rows after it.
   const openPos = items.findIndex((it) => it.id === openId);
@@ -216,7 +210,7 @@ export function SessionView({ session, exercises: initial, candidates, owed: ini
       ); })()
     : <Row key={e.id} done={false} name={e.name} onClick={() => setOpenId(e.id)}
         tag={roles.get(e.id) === "misplaced" ? <span className="tag ember">Move after your heavy lifts</span> : e.coach ? <CoachTag call={e.coach} /> : undefined}
-        sub={`${rampEx && e.id === rampEx.id && ramp.length ? `${ramp.length} ramp-ups, then ` : ""}${e.plan}${e.last?.top != null ? ` · last ${w(e.last.top, units)} ${unit(units)}` : ""}${e.subFor ? ` · for ${e.subFor}` : ""}`} />;
+        sub={`${e.plan}${e.last?.top != null ? ` · last ${w(e.last.top, units)} ${unit(units)}` : ""}${e.subFor ? ` · for ${e.subFor}` : ""}`} />;
 
   const top: ReactNode[] = [
     <WarmupRow key="warmup" warmup={warmup} min={warmMin} done={extras.warmup_done}
@@ -296,6 +290,8 @@ export function SessionView({ session, exercises: initial, candidates, owed: ini
 
       {top.length ? <div className="card clip">{top}</div> : null}
 
+      {rampChoices.length ? <RampUpCard sessionId={session.id} choices={rampChoices} units={units} /> : null}
+
       {open?.kind === "ex" ? (
         <ExerciseCard key={open.id} ex={open.ex} units={units} sessionId={session.id}
           role={roles.get(open.ex.id) ?? null} lastHeavyName={lastHeavyName}
@@ -308,8 +304,7 @@ export function SessionView({ session, exercises: initial, candidates, owed: ini
           onSkip={() => (open.ex.skill ? skip(open.ex, "time") : setSkipFor(open.ex))}
           onPatch={patchSet}
           onPress={() => { if (advance.current) clearTimeout(advance.current); }}
-          onAddSet={(s) => setExs((prev) => prev.map((e) => (e.id === open.ex.id ? { ...e, sets: [...e.sets, s] } : e)))}
-          ramp={rampEx && open.ex.id === rampEx.id && ramp.length ? { rows: ramp, ticks: rampLogged ? ramp.map(() => true) : rampTicks, onTick: tickRamp } : null} />
+          onAddSet={(s) => setExs((prev) => prev.map((e) => (e.id === open.ex.id ? { ...e, sets: [...e.sets, s] } : e)))} />
       ) : null}
 
       {exs.some((e) => !e.skill) ? (
@@ -512,50 +507,102 @@ function rampSets(kg: number, units: Units): { w: string; reps: string }[] {
   });
 }
 
-/** Ramp-up sets as a dropdown inside the lift's card. Open until all are ticked, then it folds itself away. */
-function RampUps({ ramp }: { ramp: { rows: string[]; ticks: boolean[]; onTick: (i: number) => void } }) {
-  const done = ramp.ticks.slice(0, ramp.rows.length).filter(Boolean).length;
-  const all = done === ramp.rows.length;
-  const [open, setOpen] = useState(!all);
-  const [wasAll, setWasAll] = useState(all);
-  if (all !== wasAll) { setWasAll(all); if (all) setOpen(false); }
+const rampKg = (ex: SEx) => ex.coach?.kg ?? ex.last?.sets[0]?.weight_kg ?? ex.last?.top ?? null;
+/** Timed holds (e.g. Dead Hang, "3 × 20–40 s") never get a ramp-up. */
+const isTimed = (ex: SEx) => /\d\s*(s|sec|secs|seconds)\b/i.test(ex.plan);
+
+/** Lifts you can ramp up for: weighted lifts in today's workout (no skill blocks, bells, timed holds or bodyweight). */
+function rampCandidates(exs: SEx[]): SEx[] {
+  return exs.filter((e) => !e.skill && !e.skipped && !isBellLift(e.name) && !isTimed(e) && !(e.last && rampKg(e) == null));
+}
+
+type RampState = { liftId: string | null; ticks: boolean[] };
+const rampKey = (sessionId: string) => `coltasi-ramp-${sessionId}`;
+function loadRamp(sessionId: string): RampState {
+  try {
+    const raw = localStorage.getItem(rampKey(sessionId));
+    if (raw) { const v = JSON.parse(raw); if (v && Array.isArray(v.ticks)) return v; }
+  } catch { /* storage unavailable */ }
+  return { liftId: null, ticks: [false, false, false] };
+}
+
+/**
+ * Ramp-up as its own block in the workout. Pick the lift you're starting with (rows, bench, whatever),
+ * then tick off three light sets built from that lift's last weight. Folds away when all are ticked.
+ */
+function RampUpCard({ sessionId, choices, units }: { sessionId: string; choices: SEx[]; units: Units }) {
+  const [st, setSt] = useState<RampState>({ liftId: null, ticks: [false, false, false] });
+  const [loaded, setLoaded] = useState(false);
+  const [open, setOpen] = useState(true);
+  useEffect(() => {
+    const v = loadRamp(sessionId);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from browser storage after mount
+    setSt(v); setOpen(!v.ticks.every(Boolean)); setLoaded(true);
+  }, [sessionId]);
+  const save = (next: RampState) => {
+    setSt(next);
+    try { localStorage.setItem(rampKey(sessionId), JSON.stringify(next)); } catch { /* storage unavailable */ }
+  };
+  const lift = choices.find((c) => c.id === st.liftId) ?? null;
+  const rows = lift ? rampRows(lift, units) : [];
+  const done = lift ? st.ticks.slice(0, rows.length).filter(Boolean).length : 0;
+  const all = !!lift && done === rows.length;
+  const pick = (id: string) => save({ liftId: id, ticks: [false, false, false] });
+  const tick = (i: number) => {
+    const ticks = st.ticks.map((v, j) => (j === i ? !v : v));
+    save({ ...st, ticks });
+    if (ticks.slice(0, rows.length).every(Boolean)) setOpen(false);
+  };
+  if (!loaded) return null;
+
   return (
-    <div style={{ marginTop: 14, background: "var(--tint-ember-soft)", borderRadius: 14, padding: "2px 14px" }}>
+    <div className="card" style={{ padding: "4px 16px", background: "var(--tint-ember-soft)" }}>
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}
-        style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, width: "100%", minHeight: 52, background: "none", border: 0, padding: 0, cursor: "pointer", font: "inherit", textAlign: "left" }}>
-        <span style={{ fontSize: 17, fontWeight: 700, color: "var(--rust)" }}>Ramp up first</span>
-        <span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 15, fontWeight: 600, color: all ? "var(--jade)" : "var(--muted)" }}>
-          {all ? "Done" : `${done} of ${ramp.rows.length} done`}
+        style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, width: "100%", minHeight: 60, background: "none", border: 0, padding: 0, cursor: "pointer", font: "inherit", textAlign: "left" }}>
+        <span style={{ display: "flex", flexDirection: "column" }}>
+          <span style={{ fontSize: 19, fontWeight: 700, color: "var(--rust)" }}>Ramp up</span>
+          {lift ? <span style={{ fontSize: 16, fontWeight: 600, color: "var(--navy)" }}>{lift.name}</span> : null}
+        </span>
+        <span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 16, fontWeight: 600, color: all ? "var(--jade)" : "var(--muted)" }}>
+          {!lift ? "Pick a lift" : all ? "Done" : `${done} of ${rows.length} done`}
           <IconDown style={{ color: "var(--ember-text)", transition: "transform .15s", transform: open ? "rotate(180deg)" : "none" }} />
         </span>
       </button>
       {open ? (
-        <div style={{ display: "flex", flexDirection: "column", gap: 10, paddingBottom: 12 }}>
-          {ramp.rows.map((r, i) => {
-            const on = !!ramp.ticks[i];
-            return (
-              <div key={r + i} style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 44px", gap: 10, alignItems: "center" }}>
-                <span style={{ fontSize: 17, fontWeight: 600, color: on ? "var(--muted)" : "var(--navy)" }}>{r}</span>
-                <button type="button" className={`chk${on ? " on" : ""}`} aria-pressed={on} aria-label={`Ramp-up ${i + 1}, ${r}, done`} onClick={() => ramp.onTick(i)}>
-                  {on ? <IconCheck size={18} /> : null}
-                </button>
+        <div style={{ display: "flex", flexDirection: "column", gap: 12, paddingBottom: 16 }}>
+          {!lift ? (
+            <>
+              <p style={{ fontSize: 17, fontWeight: 600, color: "var(--navy)", margin: 0 }}>Which lift are you starting with?</p>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+                {choices.map((c) => (
+                  <button key={c.id} type="button" className="btn2" onClick={() => pick(c.id)}
+                    style={{ minHeight: 48, padding: "0 16px", fontSize: 16 }}>{c.name}</button>
+                ))}
               </div>
-            );
-          })}
-          <p className="cap">Light and easy. Not logged.</p>
+            </>
+          ) : (
+            <>
+              {rows.map((r, i) => {
+                const on = !!st.ticks[i];
+                return (
+                  <div key={r + i} style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 44px", gap: 10, alignItems: "center" }}>
+                    <span style={{ fontSize: 17, fontWeight: 600, color: on ? "var(--muted)" : "var(--navy)" }}>{r}</span>
+                    <button type="button" className={`chk${on ? " on" : ""}`} aria-pressed={on} aria-label={`Ramp-up ${i + 1}, ${r}, done`} onClick={() => tick(i)}>
+                      {on ? <IconCheck size={18} /> : null}
+                    </button>
+                  </div>
+                );
+              })}
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+                <p className="cap" style={{ margin: 0 }}>Light and easy. Not logged.</p>
+                <button type="button" className="pill" onClick={() => save({ liftId: null, ticks: [false, false, false] })}>Change lift</button>
+              </div>
+            </>
+          )}
         </div>
       ) : null}
     </div>
   );
-}
-
-const rampKg = (ex: SEx) => ex.coach?.kg ?? ex.last?.sets[0]?.weight_kg ?? ex.last?.top ?? null;
-
-/** The lift that gets ramp-up sets: first weighted lift still to do (skips skill blocks, skipped lifts, bells and bodyweight). */
-function rampLift(exs: SEx[]): SEx | null {
-  const ex = exs.find((e) => !e.skill && !e.skipped && !isBellLift(e.name));
-  if (!ex || (ex.last && rampKg(ex) == null)) return null;
-  return ex;
 }
 
 /** Ramp-up sets as tick rows, e.g. "20 kg × 8–10". Light weight, nothing saved. */
@@ -565,7 +612,7 @@ function rampRows(ex: SEx, units: Units): string[] {
   return rampSets(kg, units).map((r) => `${r.w} ${unit(units)} × ${r.reps}`);
 }
 
-function ExerciseCard({ ex, units, sessionId, role, lastHeavyName, onMoveAfter, onSwap, onSkip, onPatch, onPress, onAddSet, ramp }: {
+function ExerciseCard({ ex, units, sessionId, role, lastHeavyName, onMoveAfter, onSwap, onSkip, onPatch, onPress, onAddSet }: {
   ex: SEx; units: Units; sessionId: string;
   /** Balance work's place in today's order (Bosu, Turkish Get-Up). */
   role: Role; lastHeavyName: string | null; onMoveAfter?: () => void;
@@ -575,8 +622,6 @@ function ExerciseCard({ ex, units, sessionId, role, lastHeavyName, onMoveAfter, 
   /** A finger went down on a set button: hold off moving to the next lift. */
   onPress: () => void;
   onAddSet: (s: SSet) => void;
-  /** Ramp-up sets for this lift (first weighted lift of the day): tick-only, not logged. */
-  ramp: { rows: string[]; ticks: boolean[]; onTick: (i: number) => void } | null;
 }) {
   const [vals, setVals] = useState<Record<string, { w: string; r: string }>>(() =>
     Object.fromEntries(ex.sets.map((s) => [s.id, { w: s.weight_kg == null ? "" : w(s.weight_kg, units), r: s.reps == null ? "" : String(s.reps) }])),
@@ -662,9 +707,7 @@ function ExerciseCard({ ex, units, sessionId, role, lastHeavyName, onMoveAfter, 
         </p>
       ) : <p className="cap" style={{ marginTop: 4 }}>First time logging this one.</p>}
 
-      {ramp ? <RampUps ramp={ramp} /> : null}
-      {ramp ? <p style={{ fontSize: 17, fontWeight: 700, marginTop: 16 }}>Working sets</p> : null}
-      <div style={{ display: "grid", gridTemplateColumns: "32px minmax(0,1fr) minmax(0,1fr) 44px", gap: 8, alignItems: "center", margin: ramp ? "8px 0 6px" : "14px 0 6px" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "32px minmax(0,1fr) minmax(0,1fr) 44px", gap: 8, alignItems: "center", margin: "14px 0 6px" }}>
         <span className="lab" style={{ fontSize: 15 }}>Set</span>
         <span className="lab" style={{ fontSize: 15, textAlign: "center" }}>{ex.skill ? "" : unit(units)}</span>
         <span className="lab" style={{ fontSize: 15, textAlign: "center" }}>{ex.skill ? "Secs held" : "Reps"}</span>
