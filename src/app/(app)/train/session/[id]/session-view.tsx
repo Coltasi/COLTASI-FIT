@@ -110,6 +110,16 @@ export function SessionView({ session, exercises: initial, candidates, owed: ini
   const [openId, setOpenId] = useState<string | null>(() =>
     (initialOpen && initial.some((e) => e.id === initialOpen) ? initialOpen : null) ?? initial.find((e) => !isDone(e))?.id ?? null);
   const [owed, setOwed] = useState(initialOwed);
+  // Opening a workout starts at the top, not wherever the last page was scrolled to.
+  useEffect(() => { window.scrollTo(0, 0); }, [session.id]);
+  // When a different lift opens, bring its card's top into view (rows above it can shift the page).
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const firstOpen = useRef(true);
+  useEffect(() => {
+    if (firstOpen.current) { firstOpen.current = false; return; }
+    const el = cardRef.current;
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [openId]);
   /** Pending move to the next lift after the last rating tap. */
   const advance = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (advance.current) clearTimeout(advance.current); }, []);
@@ -293,6 +303,7 @@ export function SessionView({ session, exercises: initial, candidates, owed: ini
       {rampChoices.length ? <RampUpCard sessionId={session.id} choices={rampChoices} units={units} /> : null}
 
       {open?.kind === "ex" ? (
+        <div ref={cardRef} style={{ scrollMarginTop: 12 }}>
         <ExerciseCard key={open.id} ex={open.ex} units={units} sessionId={session.id}
           role={roles.get(open.ex.id) ?? null} lastHeavyName={lastHeavyName}
           onMoveAfter={lastHeavyId ? () => start(async () => {
@@ -305,6 +316,7 @@ export function SessionView({ session, exercises: initial, candidates, owed: ini
           onPatch={patchSet}
           onPress={() => { if (advance.current) clearTimeout(advance.current); }}
           onAddSet={(s) => setExs((prev) => prev.map((e) => (e.id === open.ex.id ? { ...e, sets: [...e.sets, s] } : e)))} />
+        </div>
       ) : null}
 
       {exs.some((e) => !e.skill) ? (
