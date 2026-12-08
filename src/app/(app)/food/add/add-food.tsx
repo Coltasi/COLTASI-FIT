@@ -6,7 +6,7 @@ import Link from "next/link";
 import { IconGlass, IconCamera, IconImage, IconPen, IconSearch, IconX } from "@/components/icons";
 import { deleteSaved, estimateFood, logFood, logSaved } from "../actions";
 import { Portion, type Draft, draftLabel, draftAmount, labelKey } from "./portion";
-import { macroLine, portionText, scale, type Label } from "@/lib/portion";
+import { portionText, scale, type Label } from "@/lib/portion";
 
 export type Saved = { id: string; name: string; label: Label; lastAmount: number | null };
 const str = (n: number | null | undefined) => (n == null ? "" : String(n));
@@ -166,20 +166,6 @@ export function AddFood({ day, back, saved }: { day: string; back: string; saved
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-      {added.length ? (
-        <section className="card" role="status" aria-live="polite" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 10, border: "2px solid var(--navy)" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
-            <p className="sec">Added {added.length === 1 ? "1 item" : `${added.length} items`}</p>
-            <p className="num" style={{ fontSize: 17 }}>{Math.round(added.reduce((t, a) => t + a.kcal, 0)).toLocaleString("en-US")} kcal · {Math.round(added.reduce((t, a) => t + a.protein, 0))} g protein</p>
-          </div>
-          {added.map((a, i) => (
-            <p key={i} style={{ display: "flex", justifyContent: "space-between", gap: 12, fontSize: 16 }}>
-              <span style={{ fontWeight: 600 }}>✓ {a.name}</span><span className="num">{Math.round(a.kcal)} kcal</span>
-            </p>
-          ))}
-          <p className="cap">Keep adding, or tap Done when you&apos;re finished.</p>
-        </section>
-      ) : null}
       <div style={{ position: "relative" }}>
         <span aria-hidden="true" style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "var(--rust)", display: "flex" }}><IconSearch size={20} /></span>
         <input className="fld" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search or describe a meal" aria-label="Search saved foods or describe a meal"
@@ -244,7 +230,7 @@ export function AddFood({ day, back, saved }: { day: string; back: string; saved
                       style={{ flexGrow: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 10, background: "none", border: 0, padding: 0, textAlign: "left", cursor: "pointer", font: "inherit", color: "inherit" }}>
                       <span style={{ flexGrow: 1, minWidth: 0 }}>
                         <span className="t" style={{ display: "block", fontSize: 16, lineHeight: 1.3 }}>{s.name}</span>
-                        <span className="s" style={{ display: "block" }}>{busy === `saved-${s.id}` ? "Logging…" : `${amt ? `${amt} · ` : ""}${macroLine(m)}`}</span>
+                        <span className="s" style={{ display: "block" }}>{busy === `saved-${s.id}` ? "Logging…" : `${amt ? `${amt} · ` : ""}${Math.round(m.protein_g)} g protein`}</span>
                       </span>
                       <span className="v">{m.kcal} kcal</span>
                     </button>
@@ -283,7 +269,15 @@ export function AddFood({ day, back, saved }: { day: string; back: string; saved
 
       {added.length && !draft ? (
         <div className="dock">
-          <button type="button" className="btn" onClick={finish}>Done · {added.length} added</button>
+          <div role="status" aria-live="polite" className="card" style={{ padding: 8, display: "grid", gap: 6, border: "2px solid var(--kingfisher)" }}>
+            <p style={{ display: "flex", gap: 10, fontSize: 16, fontWeight: 600, color: "var(--navy)", padding: "2px 8px 0" }}>
+              <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>✓ {added[added.length - 1].name}</span>
+              <span className="num" style={{ flexShrink: 0 }}>{Math.round(added[added.length - 1].kcal)} kcal</span>
+            </p>
+            <button type="button" className="btn" onClick={finish} style={{ background: "var(--kingfisher)", borderColor: "var(--kingfisher)", color: "#fff" }}>
+              Done · {added.length} added · {Math.round(added.reduce((t, a) => t + a.kcal, 0)).toLocaleString("en-US")} kcal
+            </button>
+          </div>
         </div>
       ) : null}
     </div>
