@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { IconGlass, IconCamera, IconImage, IconPen, IconSearch, IconX } from "@/components/icons";
@@ -38,12 +38,31 @@ export function AddFood({ day, back, saved }: { day: string; back: string; saved
   const desc = q;
   const [showAll, setShowAll] = useState(false);
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-  const shown = words.length ? saved.filter((f) => words.every((w) => f.name.toLowerCase().includes(w))) : showAll ? saved : saved.slice(0, 8);
+  // Keep saved foods in the order they had when you opened this screen, so logging one doesn't
+  // reshuffle the list under your thumb (new saved foods go first).
+  const [firstOrder] = useState(() => new Map(saved.map((f, i) => [f.id, i])));
+  const ordered = [...saved].sort((a, b) => (firstOrder.get(a.id) ?? -1) - (firstOrder.get(b.id) ?? -1));
+  const shown = words.length ? ordered.filter((f) => words.every((w) => f.name.toLowerCase().includes(w))) : showAll ? ordered : ordered.slice(0, 8);
   const [, startTransition] = useTransition();
   const cameraRef = useRef<HTMLInputElement>(null);
   const galleryRef = useRef<HTMLInputElement>(null);
   // Everything logged while on this screen. You stay here to add more; Done goes back to Food.
   const [added, setAdded] = useState<{ name: string; kcal: number; protein: number }[]>([]);
+  // Scrolling after a log: the + you tapped stays put on screen (the Added card above it grows),
+  // and after "Log it" you're taken back to the search box for the next food.
+  const anchor = useRef<{ id: string; top: number } | null>(null);
+  const toSearch = useRef(false);
+  useLayoutEffect(() => {
+    if (anchor.current) {
+      const el = document.querySelector(`[data-saved="${anchor.current.id}"]`);
+      if (el) window.scrollBy(0, el.getBoundingClientRect().top - anchor.current.top);
+      anchor.current = null;
+    }
+    if (toSearch.current) {
+      toSearch.current = false;
+      searchRef.current?.scrollIntoView({ block: "start" });
+    }
+  }, [added]);
 
   // Keep an unfinished entry if you leave the screen (or the phone reloads it) before tapping Log it.
   const draftKey = `coltasi-food-draft-${day}`;
@@ -92,7 +111,10 @@ export function AddFood({ day, back, saved }: { day: string; back: string; saved
     const r = await logSaved(s.id, day);
     setBusy(null);
     const m = scale(s.label, s.lastAmount ?? (s.label.baseG ?? 1));
-    if (r.error) setErr(r.error); else logged(s.name, m.kcal, m.protein_g);
+    if (r.error) { setErr(r.error); return; }
+    const el = document.querySelector(`[data-saved="${s.id}"]`);
+    anchor.current = el ? { id: s.id, top: el.getBoundingClientRect().top } : null;
+    logged(s.name, m.kcal, m.protein_g);
   }
 
   async function onPhoto(f: File | undefined) {
@@ -137,7 +159,9 @@ export function AddFood({ day, back, saved }: { day: string; back: string; saved
       ? await logSaved(draft.savedId, day, amount)
       : await logFood({ day, name: draft.name, ...m, portion: portionText(label, amount), source: draft.source === "saved" ? "saved" : draft.source, save: saveIt || draft.savedId ? { label, amount } : null });
     setBusy(null);
-    if (r.error) setErr(r.error); else logged(draft.name.trim(), m.kcal, m.protein_g);
+    if (r.error) { setErr(r.error); return; }
+    toSearch.current = true;
+    logged(draft.name.trim(), m.kcal, m.protein_g);
   }
 
   return (
@@ -160,7 +184,7 @@ export function AddFood({ day, back, saved }: { day: string; back: string; saved
         <span aria-hidden="true" style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "var(--rust)", display: "flex" }}><IconSearch size={20} /></span>
         <input className="fld" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search or describe a meal" aria-label="Search saved foods or describe a meal"
           onKeyDown={(e) => { if (e.key === "Enter" && q.trim() && !shown.length) { e.preventDefault(); onDescribe(); } }}
-          style={{ paddingLeft: 44, paddingRight: q ? 52 : undefined, border: "2px solid var(--rust)", width: "100%" }} ref={searchRef} />
+          style={{ paddingLeft: 44, paddingRight: q ? 52 : undefined, border: "2px solid var(--rust)", width: "100%", scrollMarginTop: 16 }} ref={searchRef} />
         {q ? (
           <button type="button" aria-label="Clear search" onClick={() => { setQ(""); setErr(null); searchRef.current?.focus(); }}
             style={{ position: "absolute", right: 4, top: "50%", transform: "translateY(-50%)", width: 44, height: 44, border: 0, borderRadius: 10, background: "transparent", color: "var(--muted)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
@@ -214,7 +238,7 @@ export function AddFood({ day, back, saved }: { day: string; back: string; saved
                 const m = scale(s.label, s.lastAmount ?? (s.label.baseG ?? 1));
                 const amt = portionText(s.label, s.lastAmount ?? (s.label.baseG ?? 1));
                 return (
-                  <div key={s.id} className="li" style={{ gap: 10 }}>
+                  <div key={s.id} data-saved={s.id} className="li" style={{ gap: 10 }}>
                     <button type="button" disabled={!!busy} onClick={() => tapSaved(s)}
                       aria-label={manage ? `Remove ${s.name} from saved foods` : `Choose how much ${s.name}`}
                       style={{ flexGrow: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 10, background: "none", border: 0, padding: 0, textAlign: "left", cursor: "pointer", font: "inherit", color: "inherit" }}>
