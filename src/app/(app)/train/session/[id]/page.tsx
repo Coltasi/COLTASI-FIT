@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
-import { getCandidates, getContext, getExerciseRows, getLastTimes } from "@/lib/data";
+import { getCandidates, getContext, getDoneSetsByLift, getExerciseRows, getLastTimes } from "@/lib/data";
+import { GROUPS, balance, extrasFor, pickNudge, type Group } from "@/lib/muscles";
 import { SessionView, type SEx } from "./session-view";
 import { LoggedView } from "./logged-view";
 import { sleepSignal, type LiftSignal, type Night } from "@/lib/coach-signals";
@@ -11,7 +12,7 @@ import type { NightRow, SessionLiftRow, SignalsJson } from "@/lib/rows";
 
 export default async function SessionPage({ params, searchParams }: PageProps<"/train/session/[id]">) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
-  const { supabase, units, today } = await getContext();
+  const { supabase, units, today, profile } = await getContext();
   const { data: s } = await supabase
     .from("sessions")
     .select("id, kind, title, status, session_date, feel, pain_areas, notes, effort, warmup, warmup_min, warmup_done, finisher, finisher_moves, finisher_done, cooldown, cooldown_done, edit_snapshot, session_exercises(id, exercise_id, position, target_sets, rep_range, sub_for, added, skipped_reason, skill, exercises(name), session_sets(id, set_no, weight_kg, reps, done, effort))")
@@ -67,13 +68,14 @@ export default async function SessionPage({ params, searchParams }: PageProps<"/
   }
 
   // Everything the live workout needs, fetched in one go.
-  const [allEx, candidates, last, { data: reads }, { data: nights }, owedAll] = await Promise.all([
+  const [allEx, candidates, last, { data: reads }, { data: nights }, owedAll, doneByLift] = await Promise.all([
     getExerciseRows(supabase),
     getCandidates(supabase, s.id),
     getLastTimes(supabase, [...new Set(ses.map((x) => x.exercise_id))], s.id),
     supabase.from("coach_reads").select("signals").not("signals", "is", null).order("created_at", { ascending: false }).limit(15),
     supabase.from("sleep_logs").select("night_of, hours, wake_feeling, flags").order("night_of", { ascending: false }).limit(14),
     getOwed(supabase, today),
+    getDoneSetsByLift(supabase),
   ]);
   const exRows = (allEx ?? []) as { id: string; name: string }[];
   const nameById = new Map(exRows.map((e) => [e.id, e.name]));
@@ -109,6 +111,18 @@ export default async function SessionPage({ params, searchParams }: PageProps<"/
   }));
 
 
+  // "Want more?": weekly sets per muscle group, the Coach's one nudge, and up to 3 extras per group.
+  const inSession = ses.map((x) => x.exercises?.name ?? "");
+  const idByName = new Map(exRows.map((e) => [e.name.toLowerCase(), e.id]));
+  const status = balance(doneByLift, today);
+  const menuIds = [...new Set(GROUPS.flatMap((g) => extrasFor(g, [], () => null).map((e) => idByName.get(e.name.toLowerCase()))).filter((x): x is string => !!x))];
+  const menuLast = await getLastTimes(supabase, menuIds, s.id);
+  const lastKg = (name: string) => { const id = idByName.get(name.toLowerCase()); return (id && menuLast.get(id)?.top) || null; };
+  const focusActive = profile.focus_group && profile.focus_until && profile.focus_until >= today && (GROUPS as readonly string[]).includes(profile.focus_group);
+  const focus = focusActive ? { group: profile.focus_group as Group, weeksLeft: Math.max(1, Math.ceil((Date.parse(profile.focus_until + "T12:00:00Z") - Date.parse(today + "T12:00:00Z")) / (7 * 864e5))) } : null;
+  const nudge = s.edit_snapshot == null ? pickNudge({ title: s.title, status, inSession, lastKg, focus }) : null;
+  const extras = Object.fromEntries(GROUPS.map((g) => [g, extrasFor(g, inSession, lastKg, g === "shoulders" && status.sideDeltsPerWeek < 4 ? ["Side delts"] : [])])) as Record<Group, ReturnType<typeof extrasFor>>;
+
   return (
     <SessionView
       key={exercises.map((e) => `${e.id}:${e.sets.length}`).join(",")}
@@ -125,6 +139,7 @@ export default async function SessionPage({ params, searchParams }: PageProps<"/
       candidates={candidates}
       owed={owed}
       units={units}
+      more={{ status: status.groups, nudge, extras, focus: focus?.group ?? null }}
     />
   );
 }

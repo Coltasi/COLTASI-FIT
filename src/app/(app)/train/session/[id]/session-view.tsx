@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { AbFinisher } from "./ab-finisher";
+import { CoachNudge, WantMore, type More } from "./more";
 import { useEffect, useMemo, useRef, useState, useTransition, type CSSProperties, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { IconCheck, IconDown, IconFlame, IconPlus, IconPen, IconSmile, IconX } from "@/components/icons";
@@ -96,8 +97,8 @@ function WarmupRow({ warmup, min, done, onToggle, onChange }: { warmup: string |
   );
 }
 
-export function SessionView({ session, exercises: initial, candidates, owed: initialOwed, initialOpen, units, checkIn }: {
-  session: Session; exercises: SEx[]; candidates: Candidate[]; owed: Owed[]; initialOpen: string | null; units: Units;
+export function SessionView({ session, exercises: initial, candidates, owed: initialOwed, initialOpen, units, checkIn, more }: {
+  session: Session; exercises: SEx[]; candidates: Candidate[]; owed: Owed[]; initialOpen: string | null; units: Units; more?: More;
   checkIn?: { feel: string | null; pains: string[]; notes: string | null; effort?: string | null };
 }) {
   const editing = !!session.editing;
@@ -298,6 +299,8 @@ export function SessionView({ session, exercises: initial, candidates, owed: ini
         </div>
       ) : null}
 
+      {more?.nudge && !editing ? <CoachNudge sessionId={session.id} nudge={more.nudge} afterId={openId} units={units} /> : null}
+
       {top.length ? <div className="card clip">{top}</div> : null}
 
       {rampChoices.length ? <RampUpCard sessionId={session.id} choices={rampChoices} units={units} /> : null}
@@ -338,11 +341,14 @@ export function SessionView({ session, exercises: initial, candidates, owed: ini
 
       {bottom.length ? <div className="card clip">{bottom}</div> : null}
 
+      <div style={{ display: "grid", gridTemplateColumns: more && !editing ? "repeat(2, minmax(0, 1fr))" : "1fr", gap: 10 }}>
       <button type="button" onClick={() => setSheet({ mode: "add" })} className="card flat"
-        style={{ display: "flex", alignItems: "center", gap: 12, padding: "14px 16px", border: "1.5px dashed var(--mist)", background: "transparent", cursor: "pointer", textAlign: "left", width: "100%", color: "var(--navy)" }}>
+        style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", minHeight: 64, border: "1.5px dashed var(--mist)", background: "transparent", cursor: "pointer", textAlign: "left", width: "100%", color: "var(--navy)" }}>
         <span style={{ width: 28, height: 28, borderRadius: "50%", background: "var(--tint-ember)", color: "var(--rust)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><IconPlus /></span>
         <span><span className="ln" style={{ display: "block" }}>Add exercise</span><span className="cap">{session.kind === "split" && !editing ? "Kept for next time" : "Add a lift to this session"}</span></span>
       </button>
+      {more && !editing ? <WantMore sessionId={session.id} more={more} afterId={openId} units={units} /> : null}
+      </div>
       {session.kind === "custom" ? <p className="cap">Saves to History and Lifting Progress like any other session.</p> : null}
 
       <CheckInCard formId="finish-form" initial={editing ? checkIn : undefined} />
