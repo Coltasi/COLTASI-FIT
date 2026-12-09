@@ -8,11 +8,11 @@ import { saveMorning } from "./actions";
 import { PAIN_AREAS, PAIN_LABEL, NOTE_MAX } from "@/lib/check-in";
 
 const WAKE = [
-  { v: "energetic", l: "Energetic", e: "⚡", c: "var(--jade)", t: "var(--tint-jade)" },
-  { v: "rested", l: "Rested", e: "😊", c: "var(--kingfisher)", t: "var(--tint-blue)" },
-  { v: "groggy", l: "Groggy", e: "😶‍🌫️", c: "var(--muted)", t: "var(--tint-neutral)" },
-  { v: "tired", l: "Tired", e: "🥱", c: "var(--ember)", t: "var(--tint-ember)" },
-  { v: "exhausted", l: "Exhausted", e: "😵", c: "var(--crimson)", t: "var(--tint-crimson)" },
+  { v: "energetic", l: "Energetic", c: "var(--jade)", t: "var(--tint-jade)" },
+  { v: "rested", l: "Rested", c: "var(--kingfisher)", t: "var(--tint-blue)" },
+  { v: "groggy", l: "Groggy", c: "var(--muted)", t: "var(--tint-neutral)" },
+  { v: "tired", l: "Tired", c: "var(--ember)", t: "var(--tint-ember)" },
+  { v: "exhausted", l: "Exhausted", c: "var(--crimson)", t: "var(--tint-crimson)" },
 ];
 const FLAGS = [
   { v: "interrupted", l: "Interrupted" }, { v: "woke_early", l: "Woke early" }, { v: "restless", l: "Restless" },
@@ -59,10 +59,9 @@ export function MorningForm({ night, today, sleep, mind, last, stack }: {
     const on = wake === w.v;
     return (
       <button key={w.v} type="button" aria-pressed={on} onClick={() => pickWake(on ? "" : w.v)}
-        style={{ minHeight: 76, borderRadius: 16, cursor: "pointer", fontFamily: "inherit", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4,
+        style={{ minHeight: 60, borderRadius: 16, cursor: "pointer", fontFamily: "inherit", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4,
           background: on ? w.c : w.t, color: on ? "#fff" : "var(--navy)", border: on ? `2px solid ${w.c}` : "2px solid transparent",
           boxShadow: on ? "0 4px 12px rgba(21,50,97,.18)" : "none", transform: on ? "translateY(-1px)" : "none", transition: "background .15s, transform .15s" }}>
-        <span aria-hidden style={{ fontSize: 26, lineHeight: 1 }}>{w.e}</span>
         <span style={{ fontSize: 16, fontWeight: 700 }}>{w.l}</span>
       </button>
     );
