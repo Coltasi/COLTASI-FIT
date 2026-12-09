@@ -7,8 +7,12 @@ import { CoachMark } from "@/components/ui";
 import { IconBack, IconCheck } from "@/components/icons";
 import { GROUP_LABEL, GROUPS, type Extra, type Group, type GroupStatus, type Nudge } from "@/lib/muscles";
 import { w, unit, type Units } from "@/lib/units";
-import { addExtra, saveExtraNote, setFocus } from "../../actions";
+import { addExtra, saveExtraNote, setFocus, skipLift } from "../../actions";
+import { WORKOUT_CAP_MIN, minPerSet } from "@/lib/duration";
 import { cols } from "./ab-finisher";
+
+/** How long the workout runs now, and the lifts not started yet (which a new one can swap out). */
+export type Budget = { minutes: number; swappable: { id: string; name: string; minutes: number }[] };
 
 export type More = { status: GroupStatus[]; nudge: Nudge | null; extras: Record<Group, Extra[]>; focus: Group | null };
 
@@ -30,15 +34,48 @@ function Dose({ e, units }: { e: Extra; units: Units }) {
   );
 }
 
+const extraMin = (e: Extra) => e.sets * minPerSet(e.name);
+
+/** Shown when adding would push the workout past 60 minutes: pick a lift to swap out (it's skipped for today). */
+function SwapPicker({ over, options, busy, onSwap, onAddAnyway, onCancel }: {
+  over: number; options: Budget["swappable"]; busy: boolean; onSwap: (id: string) => void; onAddAnyway: () => void; onCancel: () => void;
+}) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 10, borderTop: "1px solid var(--line-soft)", paddingTop: 12 }}>
+      <p style={{ margin: 0, fontSize: 16, fontWeight: 600, color: "var(--navy)", lineHeight: 1.4 }}>
+        That takes you to about {over} minutes. Swap one out to stay under {WORKOUT_CAP_MIN}:
+      </p>
+      {options.length ? (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+          {options.map((o) => (
+            <button key={o.id} type="button" className="pill" disabled={busy} onClick={() => onSwap(o.id)} style={{ minHeight: 44 }}>{o.name}</button>
+          ))}
+        </div>
+      ) : <p className="cap">Every lift is already started, so there&apos;s nothing left to swap.</p>}
+      <div style={{ display: "flex", gap: 8 }}>
+        <button type="button" className="ghost" disabled={busy} onClick={onAddAnyway} style={{ height: 44, flex: 1 }}>Add anyway</button>
+        <button type="button" className="ghost" disabled={busy} onClick={onCancel} style={{ height: 44, flex: 1 }}>Cancel</button>
+      </div>
+    </div>
+  );
+}
+
 /** The Coach's one suggestion for this workout, when a group has been light (or is the user's focus). */
-export function CoachNudge({ sessionId, nudge, afterId, units }: { sessionId: string; nudge: Nudge; afterId: string | null; units: Units }) {
+export function CoachNudge({ sessionId, nudge, afterId, units, budget }: { sessionId: string; nudge: Nudge; afterId: string | null; units: Units; budget: Budget }) {
   const router = useRouter();
   const key = `nudge-off:${sessionId}`;
   // "Not today" is remembered on this phone for this workout.
   const dismissed = useSyncExternalStore(subscribeStorage, () => { try { return localStorage.getItem(key); } catch { return null; } }, () => null);
   const [hidden, setHidden] = useState(false);
+  const [picking, setPicking] = useState(false);
   const [pending, start] = useTransition();
   if (hidden || dismissed === nudge.extra.name) return null;
+  const over = budget.minutes + extraMin(nudge.extra);
+  const add = (swapOut?: string) => start(async () => {
+    if (swapOut) await skipLift(swapOut, "time");
+    await addExtra(sessionId, nudge.extra.name, nudge.extra.sets, nudge.extra.reps, afterId);
+    router.refresh();
+  });
   return (
     <section className="card cream" aria-label="Coach suggestion" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
       <p style={{ margin: 0, display: "flex", alignItems: "center", gap: 8, fontSize: 15, fontWeight: 700, color: "var(--rust)" }}>
@@ -48,20 +85,21 @@ export function CoachNudge({ sessionId, nudge, afterId, units }: { sessionId: st
       <Dose e={nudge.extra} units={units} />
       <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10 }}>
         <button type="button" className="btn" disabled={pending} style={{ height: 48 }}
-          onClick={() => start(async () => { await addExtra(sessionId, nudge.extra.name, nudge.extra.sets, nudge.extra.reps, afterId); router.refresh(); })}>
-          {pending ? "Adding…" : "Add to workout"}
+          onClick={() => (over > WORKOUT_CAP_MIN ? setPicking(!picking) : add())}>
+          {pending ? "Adding…" : over > WORKOUT_CAP_MIN ? "Swap it in" : "Add to workout"}
         </button>
         <button type="button" className="ghost" disabled={pending} style={{ height: 48 }}
           onClick={() => { try { localStorage.setItem(key, nudge.extra.name); } catch {} setHidden(true); }}>
           Not today
         </button>
       </div>
+      {picking ? <SwapPicker over={over} options={budget.swappable} busy={pending} onSwap={(id) => add(id)} onAddAnyway={() => add()} onCancel={() => setPicking(false)} /> : null}
     </section>
   );
 }
 
 /** "Want more?" button and its sheet: pick a group, tell the Coach (optional), add extras for today only. */
-export function WantMore({ sessionId, more, afterId, units }: { sessionId: string; more: More; afterId: string | null; units: Units }) {
+export function WantMore({ sessionId, more, afterId, units, budget }: { sessionId: string; more: More; afterId: string | null; units: Units; budget: Budget }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [group, setGroup] = useState<Group | null>(null);
@@ -69,6 +107,20 @@ export function WantMore({ sessionId, more, afterId, units }: { sessionId: strin
   const [note, setNote] = useState("");
   const [added, setAdded] = useState<string[]>([]);
   const [focus, setFocusOn] = useState<Group | null>(more.focus);
+  // Minutes and swappable lifts as they change while the sheet is open (the page refreshes on close).
+  const [mins, setMins] = useState(budget.minutes);
+  const [gone, setGone] = useState<string[]>([]);
+  const [picking, setPicking] = useState<string | null>(null);
+  const options = budget.swappable.filter((o) => !gone.includes(o.id));
+  const add = (e: Extra, swapOut?: string) => start(async () => {
+    const out = swapOut ? options.find((o) => o.id === swapOut) : null;
+    if (out) await skipLift(out.id, "time");
+    await addExtra(sessionId, e.name, e.sets, e.reps, afterId);
+    setAdded((a) => [...a, e.name]);
+    setMins((m) => m + extraMin(e) - (out?.minutes ?? 0));
+    if (out) setGone((g) => [...g, out.id]);
+    setPicking(null);
+  });
   const [pending, start] = useTransition();
 
   const close = () => {
@@ -138,16 +190,17 @@ export function WantMore({ sessionId, more, afterId, units }: { sessionId: strin
                         <span className="btn small" style={{ background: "var(--jade)" }}><IconCheck size={16} />Added</span>
                       ) : (
                         <button type="button" className="btn small" disabled={pending}
-                          onClick={() => start(async () => { await addExtra(sessionId, e.name, e.sets, e.reps, afterId); setAdded((a) => [...a, e.name]); })}>
-                          Add
+                          onClick={() => (mins + extraMin(e) > WORKOUT_CAP_MIN ? setPicking(picking === e.name ? null : e.name) : add(e))}>
+                          {mins + extraMin(e) > WORKOUT_CAP_MIN ? "Swap in" : "Add"}
                         </button>
                       )}
                     </div>
                     <Dose e={e} units={units} />
+                    {picking === e.name ? <SwapPicker over={mins + extraMin(e)} options={options} busy={pending} onSwap={(id) => add(e, id)} onAddAnyway={() => add(e)} onCancel={() => setPicking(null)} /> : null}
                   </div>
                 );
               }) : <p className="cap">Everything for this group is already in today&apos;s workout.</p>}
-              <p className="cap">Added for today only, at the end of your workout.</p>
+              <p className="cap">Added for today only, at the end of your workout. Your workout is about {mins} minutes.</p>
               <div className="card" style={{ padding: "14px 16px", display: "flex", alignItems: "center", gap: 12 }}>
                 <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2 }}>
                   <span style={{ fontSize: 16, fontWeight: 700, color: "var(--navy)" }}>Keep {GROUP_LABEL[group].toLowerCase()} as a focus</span>
