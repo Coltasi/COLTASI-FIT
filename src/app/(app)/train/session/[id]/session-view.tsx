@@ -31,6 +31,8 @@ export type SEx = {
   skipped: SkipReason | null;
   /** Old warm-up skill block (crow pose, now retired): reps are seconds held, no weight. Kept so past sessions still read right. */
   skill: boolean;
+  /** Added to this workout (Want more?, the Coach, Add exercise, owed lifts): shown with an Added tag. */
+  added?: boolean;
 };
 type Session = {
   id: string; kind: string; title: string;
@@ -69,6 +71,16 @@ function Row({ done, dashed, name, sub, muted, tag, onClick }: { done: boolean; 
       </div>
     </button>
   );
+}
+
+function AddedTag() {
+  return <span className="tag blue" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><IconPlus size={14} />Added</span>;
+}
+
+/** Tags side by side, wrapping when there's no room. */
+function Tags({ items }: { items: ReactNode[] }) {
+  const xs = items.filter(Boolean);
+  return xs.length ? <span style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>{xs}</span> : undefined;
 }
 
 /** The Coach's call on an upcoming lift, as a visible tag with the bird. */
@@ -217,10 +229,10 @@ export function SessionView({ session, exercises: initial, candidates, owed: ini
     : isDone(e)
     ? (() => { const sm = summary(e, units); return (
         <Row key={e.id} done muted name={e.name} sub={sm.text} onClick={() => setOpenId(e.id)}
-          tag={sm.beat ? <span className="tag jade">↑ Beat last time</span> : undefined} />
+          tag={Tags({ items: [e.added ? <AddedTag key="a" /> : null, sm.beat ? <span key="b" className="tag jade">↑ Beat last time</span> : null] })} />
       ); })()
     : <Row key={e.id} done={false} name={e.name} onClick={() => setOpenId(e.id)}
-        tag={roles.get(e.id) === "misplaced" ? <span className="tag ember">Move after your heavy lifts</span> : e.coach ? <CoachTag call={e.coach} /> : undefined}
+        tag={Tags({ items: [e.added ? <AddedTag key="a" /> : null, roles.get(e.id) === "misplaced" ? <span key="m" className="tag ember">Move after your heavy lifts</span> : e.coach ? <CoachTag key="c" call={e.coach} /> : null] })}
         sub={`${e.plan}${e.last?.top != null ? ` · last ${w(e.last.top, units)} ${unit(units)}` : ""}${e.subFor ? ` · for ${e.subFor}` : ""}`} />;
 
   const top: ReactNode[] = [
@@ -716,6 +728,7 @@ function ExerciseCard({ ex, units, sessionId, role, lastHeavyName, onMoveAfter, 
         <Link prefetch={false} href={`/train/library/${ex.exerciseId}?from=${sessionId}`} className="btn2" style={actBtn}>How to</Link>
       </div>
       {ex.skill ? <p style={{ marginTop: 6 }}><span className="tag cream">Skill · warm-up</span></p> : null}
+      {ex.added ? <p style={{ marginTop: 8 }}><AddedTag /></p> : null}
       {ex.subFor && ex.subFor !== ex.name ? <p style={{ marginTop: 8 }}><span className="tag ember">Swapped in for {ex.subFor}</span></p> : null}
       {ex.last ? (
         <p className="cap" style={{ marginTop: 4 }}>
