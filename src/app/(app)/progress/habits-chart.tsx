@@ -80,6 +80,10 @@ export function HabitsChart({ data, stages = [], lastDay, kcalTarget, proteinTar
   const line = tab === "sleep" ? SLEEP_H : tab === "steps" ? STEPS : kcalTarget;
   const top = Math.max(line ?? 0, ...rows.map((d) => d.value), tab === "sleep" ? 9 : 0) * 1.08 || 1;
 
+  const ticks = tab === "sleep" ? [5, SLEEP_H, 9].filter((t) => t < top) : line ? [line] : [];
+  const tickLabel = (t: number) => (tab === "sleep" ? `${t} h` : tab === "steps" ? `${Math.round(t / 1000)}k` : n0(t));
+  // Most recent night logged (sleep is filed under the night it started), shown big above the chart.
+  const lastNight = data.sleep.filter((d) => d.day <= lastDay).reduce<HabitDay | null>((a, d) => (!a || d.day > a.day ? d : a), null);
   const tone = toneFor(tab);
   const picked = sel ? bars.find((b) => b.key === sel) ?? null : null;
   const fmt = (v: number) => (tab === "sleep" ? h1(v) : n0(v));
@@ -99,6 +103,13 @@ export function HabitsChart({ data, stages = [], lastDay, kcalTarget, proteinTar
           <button key={t.k} type="button" role="tab" aria-selected={tab === t.k} className={tab === t.k ? "on" : ""} onClick={() => pickTab(t.k)} style={{ height: 44, fontSize: 16 }}>{t.l}</button>
         ))}
       </div>}
+
+      {tab === "sleep" && lastNight ? (
+        <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12, padding: "14px 16px", borderRadius: 14, background: "var(--tint-blue)" }}>
+          <span style={{ fontSize: 18, fontWeight: 700, color: "var(--navy)" }}>{lastNight.day === lastDay ? "Last night" : fmtDay(lastNight.day)}</span>
+          <b style={{ fontSize: 40, fontWeight: 800, lineHeight: 1, color: hit("sleep", lastNight) ? "var(--jade)" : "var(--crimson)", fontVariantNumeric: "tabular-nums" }}>{h1(lastNight.value)}</b>
+        </div>
+      ) : null}
 
       <div role="group" aria-label="Time range" style={{ display: "grid", gridTemplateColumns: `repeat(${RANGES.length}, minmax(0,1fr))`, gap: 6 }}>
         {RANGES.map((x) => (
@@ -130,9 +141,10 @@ export function HabitsChart({ data, stages = [], lastDay, kcalTarget, proteinTar
         )}
       </div>
       {rows.length ? (
-        <div style={{ position: "relative", height: 96 }} role="group"
+        <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) auto", gap: 8 }}>
+        <div style={{ position: "relative", height: tab === "sleep" ? 140 : 96 }} role="group"
           aria-label={`${TABS.find((t) => t.k === tab)!.l} ${weekly ? "per week on average" : "per day"} since ${fmtShort(from)}. Dashed line is ${lineText}. ${tab === "steps" ? "Blue hit it, orange didn't." : "Green hit it, red didn't."}`}>
-          {line ? <div style={{ position: "absolute", left: 0, right: 0, bottom: `${(line / top) * 100}%`, borderTop: "1.5px dashed var(--mist)" }} /> : null}
+          {ticks.map((t) => <div key={t} style={{ position: "absolute", left: 0, right: 0, bottom: `${(t / top) * 100}%`, borderTop: t === line ? "1.5px dashed var(--mist)" : "1px solid var(--line-soft)" }} />)}
           <div style={{ display: "grid", gridTemplateColumns: `repeat(${bars.length}, minmax(0,1fr))`, gap: bars.length > 20 ? 3 : 6, alignItems: "end", height: "100%" }}>
             {bars.map((b) => (
               <button key={b.key} type="button" onClick={() => setSel(sel === b.key ? null : b.key)} aria-pressed={sel === b.key}
@@ -145,13 +157,21 @@ export function HabitsChart({ data, stages = [], lastDay, kcalTarget, proteinTar
             ))}
           </div>
         </div>
+        {/* Scale: the goal line plus, for sleep, 5 h and 9 h, so a bar's height reads as hours without tapping. */}
+        <div aria-hidden style={{ position: "relative", height: tab === "sleep" ? 140 : 96, width: tab === "sleep" ? 40 : 52 }}>
+          {ticks.map((t) => (
+            <span key={t} style={{ position: "absolute", right: 0, bottom: `${(t / top) * 100}%`, transform: "translateY(50%)", fontSize: 15, fontWeight: t === line ? 800 : 600,
+              color: t === line ? "var(--navy)" : "var(--muted)", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>{tickLabel(t)}</span>
+          ))}
+        </div>
+        </div>
       ) : (
         <p className="cap">Nothing logged in this range.</p>
       )}
       {rows.length && (picked || tab !== "sleep") ? (
-        <p aria-live="polite" style={{ fontSize: 17, fontWeight: 600, minHeight: 24, margin: 0, color: picked ? "var(--navy)" : "var(--muted)" }}>
+        <p aria-live="polite" style={{ fontSize: 17, fontWeight: 600, minHeight: 24, margin: 0, color: picked ? "var(--navy)" : "var(--muted)", display: "flex", alignItems: "baseline", flexWrap: "wrap", columnGap: 10 }}>
           {picked
-            ? <>{weekly ? `Week of ${fmtShort(picked.key)}` : fmtDay(picked.key)}: <b style={{ fontWeight: 800, color: picked.v == null || picked.ok == null ? undefined : picked.ok ? tone.goodText : tone.badText }}>{picked.v == null ? "nothing logged" : `${fmt(picked.v)}${tab === "steps" ? " steps" : tab === "food" ? " kcal" : ""}${weekly && picked.v != null ? " avg" : ""}`}</b></>
+            ? <><span>{weekly ? `Week of ${fmtShort(picked.key)}` : fmtDay(picked.key)}</span><b style={{ fontSize: 30, fontWeight: 800, color: picked.v == null || picked.ok == null ? undefined : picked.ok ? tone.goodText : tone.badText }}>{picked.v == null ? "nothing logged" : `${fmt(picked.v)}${tab === "steps" ? " steps" : tab === "food" ? " kcal" : ""}${weekly && picked.v != null ? " avg" : ""}`}</b></>
             : tab !== "sleep" && scored.length ? `${hits} of ${scored.length} ${goalShort}` : null}
         </p>
       ) : null}
