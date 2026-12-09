@@ -155,7 +155,7 @@ export function StartForm({ dayId, dayName, eyebrow, meta, units, lifts, finishe
             <div className="row" style={{ justifyContent: "space-between", gap: 12, padding: 16 }}>
               <div style={{ minWidth: 0 }}>
                 <p className="ln">Ab finisher</p>
-                <p className="cap">Tap Surprise me in the workout for a move</p>
+                <p className="cap">One move, picked for you in the workout</p>
               </div>
               <button type="button" className={`sw${finisherOn ? " on" : ""}`} aria-pressed={finisherOn} aria-label="Ab finisher" onClick={() => setFinisherOn(!finisherOn)} style={{ flexShrink: 0 }}><span /></button>
             </div>

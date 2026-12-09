@@ -119,7 +119,7 @@ export function WantMore({ sessionId, more, afterId, units, budget }: { sessionI
     const out = swapOut ? options.find((o) => o.id === swapOut) : null;
     if (out) await skipLift(out.id, "time");
     await addIt(sessionId, e, afterId);
-    setAdded((a) => [...a, e.name]);
+    setAdded((a) => (e.group === "core" ? [e.name] : [...a, e.name]));
     setMins((m) => m + extraMin(e) - (out?.minutes ?? 0));
     if (out) setGone((g) => [...g, out.id]);
     setPicking(null);
@@ -203,7 +203,7 @@ export function WantMore({ sessionId, more, afterId, units, budget }: { sessionI
                   </div>
                 );
               }) : <p className="cap">Everything for this group is already in today&apos;s workout.</p>}
-              <p className="cap">{group === "core" ? "Core moves go into your ab finisher." : `Added for today only, at the end of your workout. Your workout is about ${mins} minutes.`}</p>
+              <p className="cap">{group === "core" ? "Your pick becomes today's ab finisher." : `Added for today only, at the end of your workout. Your workout is about ${mins} minutes.`}</p>
               <div className="card" style={{ padding: "14px 16px", display: "flex", alignItems: "center", gap: 12 }}>
                 <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2 }}>
                   <span style={{ fontSize: 16, fontWeight: 700, color: "var(--navy)" }}>Keep {GROUP_LABEL[group].toLowerCase()} as a focus</span>
