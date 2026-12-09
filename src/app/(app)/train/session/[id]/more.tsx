@@ -8,21 +8,22 @@ import { IconBack, IconCheck } from "@/components/icons";
 import { GROUP_LABEL, GROUPS, type Extra, type Group, type GroupStatus, type Nudge } from "@/lib/muscles";
 import { w, unit, type Units } from "@/lib/units";
 import { addExtra, saveExtraNote, setFocus } from "../../actions";
+import { cols } from "./ab-finisher";
 
 export type More = { status: GroupStatus[]; nudge: Nudge | null; extras: Record<Group, Extra[]>; focus: Group | null };
 
 const mmdd = (iso: string) => `${iso.slice(5, 7)}-${iso.slice(8, 10)}-${iso.slice(0, 4)}`;
-const lastText = (e: Extra, units: Units) => (e.lastKg ? `${w(e.lastKg, units)} ${unit(units)}` : e.lastDone ? mmdd(e.lastDone) : e.lastDone === null ? "In your finisher" : "New");
+const lastText = (e: Extra, units: Units) => (e.lastKg ? `${w(e.lastKg, units)} ${unit(units)}` : e.lastDone ? mmdd(e.lastDone) : e.lastDone === null ? "Not yet" : "New");
 
 /** Labelled columns: no "3 × 12 last 8 kg" lines. Reps only when known (ab-finisher moves often have none). */
 function Dose({ e, units }: { e: Extra; units: Units }) {
   const cells = [["Sets", String(e.sets)], ...(e.reps ? [["Reps", e.reps]] : []), [e.lastKg ? "Last time" : e.lastDone !== undefined ? "Last done" : "Last time", lastText(e, units)]];
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 12 }}>
+    <div style={{ display: "grid", gridTemplateColumns: cols(cells.length), gap: 12 }}>
       {cells.map(([l, v]) => (
         <div key={l} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
           <span style={{ fontSize: 15, color: "var(--muted)" }}>{l}</span>
-          <span className="disp num" style={{ fontSize: 18, color: "var(--navy)" }}>{v}</span>
+          <span className="disp num" style={{ fontSize: 18, color: "var(--navy)", whiteSpace: "nowrap" }}>{v}</span>
         </div>
       ))}
     </div>
