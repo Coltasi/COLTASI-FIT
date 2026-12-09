@@ -29,7 +29,7 @@
 //
 // Bump CACHE_VERSION whenever this file's caching behavior changes, so old
 // caches get cleaned up on activate.
-const CACHE_VERSION = "v8";
+const CACHE_VERSION = "v9";
 const STATIC_CACHE = `coltasi-static-${CACHE_VERSION}`;
 const PAGE_CACHE = `coltasi-pages-${CACHE_VERSION}`;
 const OFFLINE_URL = "/offline.html";
@@ -37,6 +37,11 @@ const NAV_TIMEOUT_MS = 6000;
 const FAST_PATHS = ["/", "/train", "/train/history", "/progress", "/progress/lifting", "/coach", "/food"];
 // Windows that were shown a saved copy and should refresh once they're up.
 const staleClients = new Set();
+// When a saved copy is from an older release, the app reloads to pick up the new one. If the
+// same screen is opened again within this window, skip the saved copy and go to the network,
+// so a saved copy from an old release can never cause a reload loop.
+const RELOAD_GUARD_MS = 30000;
+const lastStale = new Map();
 const WARM_PATHS = ["/", "/train", "/train/choose", "/train/history", "/progress", "/progress/lifting", "/coach", "/sleep", "/settings"];
 const WARM_MIN_INTERVAL_MS = 6 * 60 * 60 * 1000;
 // Last-warm time, kept in STATIC_CACHE because the worker's memory is lost
@@ -139,8 +144,12 @@ function isFastPath(url) {
 
 async function staleWhileRevalidateNavigation(event) {
   const { request } = event;
+  const key = pageKey(request.url);
+  const last = lastStale.get(key) || 0;
+  if (Date.now() - last < RELOAD_GUARD_MS) return networkFirstNavigation(event);
   const cached = await cachedPage(request.url);
   if (!cached) return networkFirstNavigation(event);
+  lastStale.set(key, Date.now());
   if (event.resultingClientId) staleClients.add(event.resultingClientId);
   event.waitUntil(
     fetch(request)
