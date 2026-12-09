@@ -121,10 +121,12 @@ const DOSE: Record<Kind, { sets: number; reps: string }> = {
 };
 
 export type GroupStatus = { group: Group; label: string; perWeek: number; light: boolean };
-export type Extra = { name: string; group: Group; target: string; sets: number; reps: string; lastKg: number | null };
+export type Extra = { name: string; group: Group; target: string; sets: number; reps: string; lastKg: number | null;
+  /** For ab-finisher moves (no weight logged): the last day it was done. */
+  lastDone?: string | null };
 export type Nudge = { group: Group; text: string; extra: Extra };
 
-type HistRow = { name: string; date: string; doneSets: number };
+type HistRow = { name: string; date: string; doneSets: number; group?: Group };
 
 /** Done sets a week per group over the last 4 weeks, plus side delts on their own. */
 export function balance(rows: HistRow[], today: string): { groups: GroupStatus[]; sideDeltsPerWeek: number } {
@@ -134,9 +136,10 @@ export function balance(rows: HistRow[], today: string): { groups: GroupStatus[]
   for (const r of rows) {
     if (r.date < from || r.date > today) continue;
     const m = muscleOf(r.name);
-    if (!m) continue;
-    sum.set(m.group, (sum.get(m.group) ?? 0) + r.doneSets);
-    if (m.target === "Side delts") side += r.doneSets;
+    const g = r.group ?? m?.group;
+    if (!g) continue;
+    sum.set(g, (sum.get(g) ?? 0) + r.doneSets);
+    if (!r.group && m?.target === "Side delts") side += r.doneSets;
   }
   const groups = GROUPS.map((g) => {
     const perWeek = Math.round(((sum.get(g) ?? 0) / 4) * 10) / 10;
@@ -146,12 +149,16 @@ export function balance(rows: HistRow[], today: string): { groups: GroupStatus[]
 }
 
 /** Up to 3 extras for a group: not already in today's workout, one per target where possible, lights first. */
-export function extrasFor(group: Group, inSession: string[], lastKg: (name: string) => number | null, lightTargets: string[] = []): Extra[] {
+export function extrasFor(group: Group, inSession: string[], lastKg: (name: string) => number | null, lightTargets: string[] = [], own: Extra[] = []): Extra[] {
   const have = new Set(inSession.map((n) => n.toLowerCase()));
-  const pool = MENU[group].filter((n) => !have.has(n.toLowerCase())).map((name) => {
+  // The user's own moves (their ab finisher, for core) come first; the built-in menu fills the rest.
+  const mine = own.filter((e) => e.group === group && !have.has(e.name.toLowerCase()));
+  const taken = new Set(mine.map((e) => e.name.toLowerCase()));
+  const pool: Extra[] = [...mine, ...MENU[group].filter((n) => !have.has(n.toLowerCase()) && !taken.has(n.toLowerCase())).map((name) => {
     const m = muscleOf(name)!;
     return { name, group, target: m.target, ...DOSE[m.kind], lastKg: lastKg(name) };
-  });
+  })];
+  if (mine.length) return pool.slice(0, 3);
   pool.sort((a, b) => Number(lightTargets.includes(b.target)) - Number(lightTargets.includes(a.target)));
   const out: Extra[] = [], seen = new Set<string>();
   for (const e of pool) if (!seen.has(e.target)) { out.push(e); seen.add(e.target); }
@@ -165,13 +172,13 @@ export function extrasFor(group: Group, inSession: string[], lastKg: (name: stri
  */
 export function pickNudge(opts: {
   title: string; status: { groups: GroupStatus[]; sideDeltsPerWeek: number }; inSession: string[];
-  lastKg: (name: string) => number | null; focus: { group: Group; weeksLeft: number } | null;
+  lastKg: (name: string) => number | null; focus: { group: Group; weeksLeft: number } | null; own?: Extra[];
 }): Nudge | null {
   const fits = groupsForDay(opts.title);
   const sets = (x: number) => { const n = Math.round(x); return `${n} ${n === 1 ? "set" : "sets"}`; };
   if (opts.focus && fits.includes(opts.focus.group)) {
     const g = opts.focus.group;
-    const extra = extrasFor(g, opts.inSession, opts.lastKg, g === "shoulders" && opts.status.sideDeltsPerWeek < SIDE_DELT_MIN ? ["Side delts"] : [])[0];
+    const extra = extrasFor(g, opts.inSession, opts.lastKg, g === "shoulders" && opts.status.sideDeltsPerWeek < SIDE_DELT_MIN ? ["Side delts"] : [], opts.own)[0];
     if (extra) return { group: g, extra, text: `${GROUP_LABEL[g]} focus, ${opts.focus.weeksLeft} ${opts.focus.weeksLeft === 1 ? "week" : "weeks"} left. Add ${extra.name.toLowerCase()} at the end today?` };
   }
   if (fits.includes("shoulders") && opts.status.sideDeltsPerWeek < SIDE_DELT_MIN) {
@@ -182,7 +189,7 @@ export function pickNudge(opts: {
     .filter((x) => x.light && fits.includes(x.group))
     .sort((a, b) => a.perWeek / WEEKLY_MIN[a.group] - b.perWeek / WEEKLY_MIN[b.group]);
   for (const l of light) {
-    const extra = extrasFor(l.group, opts.inSession, opts.lastKg)[0];
+    const extra = extrasFor(l.group, opts.inSession, opts.lastKg, [], opts.own)[0];
     if (extra) return { group: l.group, extra, text: `Your ${l.label.toLowerCase()} got ${sets(l.perWeek)} a week this month. Add ${extra.name.toLowerCase()} at the end today?` };
   }
   return null;

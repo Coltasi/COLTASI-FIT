@@ -299,7 +299,7 @@ export function SessionView({ session, exercises: initial, candidates, owed: ini
         </div>
       ) : null}
 
-      {more?.nudge && !editing ? <CoachNudge sessionId={session.id} nudge={more.nudge} afterId={openId} units={units} /> : null}
+      {more?.nudge && !editing ? <CoachNudge sessionId={session.id} nudge={more.nudge} afterId={null} units={units} /> : null}
 
       {top.length ? <div className="card clip">{top}</div> : null}
 
@@ -347,7 +347,7 @@ export function SessionView({ session, exercises: initial, candidates, owed: ini
         <span style={{ width: 28, height: 28, borderRadius: "50%", background: "var(--tint-ember)", color: "var(--rust)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><IconPlus /></span>
         <span><span className="ln" style={{ display: "block" }}>Add exercise</span><span className="cap">{session.kind === "split" && !editing ? "Kept for next time" : "Add a lift to this session"}</span></span>
       </button>
-      {more && !editing ? <WantMore sessionId={session.id} more={more} afterId={openId} units={units} /> : null}
+      {more && !editing ? <WantMore sessionId={session.id} more={more} afterId={null} units={units} /> : null}
       </div>
       {session.kind === "custom" ? <p className="cap">Saves to History and Lifting Progress like any other session.</p> : null}
 
