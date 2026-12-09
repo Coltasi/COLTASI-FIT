@@ -265,7 +265,7 @@ export function SessionView({ session, exercises: initial, candidates, owed: ini
     if (prev) start(async () => { await moveExerciseAfter(session.id, moved, prev); router.refresh(); });
   };
   if (session.finisher) bottom.push(
-    <AbFinisher key="finisher" sessionId={session.id} initial={session.finisher_moves ?? []} pool={abPool} skip={abSkip} onDone={(d) => setExtras((x) => ({ ...x, finisher_done: d }))} />,
+    <AbFinisher key={`finisher-${(session.finisher_moves ?? []).map((m) => m.name).join("|")}`} sessionId={session.id} initial={session.finisher_moves ?? []} pool={abPool} skip={abSkip} onDone={(d) => setExtras((x) => ({ ...x, finisher_done: d }))} />,
   );
   if (session.cooldown) bottom.push(
     <Row key="cooldown" done={extras.cooldown_done} muted={extras.cooldown_done} dashed name="Cool-down · 5 min" sub="Stretch and breathing" onClick={() => toggleExtra("cooldown_done")} />,
