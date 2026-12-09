@@ -19,6 +19,7 @@ export type Profile = {
   notify_weigh_in: boolean; weigh_in_time: string; notify_workout: boolean; workout_time: string;
   notify_sleep: boolean; sleep_time: string;
   notify_evening?: boolean; evening_time?: string;
+  focus_group?: string | null; focus_until?: string | null;
 };
 
 /**
@@ -222,4 +223,15 @@ export async function getWeekState(supabase: Supa, today: string, program: Progr
 
 export function displayName(p: Profile, email?: string | null) {
   return p.display_name || (email ? email.split("@")[0] : "You");
+}
+
+/** Done sets per lift per finished session (name, date, count), for weekly muscle-group totals. */
+export async function getDoneSetsByLift(supabase: Supa): Promise<{ name: string; date: string; doneSets: number }[]> {
+  const [exRows, history] = await Promise.all([getExerciseRows(supabase), getDoneHistory(supabase)]);
+  const nameById = new Map(((exRows ?? []) as { id: string; name: string }[]).map((e) => [e.id, e.name]));
+  return history.map((r) => ({
+    name: nameById.get(r.exercise_id) ?? "",
+    date: r.sessions.session_date,
+    doneSets: (r.session_sets ?? []).filter((s) => s.done).length,
+  }));
 }

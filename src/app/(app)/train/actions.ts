@@ -575,3 +575,39 @@ export async function undoSkipDay(date?: string) {
   await supabase.from("skipped_days").delete().eq("day", day);
   revalidatePath("/", "layout");
 }
+
+/** "Want more?": adds a lift for today only (never joins the day's plan), right after `afterId` when given. */
+export async function addExtra(sessionId: string, name: string, sets: number, reps: string, afterId: string | null): Promise<string | null> {
+  const { supabase, user } = await ctx();
+  const exerciseId = await findOrCreateExercise(supabase, user.id, name);
+  const n = Math.min(6, Math.max(1, Math.round(sets) || 3));
+  const ids = await insertLifts(supabase, sessionId, [{ exercise_id: exerciseId, target_sets: n, rep_range: reps.slice(0, 20) || null, one_off: true }], 1000);
+  const newId = ids[0];
+  if (!newId) return null;
+  const { data } = await supabase.from("session_exercises").select("id, position").eq("session_id", sessionId).order("position");
+  const list = ((data ?? []) as { id: string; position: number }[]).filter((r) => r.id !== newId);
+  const at = afterId ? list.findIndex((r) => r.id === afterId) : -1;
+  list.splice(at >= 0 ? at + 1 : list.length, 0, { id: newId, position: 0 });
+  await Promise.all(list.map((r, k) => (r.position === k + 1 ? null : supabase.from("session_exercises").update({ position: k + 1 }).eq("id", r.id))));
+  revalidatePath(`/train/session/${sessionId}`);
+  return newId;
+}
+
+/** Keeps a muscle group as a focus for 4 weeks (the Coach nudges it on matching days), or clears it. */
+export async function setFocus(group: string | null) {
+  const { supabase, user } = await ctx();
+  const ok = group && ["shoulders", "back", "chest", "arms", "legs", "core"].includes(group);
+  const until = ok ? addDays(todayIn(await getTz()), 28) : null;
+  await supabase.from("profiles").update({ focus_group: ok ? group : null, focus_until: until }).eq("id", user.id);
+  revalidatePath("/train", "layout");
+}
+
+/** What the user told the Coach from "Want more?", saved with the workout and read with the finish notes. */
+export async function saveExtraNote(sessionId: string, note: string) {
+  const { supabase } = await ctx();
+  const clean = note.trim().slice(0, 300);
+  if (!clean) return;
+  const { data } = await supabase.from("sessions").select("extra_note").eq("id", sessionId).single();
+  const merged = [data?.extra_note, clean].filter(Boolean).join(" ").slice(0, 300);
+  await supabase.from("sessions").update({ extra_note: merged }).eq("id", sessionId);
+}

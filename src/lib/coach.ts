@@ -192,13 +192,15 @@ export async function gatherSignals(supabase: Supa, kind: ReadKind, sourceId?: s
   if (kind === "session" && sourceId) {
     const { data: s } = await supabase
       .from("sessions")
-      .select("title, session_date, feel, pain_areas, notes, session_exercises(exercise_id, position, rep_range, skipped_reason, skill, exercises(name))")
+      .select("title, session_date, feel, pain_areas, notes, extra_note, session_exercises(exercise_id, position, rep_range, skipped_reason, skill, exercises(name))")
       .eq("id", sourceId)
       .single();
     sessionTitle = s?.title ?? null;
     if (s?.session_date) drinks = await drinkSignal(supabase, s.session_date as string);
     const pains = ((s?.pain_areas ?? []) as string[]);
-    if (s?.feel || pains.length || s?.notes) {
+    // What they told the Coach mid-workout (from "Want more?") rides along with the finish notes.
+    const note = [s?.notes, s?.extra_note ? `Mid-workout: ${s.extra_note}` : null].filter(Boolean).join(" ") || null;
+    if (s?.feel || pains.length || note) {
       // Same niggle flagged again in the last 30 days (this session included)?
       let repeats: { area: string; times30d: number }[] = [];
       if (pains.length) {
@@ -209,7 +211,7 @@ export async function gatherSignals(supabase: Supa, kind: ReadKind, sourceId?: s
           times30d: Math.max(1, ((recent ?? []) as { pain_areas: string[] | null }[]).filter((r) => (r.pain_areas ?? []).includes(p)).length),
         }));
       }
-      checkIn = { feel: (s?.feel as Feel | null) ?? null, pains: pains.map((p) => PAIN_LABEL[p as PainArea] ?? p), note: s?.notes ?? null, repeats };
+      checkIn = { feel: (s?.feel as Feel | null) ?? null, pains: pains.map((p) => PAIN_LABEL[p as PainArea] ?? p), note, repeats };
       if (s?.feel === "sick") { ease = true; easeWhy = "sick"; }
     }
     liftsFor = sessionTitle;
