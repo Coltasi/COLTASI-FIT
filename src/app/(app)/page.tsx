@@ -135,12 +135,11 @@ export default async function OverviewPage() {
   // On a break the calorie target is maintenance (TDEE). Protein stays the same.
   const tProt = profile.protein_g ?? null;
 
-  // Morning check-in: sleep, mood and supplements in one place, plus the weigh-in on Mon and Thu.
+  // Morning check-in: mood and supplements (sleep comes from Garmin, optional in the form) in one place, plus the weigh-in on Mon and Thu.
   const dow = new Date(today + "T12:00:00Z").getUTCDay();
   const weighDay = isWeighDay(today);
   const weighedToday = wi?.measured_on === today;
   const checkParts = [
-    { done: !!lastNight, label: "sleep" },
     { done: !!mindToday, label: "mood" },
     { done: (stackCount ?? 0) === 0 || (tickCount ?? 0) >= (stackCount ?? 0), label: "supplements" },
     ...(weighDay ? [{ done: weighedToday, label: "weigh-in" }] : []),

@@ -18,26 +18,28 @@ const scale = (fd: FormData, k: string) => {
   return n >= 1 && n <= 10 ? n : null;
 };
 
-/** Morning check-in: sleep, mood scales and habits saved in one go. Supplements tick live. */
+/** Morning check-in: mood scales, body and habits saved in one go; sleep only if opened. Supplements tick live. */
 export async function saveMorning(_prev: { error: string | null }, fd: FormData) {
   const supabase = await createClient();
   const user = await currentUser(supabase);
   if (!user) redirect("/login");
   const { today } = await getContext();
 
-  // Sleep
-  const hours = Number(fd.get("hours"));
-  if (!(hours >= 0 && hours <= 24)) return { error: "Hours should be between 0 and 24." };
-  const feeling = String(fd.get("wake_feeling") ?? "");
-  const source = await sleepSource(supabase, String(fd.get("night_of")), hours);
-  const { error: sErr } = await supabase.from("sleep_logs").upsert({
-    night_of: String(fd.get("night_of")),
-    hours,
-    source,
-    wake_feeling: FEELINGS.includes(feeling) ? feeling : null,
-    flags: fd.getAll("flags").map(String).filter((f) => FLAGS.includes(f)),
-  }, { onConflict: "user_id,night_of" });
-  if (sErr) return { error: sErr.message };
+  // Sleep: optional. Only sent when the Sleep section was opened; otherwise Garmin's night is left alone.
+  if (fd.has("hours")) {
+    const hours = Number(fd.get("hours"));
+    if (!(hours >= 0 && hours <= 24)) return { error: "Hours should be between 0 and 24." };
+    const feeling = String(fd.get("wake_feeling") ?? "");
+    const source = await sleepSource(supabase, String(fd.get("night_of")), hours);
+    const { error: sErr } = await supabase.from("sleep_logs").upsert({
+      night_of: String(fd.get("night_of")),
+      hours,
+      source,
+      wake_feeling: FEELINGS.includes(feeling) ? feeling : null,
+      flags: fd.getAll("flags").map(String).filter((f) => FLAGS.includes(f)),
+    }, { onConflict: "user_id,night_of" });
+    if (sErr) return { error: sErr.message };
+  }
 
   // Mood scales and habits
   const vals: Record<string, number | null> = {};

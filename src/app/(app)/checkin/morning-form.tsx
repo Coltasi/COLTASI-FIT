@@ -17,13 +17,14 @@ const FLAGS = [
 ];
 const FRONT: ScaleKey[] = ["mood", "energy", "anxiety"];
 
-/** Sleep, how you feel, supplements and habits on one screen with one Save. */
+/** How you feel, body, supplements and habits on one screen with one Save. Sleep sits last and is optional (Garmin logs it). */
 export function MorningForm({ night, today, sleep, mind, last, stack }: {
   night: string; today: string;
-  sleep: { hours: number; wake_feeling: string | null; flags: string[] } | null;
+  sleep: { hours: number; wake_feeling: string | null; flags: string[]; source: string | null } | null;
   mind: CheckInRow | null; last: CheckInRow | null; stack: TickItem[];
 }) {
   const [state, action, pending] = useActionState(saveMorning, { error: null as string | null });
+  const [sleepOpen, setSleepOpen] = useState(false);
   const [hours, setHours] = useState(sleep?.hours ?? 7.5);
   const [wake, setWake] = useState(sleep?.wake_feeling ?? "");
   const [flags, setFlags] = useState<string[]>(sleep?.flags ?? []);
@@ -63,37 +64,17 @@ export function MorningForm({ night, today, sleep, mind, last, stack }: {
     <form action={action} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <input type="hidden" name="night_of" value={night} />
       <input type="hidden" name="day" value={today} />
-      <input type="hidden" name="hours" value={hours} />
-      <input type="hidden" name="wake_feeling" value={wake} />
-      {flags.map((f) => <input key={f} type="hidden" name="flags" value={f} />)}
+      {sleepOpen ? <>
+        <input type="hidden" name="hours" value={hours} />
+        <input type="hidden" name="wake_feeling" value={wake} />
+        {flags.map((f) => <input key={f} type="hidden" name="flags" value={f} />)}
+      </> : null}
       {SCALES.map((s) => (vals[s.k] != null ? <input key={s.k} type="hidden" name={s.k} value={vals[s.k]!} /> : null))}
       {breath ? <input type="hidden" name="breathwork" value="on" /> : null}
       {journal ? <input type="hidden" name="journaling" value="on" /> : null}
       {sick ? <input type="hidden" name="sick" value="on" /> : null}
       {pains.map((p) => <input key={p} type="hidden" name="pain" value={p} />)}
 
-      <section className="card" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 14 }}>
-        <h2 className="sec" style={{ fontSize: 17 }}>Sleep</h2>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 24 }}>
-          <button type="button" aria-label="Less sleep" onClick={() => step(-0.5)} style={round}>−</button>
-          <span className="disp" style={{ fontSize: 40, minWidth: 110, textAlign: "center" }}>{hours.toFixed(1)} h</span>
-          <button type="button" aria-label="More sleep" onClick={() => step(0.5)} style={round}>+</button>
-        </div>
-        <p style={{ textAlign: "center", fontSize: 16, fontWeight: 600, color: "var(--muted)" }}>How did you wake up?</p>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 8 }}>{WAKE.slice(0, 3).map(wakeBtn)}</div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 8, padding: "0 16.5%" }}>{WAKE.slice(3).map(wakeBtn)}</div>
-        <button type="button" className="pill" style={{ alignSelf: "center" }} onClick={() => setShowFlags(!showFlags)} aria-expanded={showFlags}>
-          {showFlags ? "Hide" : "Anything unusual?"}
-        </button>
-        {showFlags ? (
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center" }}>
-            {FLAGS.map((f) => {
-              const on = flags.includes(f.v);
-              return <button key={f.v} type="button" aria-pressed={on} className={`chip${on ? " on" : ""}`} onClick={() => setFlags(on ? flags.filter((x) => x !== f.v) : [...flags, f.v])}>{f.l}</button>;
-            })}
-          </div>
-        ) : null}
-      </section>
 
       <section className="card" style={{ padding: "14px 16px", display: "flex", flexDirection: "column", gap: 6 }}>
         <h2 className="sec" style={{ fontSize: 17 }}>How you feel</h2>
@@ -150,6 +131,38 @@ export function MorningForm({ night, today, sleep, mind, last, stack }: {
             </button>
           ))}
         </div>
+      </section>
+
+      {/* Sleep is optional: Garmin logs the hours. Open this only to log or correct it yourself. */}
+      <section className="card" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 14 }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+          <div>
+            <h2 className="sec" style={{ fontSize: 17 }}>Sleep</h2>
+            <p style={{ fontSize: 16, color: "var(--muted)", marginTop: 2 }}>{sleep ? `${sleep.hours.toFixed(1)} h${sleep.source === "garmin" ? " from Garmin" : ", logged by you"}` : "Nothing logged yet"}</p>
+          </div>
+          <button type="button" className="pill" onClick={() => setSleepOpen(!sleepOpen)} aria-expanded={sleepOpen}>{sleepOpen ? "Cancel" : sleep ? "Edit" : "Log sleep"}</button>
+        </div>
+        {sleepOpen ? <>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 24 }}>
+          <button type="button" aria-label="Less sleep" onClick={() => step(-0.5)} style={round}>−</button>
+          <span className="disp" style={{ fontSize: 40, minWidth: 110, textAlign: "center" }}>{hours.toFixed(1)} h</span>
+          <button type="button" aria-label="More sleep" onClick={() => step(0.5)} style={round}>+</button>
+        </div>
+        <p style={{ textAlign: "center", fontSize: 16, fontWeight: 600, color: "var(--muted)" }}>How did you wake up?</p>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 8 }}>{WAKE.slice(0, 3).map(wakeBtn)}</div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 8, padding: "0 16.5%" }}>{WAKE.slice(3).map(wakeBtn)}</div>
+        <button type="button" className="pill" style={{ alignSelf: "center" }} onClick={() => setShowFlags(!showFlags)} aria-expanded={showFlags}>
+          {showFlags ? "Hide" : "Anything unusual?"}
+        </button>
+        {showFlags ? (
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center" }}>
+            {FLAGS.map((f) => {
+              const on = flags.includes(f.v);
+              return <button key={f.v} type="button" aria-pressed={on} className={`chip${on ? " on" : ""}`} onClick={() => setFlags(on ? flags.filter((x) => x !== f.v) : [...flags, f.v])}>{f.l}</button>;
+            })}
+          </div>
+        ) : null}
+        </> : null}
       </section>
 
       {state.error ? <p className="err">{state.error}</p> : null}
