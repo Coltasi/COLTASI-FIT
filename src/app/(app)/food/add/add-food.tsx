@@ -269,12 +269,12 @@ export function AddFood({ day, back, saved }: { day: string; back: string; saved
 
       {added.length && !draft ? (
         <div className="dock">
-          <div role="status" aria-live="polite" className="card" style={{ padding: 8, display: "grid", gap: 6, border: "2px solid var(--kingfisher)" }}>
+          <div role="status" aria-live="polite" className="card" style={{ padding: 8, display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 6, border: "2px solid var(--kingfisher)" }}>
             <p style={{ display: "flex", gap: 10, fontSize: 16, fontWeight: 600, color: "var(--navy)", padding: "2px 8px 0" }}>
               <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>✓ {added[added.length - 1].name}</span>
               <span className="num" style={{ flexShrink: 0 }}>{Math.round(added[added.length - 1].kcal)} kcal</span>
             </p>
-            <button type="button" className="btn" onClick={finish} style={{ background: "var(--kingfisher)", borderColor: "var(--kingfisher)", color: "#fff" }}>
+            <button type="button" className="btn" onClick={finish} style={{ background: "var(--kingfisher)", borderColor: "var(--kingfisher)", color: "#fff", minWidth: 0, whiteSpace: "nowrap", overflow: "hidden" }}>
               Done · {added.length} added · {Math.round(added.reduce((t, a) => t + a.kcal, 0)).toLocaleString("en-US")} kcal
             </button>
           </div>
