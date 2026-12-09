@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { AbFinisher } from "./ab-finisher";
 import { CoachNudge, WantMore, type More } from "./more";
+import type { AbPick } from "@/lib/finisher";
 import { useEffect, useMemo, useRef, useState, useTransition, type CSSProperties, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { IconCheck, IconDown, IconFlame, IconPlus, IconPen, IconSmile, IconX } from "@/components/icons";
@@ -109,8 +110,9 @@ function WarmupRow({ warmup, min, done, onToggle, onChange }: { warmup: string |
   );
 }
 
-export function SessionView({ session, exercises: initial, candidates, owed: initialOwed, initialOpen, units, checkIn, more }: {
+export function SessionView({ session, exercises: initial, candidates, owed: initialOwed, initialOpen, units, checkIn, more, abPool = [], abSkip = [] }: {
   session: Session; exercises: SEx[]; candidates: Candidate[]; owed: Owed[]; initialOpen: string | null; units: Units; more?: More;
+  abPool?: AbPick[]; abSkip?: string[];
   checkIn?: { feel: string | null; pains: string[]; notes: string | null; effort?: string | null };
 }) {
   const editing = !!session.editing;
@@ -255,7 +257,7 @@ export function SessionView({ session, exercises: initial, candidates, owed: ini
     if (prev) start(async () => { await moveExerciseAfter(session.id, moved, prev); router.refresh(); });
   };
   if (session.finisher) bottom.push(
-    <AbFinisher key="finisher" sessionId={session.id} initial={session.finisher_moves ?? []} onDone={(d) => setExtras((x) => ({ ...x, finisher_done: d }))} />,
+    <AbFinisher key="finisher" sessionId={session.id} initial={session.finisher_moves ?? []} pool={abPool} skip={abSkip} onDone={(d) => setExtras((x) => ({ ...x, finisher_done: d }))} />,
   );
   if (session.cooldown) bottom.push(
     <Row key="cooldown" done={extras.cooldown_done} muted={extras.cooldown_done} dashed name="Cool-down · 5 min" sub="Stretch and breathing" onClick={() => toggleExtra("cooldown_done")} />,

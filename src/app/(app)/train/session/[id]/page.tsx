@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { getCandidates, getContext, getDoneSetsByLift, getExerciseRows, getLastTimes } from "@/lib/data";
 import { GROUPS, balance, extrasFor, muscleOf, pickNudge, type Extra, type Group } from "@/lib/muscles";
 import { addDays } from "@/lib/dates";
+import { AB_POOL, abFamily, type AbPick } from "@/lib/finisher";
 import { SessionView, type SEx } from "./session-view";
 import { LoggedView } from "./logged-view";
 import { sleepSignal, type LiftSignal, type Night } from "@/lib/coach-signals";
@@ -131,6 +132,18 @@ export default async function SessionPage({ params, searchParams }: PageProps<"/
     const mm = muscleOf(m.name);
     own.push({ name: m.name, group: "core", target: mm?.group === "core" ? mm.target : "Abs", sets: m.sets, reps: m.dose, lastKg: null, lastDone: m.date });
   }
+  // Ab finisher Surprise pool: your own moves first, then built-ins, one per move family, with the last day each was done.
+  const lastByFamily = new Map<string, string>();
+  for (const m of finDone) if (!lastByFamily.has(abFamily(m.name))) lastByFamily.set(abFamily(m.name), m.date);
+  const abPool: AbPick[] = [];
+  const famSeen = new Set<string>();
+  for (const m of [...own.map((o) => ({ name: o.name, sets: o.sets, dose: o.reps })), ...AB_POOL.map((x) => ({ name: x.name, sets: 3, dose: x.dose }))]) {
+    const f = abFamily(m.name);
+    if (famSeen.has(f)) continue;
+    famSeen.add(f);
+    abPool.push({ name: m.name, sets: m.sets, dose: m.dose, lastDone: lastByFamily.get(f) ?? null });
+  }
+  const lastWorkoutMoves = finDone.filter((m) => m.date === finDone[0]?.date).map((m) => m.name);
   const todayFinisher = (Array.isArray(s.finisher_moves) ? (s.finisher_moves as FinMove[]) : []).filter(okMove).map((m) => m.name!.trim());
   const inSession = [...ses.map((x) => x.exercises?.name ?? ""), ...todayFinisher];
   const idByName = new Map(exRows.map((e) => [e.name.toLowerCase(), e.id]));
@@ -160,6 +173,8 @@ export default async function SessionPage({ params, searchParams }: PageProps<"/
       owed={owed}
       units={units}
       more={{ status: status.groups, nudge, extras, focus: focus?.group ?? null }}
+      abPool={abPool}
+      abSkip={lastWorkoutMoves}
     />
   );
 }

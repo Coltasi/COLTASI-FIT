@@ -611,3 +611,17 @@ export async function saveExtraNote(sessionId: string, note: string) {
   const merged = [data?.extra_note, clean].filter(Boolean).join(" ").slice(0, 300);
   await supabase.from("sessions").update({ extra_note: merged }).eq("id", sessionId);
 }
+
+/** Adds one move to your ab-finisher list (kept for Surprise me on later days). */
+export async function addFinisherMove(rawName: string) {
+  const { supabase, user } = await ctx();
+  const name = String(rawName).trim().replace(/\s+/g, " ").slice(0, 80);
+  if (!name) return;
+  const { data: lib } = await supabase.from("finishers").select("id, moves").eq("user_id", user.id).eq("is_default", true).limit(1);
+  const row = (lib ?? [])[0] as { id: string; moves: { name: string; dose: string; sets?: number }[] | null } | undefined;
+  const moves = row?.moves ?? [];
+  if (moves.some((m) => m.name.toLowerCase() === name.toLowerCase())) return;
+  const next = [...moves, { name, dose: "", sets: 3 }].slice(-20);
+  if (row) await supabase.from("finishers").update({ moves: next }).eq("id", row.id);
+  else await supabase.from("finishers").insert({ user_id: user.id, name: AB_FINISHER_NAME, moves: next, is_default: true, position: 0 });
+}

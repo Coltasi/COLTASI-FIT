@@ -65,7 +65,7 @@ export function StartForm({ dayId, dayName, eyebrow, meta, units, lifts, finishe
       <input type="hidden" name="warmup" value={warmup} />
       <input type="hidden" name="warmup_min" value={warmupMin} />
       <input type="hidden" name="finisher" value={finisherOn && fin ? fin.name : ""} />
-      <input type="hidden" name="finisher_moves" value={finisherOn && fin ? JSON.stringify(fin.moves) : ""} />
+      <input type="hidden" name="finisher_moves" value={finisherOn ? "[]" : ""} />
       {cooldown ? <input type="hidden" name="cooldown" value="on" /> : null}
 
       <section aria-label="Selected workout"
@@ -155,7 +155,7 @@ export function StartForm({ dayId, dayName, eyebrow, meta, units, lifts, finishe
             <div className="row" style={{ justifyContent: "space-between", gap: 12, padding: 16 }}>
               <div style={{ minWidth: 0 }}>
                 <p className="ln">Ab finisher</p>
-                <p className="cap">Pick at least one move during the workout</p>
+                <p className="cap">Tap Surprise me in the workout for a move</p>
               </div>
               <button type="button" className={`sw${finisherOn ? " on" : ""}`} aria-pressed={finisherOn} aria-label="Ab finisher" onClick={() => setFinisherOn(!finisherOn)} style={{ flexShrink: 0 }}><span /></button>
             </div>
