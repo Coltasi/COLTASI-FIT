@@ -8,8 +8,11 @@ import { saveMorning } from "./actions";
 import { PAIN_AREAS, PAIN_LABEL, NOTE_MAX } from "@/lib/check-in";
 
 const WAKE = [
-  { v: "energetic", l: "Energetic" }, { v: "rested", l: "Rested" }, { v: "groggy", l: "Groggy" },
-  { v: "tired", l: "Tired" }, { v: "exhausted", l: "Exhausted" },
+  { v: "energetic", l: "Energetic", e: "⚡", c: "var(--jade)", t: "var(--tint-jade)" },
+  { v: "rested", l: "Rested", e: "😊", c: "var(--kingfisher)", t: "var(--tint-blue)" },
+  { v: "groggy", l: "Groggy", e: "😶‍🌫️", c: "var(--muted)", t: "var(--tint-neutral)" },
+  { v: "tired", l: "Tired", e: "🥱", c: "var(--ember)", t: "var(--tint-ember)" },
+  { v: "exhausted", l: "Exhausted", e: "😵", c: "var(--crimson)", t: "var(--tint-crimson)" },
 ];
 const FLAGS = [
   { v: "interrupted", l: "Interrupted" }, { v: "woke_early", l: "Woke early" }, { v: "restless", l: "Restless" },
@@ -27,6 +30,8 @@ export function MorningForm({ night, today, sleep, mind, last, stack }: {
   const [sleepOpen, setSleepOpen] = useState(false);
   const [hours, setHours] = useState(sleep?.hours ?? 7.5);
   const [wake, setWake] = useState(sleep?.wake_feeling ?? "");
+  // Wake-up is saved onto last night's sleep. If Garmin hasn't synced the night yet, open Sleep so hours go in with it.
+  const pickWake = (v: string) => { setWake(v); if (v && !sleep) setSleepOpen(true); };
   const [flags, setFlags] = useState<string[]>(sleep?.flags ?? []);
   const [showFlags, setShowFlags] = useState((sleep?.flags ?? []).length > 0);
   // The three sliders up front start empty unless you've already checked in today; the rest carry over from last time.
@@ -49,13 +54,16 @@ export function MorningForm({ night, today, sleep, mind, last, stack }: {
       : null;
   const missing = SCALES.filter((s) => s.k !== "sex_drive" && vals[s.k] == null);
   const step = (d: number) => setHours((h) => Math.min(14, Math.max(0, Math.round((h + d) * 2) / 2)));
+  // Wake-up tiles: tinted when idle, solid in their own colour when picked.
   const wakeBtn = (w: (typeof WAKE)[number]) => {
     const on = wake === w.v;
     return (
-      <button key={w.v} type="button" aria-pressed={on} onClick={() => setWake(on ? "" : w.v)}
-        style={{ minHeight: 52, borderRadius: 14, fontSize: 16, fontWeight: 700, cursor: "pointer", fontFamily: "inherit",
-          background: on ? "var(--navy-fill)" : "var(--surface)", color: on ? "#fff" : "var(--navy)", border: on ? "1px solid var(--navy-fill)" : "1px solid var(--line-strong)" }}>
-        {w.l}
+      <button key={w.v} type="button" aria-pressed={on} onClick={() => pickWake(on ? "" : w.v)}
+        style={{ minHeight: 76, borderRadius: 16, cursor: "pointer", fontFamily: "inherit", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4,
+          background: on ? w.c : w.t, color: on ? "#fff" : "var(--navy)", border: on ? `2px solid ${w.c}` : "2px solid transparent",
+          boxShadow: on ? "0 4px 12px rgba(21,50,97,.18)" : "none", transform: on ? "translateY(-1px)" : "none", transition: "background .15s, transform .15s" }}>
+        <span aria-hidden style={{ fontSize: 26, lineHeight: 1 }}>{w.e}</span>
+        <span style={{ fontSize: 16, fontWeight: 700 }}>{w.l}</span>
       </button>
     );
   };
@@ -64,9 +72,9 @@ export function MorningForm({ night, today, sleep, mind, last, stack }: {
     <form action={action} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <input type="hidden" name="night_of" value={night} />
       <input type="hidden" name="day" value={today} />
+      <input type="hidden" name="wake_feeling" value={wake} />
       {sleepOpen ? <>
         <input type="hidden" name="hours" value={hours} />
-        <input type="hidden" name="wake_feeling" value={wake} />
         {flags.map((f) => <input key={f} type="hidden" name="flags" value={f} />)}
       </> : null}
       {SCALES.map((s) => (vals[s.k] != null ? <input key={s.k} type="hidden" name={s.k} value={vals[s.k]!} /> : null))}
@@ -75,6 +83,12 @@ export function MorningForm({ night, today, sleep, mind, last, stack }: {
       {sick ? <input type="hidden" name="sick" value="on" /> : null}
       {pains.map((p) => <input key={p} type="hidden" name="pain" value={p} />)}
 
+
+      <section className="card" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
+        <h2 className="sec" style={{ fontSize: 17 }}>How did you wake up?</h2>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 8 }}>{WAKE.slice(0, 3).map(wakeBtn)}</div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 8 }}>{WAKE.slice(3).map(wakeBtn)}</div>
+      </section>
 
       <section className="card" style={{ padding: "14px 16px", display: "flex", flexDirection: "column", gap: 6 }}>
         <h2 className="sec" style={{ fontSize: 17 }}>How you feel</h2>
@@ -148,9 +162,6 @@ export function MorningForm({ night, today, sleep, mind, last, stack }: {
           <span className="disp" style={{ fontSize: 40, minWidth: 110, textAlign: "center" }}>{hours.toFixed(1)} h</span>
           <button type="button" aria-label="More sleep" onClick={() => step(0.5)} style={round}>+</button>
         </div>
-        <p style={{ textAlign: "center", fontSize: 16, fontWeight: 600, color: "var(--muted)" }}>How did you wake up?</p>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 8 }}>{WAKE.slice(0, 3).map(wakeBtn)}</div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 8, padding: "0 16.5%" }}>{WAKE.slice(3).map(wakeBtn)}</div>
         <button type="button" className="pill" style={{ alignSelf: "center" }} onClick={() => setShowFlags(!showFlags)} aria-expanded={showFlags}>
           {showFlags ? "Hide" : "Anything unusual?"}
         </button>

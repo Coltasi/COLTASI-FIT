@@ -39,6 +39,13 @@ export async function saveMorning(_prev: { error: string | null }, fd: FormData)
       flags: fd.getAll("flags").map(String).filter((f) => FLAGS.includes(f)),
     }, { onConflict: "user_id,night_of" });
     if (sErr) return { error: sErr.message };
+  } else if (fd.has("wake_feeling")) {
+    // Hours left to Garmin: only update how you woke up, on the night already logged.
+    const feeling = String(fd.get("wake_feeling") ?? "");
+    const { error: wErr } = await supabase.from("sleep_logs")
+      .update({ wake_feeling: FEELINGS.includes(feeling) ? feeling : null })
+      .eq("night_of", String(fd.get("night_of")));
+    if (wErr) return { error: wErr.message };
   }
 
   // Mood scales and habits
