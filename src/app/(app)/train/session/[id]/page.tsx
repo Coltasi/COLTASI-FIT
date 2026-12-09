@@ -122,27 +122,26 @@ export default async function SessionPage({ params, searchParams }: PageProps<"/
   const okMove = (m: FinMove) => !!m.name && !/^none$/i.test(m.name.trim());
   const finDone = ((finRows ?? []) as { session_date: string; finisher_moves: FinMove[] | null }[])
     .flatMap((r) => (Array.isArray(r.finisher_moves) ? r.finisher_moves : []).filter((m) => m.done && okMove(m)).map((m) => ({ name: m.name!.trim(), date: r.session_date, sets: Math.max(1, Number(m.sets) || 3), dose: (m.dose ?? "").trim() })));
-  const own: Extra[] = [];
-  const ownSeen = new Set<string>();
-  const libMoves = (((finLib ?? [])[0] as { moves?: FinMove[] } | undefined)?.moves ?? []).filter(okMove);
-  for (const m of [...finDone, ...libMoves.map((x) => ({ name: x.name!.trim(), date: null as string | null, sets: Math.max(1, Number(x.sets) || 3), dose: (x.dose ?? "").trim() }))]) {
-    const k = m.name.toLowerCase();
-    if (ownSeen.has(k)) continue;
-    ownSeen.add(k);
-    const mm = muscleOf(m.name);
-    own.push({ name: m.name, group: "core", target: mm?.group === "core" ? mm.target : "Abs", sets: m.sets, reps: m.dose, lastKg: null, lastDone: m.date });
-  }
-  // Ab finisher Surprise pool: your own moves first, then built-ins, one per move family, with the last day each was done.
   const lastByFamily = new Map<string, string>();
   for (const m of finDone) if (!lastByFamily.has(abFamily(m.name))) lastByFamily.set(abFamily(m.name), m.date);
+  const libMoves = (((finLib ?? [])[0] as { moves?: FinMove[] } | undefined)?.moves ?? []).filter(okMove);
+  // Your ab list is the pick list (what you chose to keep). With no list yet: past moves, then built-ins.
+  const source = libMoves.length
+    ? libMoves.map((x) => ({ name: x.name!.trim(), sets: Math.max(1, Number(x.sets) || 3), dose: (x.dose ?? "").trim() }))
+    : [...finDone.map((m) => ({ name: m.name, sets: m.sets, dose: m.dose })), ...AB_POOL.map((x) => ({ name: x.name, sets: 3, dose: x.dose }))];
   const abPool: AbPick[] = [];
   const famSeen = new Set<string>();
-  for (const m of [...own.map((o) => ({ name: o.name, sets: o.sets, dose: o.reps })), ...AB_POOL.map((x) => ({ name: x.name, sets: 3, dose: x.dose }))]) {
+  for (const m of source) {
     const f = abFamily(m.name);
     if (famSeen.has(f)) continue;
     famSeen.add(f);
     abPool.push({ name: m.name, sets: m.sets, dose: m.dose, lastDone: lastByFamily.get(f) ?? null });
   }
+  // Core suggestions in Want more come from the same list, most recently done first.
+  const own: Extra[] = [...abPool].sort((x, y) => ((y.lastDone ?? "") > (x.lastDone ?? "") ? 1 : -1)).map((m) => {
+    const mm = muscleOf(m.name);
+    return { name: m.name, group: "core" as Group, target: mm?.group === "core" ? mm.target : "Abs", sets: m.sets, reps: m.dose, lastKg: null, lastDone: m.lastDone };
+  });
   const lastWorkoutMoves = finDone.filter((m) => m.date === finDone[0]?.date).map((m) => m.name);
   const todayFinisher = (Array.isArray(s.finisher_moves) ? (s.finisher_moves as FinMove[]) : []).filter(okMove).map((m) => m.name!.trim());
   const inSession = [...ses.map((x) => x.exercises?.name ?? ""), ...todayFinisher];
