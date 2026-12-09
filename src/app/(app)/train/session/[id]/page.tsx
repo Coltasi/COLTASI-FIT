@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { getCandidates, getContext, getDoneSetsByLift, getExerciseRows, getLastTimes } from "@/lib/data";
-import { GROUPS, balance, extrasFor, pickNudge, type Group } from "@/lib/muscles";
+import { GROUPS, balance, extrasFor, muscleOf, pickNudge, type Extra, type Group } from "@/lib/muscles";
+import { addDays } from "@/lib/dates";
 import { SessionView, type SEx } from "./session-view";
 import { LoggedView } from "./logged-view";
 import { sleepSignal, type LiftSignal, type Night } from "@/lib/coach-signals";
@@ -68,7 +69,7 @@ export default async function SessionPage({ params, searchParams }: PageProps<"/
   }
 
   // Everything the live workout needs, fetched in one go.
-  const [allEx, candidates, last, { data: reads }, { data: nights }, owedAll, doneByLift] = await Promise.all([
+  const [allEx, candidates, last, { data: reads }, { data: nights }, owedAll, doneByLift, { data: finRows }, { data: finLib }] = await Promise.all([
     getExerciseRows(supabase),
     getCandidates(supabase, s.id),
     getLastTimes(supabase, [...new Set(ses.map((x) => x.exercise_id))], s.id),
@@ -76,6 +77,8 @@ export default async function SessionPage({ params, searchParams }: PageProps<"/
     supabase.from("sleep_logs").select("night_of, hours, wake_feeling, flags").order("night_of", { ascending: false }).limit(14),
     getOwed(supabase, today),
     getDoneSetsByLift(supabase),
+    supabase.from("sessions").select("session_date, finisher_moves").eq("status", "done").gte("session_date", addDays(today, -30)).not("finisher_moves", "is", null).order("session_date", { ascending: false }),
+    supabase.from("finishers").select("moves").eq("is_default", true).limit(1),
   ]);
   const exRows = (allEx ?? []) as { id: string; name: string }[];
   const nameById = new Map(exRows.map((e) => [e.id, e.name]));
@@ -112,16 +115,32 @@ export default async function SessionPage({ params, searchParams }: PageProps<"/
 
 
   // "Want more?": weekly sets per muscle group, the Coach's one nudge, and up to 3 extras per group.
-  const inSession = ses.map((x) => x.exercises?.name ?? "");
+  // Ab finisher moves live on the session, not as lifts: count the done ones as core, and offer them first for core.
+  type FinMove = { name?: string; dose?: string; sets?: number; done?: boolean };
+  const okMove = (m: FinMove) => !!m.name && !/^none$/i.test(m.name.trim());
+  const finDone = ((finRows ?? []) as { session_date: string; finisher_moves: FinMove[] | null }[])
+    .flatMap((r) => (Array.isArray(r.finisher_moves) ? r.finisher_moves : []).filter((m) => m.done && okMove(m)).map((m) => ({ name: m.name!.trim(), date: r.session_date, sets: Math.max(1, Number(m.sets) || 3), dose: (m.dose ?? "").trim() })));
+  const own: Extra[] = [];
+  const ownSeen = new Set<string>();
+  const libMoves = (((finLib ?? [])[0] as { moves?: FinMove[] } | undefined)?.moves ?? []).filter(okMove);
+  for (const m of [...finDone, ...libMoves.map((x) => ({ name: x.name!.trim(), date: null as string | null, sets: Math.max(1, Number(x.sets) || 3), dose: (x.dose ?? "").trim() }))]) {
+    const k = m.name.toLowerCase();
+    if (ownSeen.has(k)) continue;
+    ownSeen.add(k);
+    const mm = muscleOf(m.name);
+    own.push({ name: m.name, group: "core", target: mm?.group === "core" ? mm.target : "Abs", sets: m.sets, reps: m.dose, lastKg: null, lastDone: m.date });
+  }
+  const todayFinisher = (Array.isArray(s.finisher_moves) ? (s.finisher_moves as FinMove[]) : []).filter(okMove).map((m) => m.name!.trim());
+  const inSession = [...ses.map((x) => x.exercises?.name ?? ""), ...todayFinisher];
   const idByName = new Map(exRows.map((e) => [e.name.toLowerCase(), e.id]));
-  const status = balance(doneByLift, today);
+  const status = balance([...doneByLift, ...finDone.map((m) => ({ name: m.name, date: m.date, doneSets: m.sets, group: "core" as Group }))], today);
   const menuIds = [...new Set(GROUPS.flatMap((g) => extrasFor(g, [], () => null).map((e) => idByName.get(e.name.toLowerCase()))).filter((x): x is string => !!x))];
   const menuLast = await getLastTimes(supabase, menuIds, s.id);
   const lastKg = (name: string) => { const id = idByName.get(name.toLowerCase()); return (id && menuLast.get(id)?.top) || null; };
   const focusActive = profile.focus_group && profile.focus_until && profile.focus_until >= today && (GROUPS as readonly string[]).includes(profile.focus_group);
   const focus = focusActive ? { group: profile.focus_group as Group, weeksLeft: Math.max(1, Math.ceil((Date.parse(profile.focus_until + "T12:00:00Z") - Date.parse(today + "T12:00:00Z")) / (7 * 864e5))) } : null;
-  const nudge = s.edit_snapshot == null ? pickNudge({ title: s.title, status, inSession, lastKg, focus }) : null;
-  const extras = Object.fromEntries(GROUPS.map((g) => [g, extrasFor(g, inSession, lastKg, g === "shoulders" && status.sideDeltsPerWeek < 4 ? ["Side delts"] : [])])) as Record<Group, ReturnType<typeof extrasFor>>;
+  const nudge = s.edit_snapshot == null ? pickNudge({ title: s.title, status, inSession, lastKg, focus, own }) : null;
+  const extras = Object.fromEntries(GROUPS.map((g) => [g, extrasFor(g, inSession, lastKg, g === "shoulders" && status.sideDeltsPerWeek < 4 ? ["Side delts"] : [], own)])) as Record<Group, ReturnType<typeof extrasFor>>;
 
   return (
     <SessionView
