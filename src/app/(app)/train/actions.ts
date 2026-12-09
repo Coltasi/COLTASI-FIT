@@ -625,3 +625,16 @@ export async function addFinisherMove(rawName: string) {
   if (row) await supabase.from("finishers").update({ moves: next }).eq("id", row.id);
   else await supabase.from("finishers").insert({ user_id: user.id, name: AB_FINISHER_NAME, moves: next, is_default: true, position: 0 });
 }
+
+/** Core extras go into the ab finisher (never the lift list): appends a move to today's finisher. */
+export async function addToFinisher(sessionId: string, rawName: string, sets: number, dose: string) {
+  const { supabase } = await ctx();
+  const name = String(rawName).trim().replace(/\s+/g, " ").slice(0, 80);
+  if (!name) return;
+  const { data: s } = await supabase.from("sessions").select("finisher, finisher_moves").eq("id", sessionId).single();
+  const moves = (Array.isArray(s?.finisher_moves) ? s.finisher_moves : []) as { name: string; dose: string; sets?: number; done?: boolean }[];
+  if (moves.some((m) => m.name.toLowerCase() === name.toLowerCase())) return;
+  const next = [...moves, { name, dose: String(dose ?? "").slice(0, 40), sets: clampSets(sets), done: false }];
+  await supabase.from("sessions").update({ finisher: s?.finisher || AB_FINISHER_NAME, finisher_moves: next, finisher_done: next.some((m) => m.done) }).eq("id", sessionId);
+  revalidatePath(`/train/session/${sessionId}`);
+}

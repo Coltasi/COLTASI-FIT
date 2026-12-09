@@ -7,7 +7,7 @@ import { CoachMark } from "@/components/ui";
 import { IconBack, IconCheck } from "@/components/icons";
 import { GROUP_LABEL, GROUPS, type Extra, type Group, type GroupStatus, type Nudge } from "@/lib/muscles";
 import { w, unit, type Units } from "@/lib/units";
-import { addExtra, saveExtraNote, setFocus, skipLift } from "../../actions";
+import { addExtra, addToFinisher, saveExtraNote, setFocus, skipLift } from "../../actions";
 import { WORKOUT_CAP_MIN, minPerSet } from "@/lib/duration";
 import { cols } from "./ab-finisher";
 
@@ -34,7 +34,10 @@ function Dose({ e, units }: { e: Extra; units: Units }) {
   );
 }
 
-const extraMin = (e: Extra) => e.sets * minPerSet(e.name);
+const extraMin = (e: Extra) => (e.group === "core" ? 0 : e.sets * minPerSet(e.name));
+/** Core moves join the ab finisher; everything else goes in as a lift at the end. */
+const addIt = (sessionId: string, e: Extra, afterId: string | null) =>
+  e.group === "core" ? addToFinisher(sessionId, e.name, e.sets, e.reps) : addExtra(sessionId, e.name, e.sets, e.reps, afterId);
 
 /** Shown when adding would push the workout past 60 minutes: pick a lift to swap out (it's skipped for today). */
 function SwapPicker({ over, options, busy, onSwap, onAddAnyway, onCancel }: {
@@ -73,7 +76,7 @@ export function CoachNudge({ sessionId, nudge, afterId, units, budget }: { sessi
   const over = budget.minutes + extraMin(nudge.extra);
   const add = (swapOut?: string) => start(async () => {
     if (swapOut) await skipLift(swapOut, "time");
-    await addExtra(sessionId, nudge.extra.name, nudge.extra.sets, nudge.extra.reps, afterId);
+    await addIt(sessionId, nudge.extra, afterId);
     router.refresh();
   });
   return (
@@ -115,7 +118,7 @@ export function WantMore({ sessionId, more, afterId, units, budget }: { sessionI
   const add = (e: Extra, swapOut?: string) => start(async () => {
     const out = swapOut ? options.find((o) => o.id === swapOut) : null;
     if (out) await skipLift(out.id, "time");
-    await addExtra(sessionId, e.name, e.sets, e.reps, afterId);
+    await addIt(sessionId, e, afterId);
     setAdded((a) => [...a, e.name]);
     setMins((m) => m + extraMin(e) - (out?.minutes ?? 0));
     if (out) setGone((g) => [...g, out.id]);
@@ -200,7 +203,7 @@ export function WantMore({ sessionId, more, afterId, units, budget }: { sessionI
                   </div>
                 );
               }) : <p className="cap">Everything for this group is already in today&apos;s workout.</p>}
-              <p className="cap">Added for today only, at the end of your workout. Your workout is about {mins} minutes.</p>
+              <p className="cap">{group === "core" ? "Core moves go into your ab finisher." : `Added for today only, at the end of your workout. Your workout is about ${mins} minutes.`}</p>
               <div className="card" style={{ padding: "14px 16px", display: "flex", alignItems: "center", gap: 12 }}>
                 <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2 }}>
                   <span style={{ fontSize: 16, fontWeight: 700, color: "var(--navy)" }}>Keep {GROUP_LABEL[group].toLowerCase()} as a focus</span>
