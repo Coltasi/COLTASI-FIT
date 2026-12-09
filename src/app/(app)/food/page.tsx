@@ -15,7 +15,6 @@ import { todayLine, liftTrend, muscleCheck, proteinHitAt, type DayFull } from "@
 import { trendPoints, trendRate } from "@/lib/coach";
 import { analyzePlate, type PlateRow } from "@/lib/plate";
 import { PlateCard } from "./plate-card";
-import { MealIdea } from "./meal-idea";
 
 export default async function FoodPage({ searchParams }: { searchParams: Promise<{ day?: string; edit?: string; view?: string; range?: string; item?: string }> }) {
   const { supabase, today, profile, units, tz } = await getContext();
@@ -249,8 +248,6 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
         ) : null}
         {brkDay ? <p style={{ fontSize: 15, color: "var(--on-navy-muted)" }}>Holiday mode: target is maintenance.</p> : null}
       </section>
-
-      {day === today ? <MealIdea /> : null}
 
       {foodLog}
 
