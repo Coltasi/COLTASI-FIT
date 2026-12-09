@@ -83,7 +83,7 @@ const KEYWORDS: [RegExp, Info][] = [
   [/plank|dead bug|oblique|ab |abs|core|carry|woodchop/, { group: "core", target: "Core", kind: "stability" }],
 ];
 
-export function muscleOf(name: string): Info | null {
+export function muscleOf(name: string): (Info & { kind: Kind }) | null {
   const n = name.trim().toLowerCase();
   if (BY_NAME[n]) return BY_NAME[n];
   for (const [re, info] of KEYWORDS) if (re.test(n)) return info;

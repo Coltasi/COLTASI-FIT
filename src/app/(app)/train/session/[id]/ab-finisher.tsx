@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { IconCheck, IconPlus } from "@/components/icons";
+import { IconCheck, IconMinus, IconPlus } from "@/components/icons";
 import { AB_FINISHER_NAME, clampSets, pickSurprise, type AbMove, type AbPick } from "@/lib/finisher";
 import { addFinisherMove, setSessionFinisher } from "../../actions";
 
@@ -20,6 +20,7 @@ export function AbFinisher({ sessionId, initial, pool, skip, onDone }: {
   const [moves, setMoves] = useState<AbMove[]>(initial.map((m) => ({ ...m, sets: clampSets(m.sets) })));
   const [adding, setAdding] = useState<string | null>(null);
   const [empty, setEmpty] = useState(false);
+  const [editing, setEditing] = useState<number | null>(null);
   const [, start] = useTransition();
   const doneCount = moves.filter((m) => m.done).length;
   const lastDone = (name: string) => pool.find((p) => p.name.toLowerCase() === name.toLowerCase())?.lastDone ?? null;
@@ -44,6 +45,8 @@ export function AbFinisher({ sessionId, initial, pool, skip, onDone }: {
     save(replace == null ? [...moves, move] : moves.map((m, i) => (i === replace ? move : m)));
   }
   const tick = (i: number) => save(moves.map((m, j) => (j === i ? { ...m, done: !m.done } : m)));
+  const patch = (i: number, p: Partial<AbMove>) => save(moves.map((m, j) => (j === i ? { ...m, ...p } : m)));
+  const remove = (i: number) => { setEditing(null); save(moves.filter((_, j) => j !== i)); };
   function addOwn() {
     const name = (adding ?? "").trim().replace(/\s+/g, " ").slice(0, 80);
     setAdding(null);
@@ -84,10 +87,33 @@ export function AbFinisher({ sessionId, initial, pool, skip, onDone }: {
                 </div>
               ))}
             </div>
-            {m.done ? null : (
-              <button type="button" className="btn2" onClick={() => surprise(i)} style={{ alignSelf: "flex-start" }}>
-                <Shuffle />Another one
-              </button>
+            {editing === i ? (
+              <div style={{ display: "flex", flexDirection: "column", gap: 10, borderTop: "1px solid var(--line-soft)", paddingTop: 12 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <span style={{ flex: 1, fontSize: 16, fontWeight: 600, color: "var(--navy)" }}>Sets</span>
+                  <button type="button" style={stepBtn} aria-label="One set fewer" disabled={(m.sets ?? 3) <= 1} onClick={() => patch(i, { sets: clampSets((m.sets ?? 3) - 1) })}><IconMinus size={14} /></button>
+                  <span className="disp num" style={{ minWidth: 32, textAlign: "center", fontSize: 18, color: "var(--navy)" }}>{m.sets ?? 3}</span>
+                  <button type="button" style={stepBtn} aria-label="One more set" disabled={(m.sets ?? 3) >= 10} onClick={() => patch(i, { sets: clampSets((m.sets ?? 3) + 1) })}><IconPlus size={14} /></button>
+                </div>
+                <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <span style={{ flex: 1, fontSize: 16, fontWeight: 600, color: "var(--navy)" }}>Reps</span>
+                  <input className="fld" defaultValue={m.dose} maxLength={40} placeholder="e.g. 10 per side" style={{ width: 170 }}
+                    onBlur={(e) => { const v = e.target.value.trim(); if (v !== m.dose) patch(i, { dose: v }); }} />
+                </label>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <button type="button" className="ghost" onClick={() => remove(i)} style={{ height: 44, flex: 1, color: "var(--crimson)" }}>Remove</button>
+                  <button type="button" className="btn" onClick={() => setEditing(null)} style={{ height: 44, flex: 1 }}>Done</button>
+                </div>
+              </div>
+            ) : (
+              <div style={{ display: "flex", gap: 8 }}>
+                {m.done ? null : (
+                  <button type="button" className="btn2" onClick={() => surprise(i)}>
+                    <Shuffle />Another one
+                  </button>
+                )}
+                <button type="button" className="btn2" onClick={() => setEditing(i)}>Edit</button>
+              </div>
             )}
           </div>
         );
@@ -116,6 +142,8 @@ export function AbFinisher({ sessionId, initial, pool, skip, onDone }: {
     </div>
   );
 }
+
+const stepBtn = { width: 44, height: 44, borderRadius: 12, border: "1.5px solid var(--line-strong)", background: "var(--surface)", display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: "var(--navy)", flexShrink: 0 } as const;
 
 function Shuffle() {
   return (

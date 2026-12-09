@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { AbFinisher } from "./ab-finisher";
-import { CoachNudge, WantMore, type More } from "./more";
+import { CoachNudge, WantMore, type Budget, type More } from "./more";
+import { estimateMinutes, minPerSet } from "@/lib/duration";
 import type { AbPick } from "@/lib/finisher";
 import { useEffect, useMemo, useRef, useState, useTransition, type CSSProperties, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
@@ -237,6 +238,13 @@ export function SessionView({ session, exercises: initial, candidates, owed: ini
         tag={Tags({ items: [e.added ? <AddedTag key="a" /> : null, roles.get(e.id) === "misplaced" ? <span key="m" className="tag ember">Move after your heavy lifts</span> : e.coach ? <CoachTag key="c" call={e.coach} /> : null] })}
         sub={`${e.plan}${e.last?.top != null ? ` · last ${w(e.last.top, units)} ${unit(units)}` : ""}${e.subFor ? ` · for ${e.subFor}` : ""}`} />;
 
+  // Workout length: extras past 60 minutes swap a lift out instead of piling on.
+  const estMin = estimateMinutes({ lifts: exs.map((e) => ({ name: e.name, sets: e.sets.length, skipped: !!e.skipped })), warmupMin: warmMin, finisher: session.finisher, cooldown: session.cooldown });
+  const budget: Budget = {
+    minutes: estMin,
+    swappable: exs.filter((e) => !e.skipped && !e.skill && !e.sets.some((z) => z.done)).map((e) => ({ id: e.id, name: e.name, minutes: e.sets.length * minPerSet(e.name) })),
+  };
+
   const top: ReactNode[] = [
     <WarmupRow key="warmup" warmup={warmup} min={warmMin} done={extras.warmup_done}
       onToggle={() => (warmup ? toggleExtra("warmup_done") : setWarmSheet(true))} onChange={() => setWarmSheet(true)} />,
@@ -291,7 +299,7 @@ export function SessionView({ session, exercises: initial, candidates, owed: ini
               <div key={e.id} style={{ height: 6, borderRadius: 3, flex: 1, background: e.skipped ? "var(--mist)" : isDone(e) ? "var(--navy)" : e.id === openId ? "var(--ember)" : "var(--line-strong)" }} />
             ))}
           </div>
-          <p className="cap"><span className="num" style={{ color: "var(--navy)" }}>{doneCount}</span> of {exs.length} lifts done{skippedCount ? ` · ${skippedCount} skipped` : ""}</p>
+          <p className="cap"><span className="num" style={{ color: "var(--navy)" }}>{doneCount}</span> of {exs.length} lifts done{skippedCount ? ` · ${skippedCount} skipped` : ""} · about {estMin} min</p>
         </div>
       ) : null}
 
@@ -313,7 +321,7 @@ export function SessionView({ session, exercises: initial, candidates, owed: ini
         </div>
       ) : null}
 
-      {more?.nudge && !editing ? <CoachNudge sessionId={session.id} nudge={more.nudge} afterId={null} units={units} /> : null}
+      {more?.nudge && !editing ? <CoachNudge sessionId={session.id} nudge={more.nudge} afterId={null} units={units} budget={budget} /> : null}
 
       {top.length ? <div className="card clip">{top}</div> : null}
 
@@ -361,7 +369,7 @@ export function SessionView({ session, exercises: initial, candidates, owed: ini
         <span style={{ width: 28, height: 28, borderRadius: "50%", background: "var(--tint-ember)", color: "var(--rust)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><IconPlus /></span>
         <span><span className="ln" style={{ display: "block" }}>Add exercise</span><span className="cap">{session.kind === "split" && !editing ? "Kept for next time" : "Add a lift to this session"}</span></span>
       </button>
-      {more && !editing ? <WantMore sessionId={session.id} more={more} afterId={null} units={units} /> : null}
+      {more && !editing ? <WantMore sessionId={session.id} more={more} afterId={null} units={units} budget={budget} /> : null}
       </div>
       {session.kind === "custom" ? <p className="cap">Saves to History and Lifting Progress like any other session.</p> : null}
 
