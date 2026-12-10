@@ -8,7 +8,7 @@ import { DRINKS, drinkName, isDrinkKind } from "@/lib/drinks";
 import { getContext } from "@/lib/data";
 import { addDays } from "@/lib/dates";
 import { FOOD_DAYS_BACK } from "@/lib/energy";
-import { callClaude } from "@/lib/coach";
+import { callClaudeDetailed } from "@/lib/coach";
 import { portionText, scale, type Label } from "@/lib/portion";
 
 type Source = "manual" | "saved" | "barcode" | "photo" | "text";
@@ -169,7 +169,7 @@ function parseEstimate(text: string | null): Estimate | null {
 
 /** AI estimate from a photo (data URL, already shrunk on the phone) and/or a short description. */
 export async function estimateFood(input: { photo?: string | null; text?: string | null }): Promise<Estimate | { error: string }> {
-  await ctx();
+  const { supabase } = await ctx();
   const text = (input.text ?? "").trim().slice(0, 300);
   const content: unknown[] = [];
   if (input.photo) {
@@ -180,9 +180,17 @@ export async function estimateFood(input: { photo?: string | null; text?: string
   if (!content.length && !text) return { error: "Take a photo or describe what you ate." };
   content.push({ type: "text", text: `${ESTIMATE_PROMPT}${text ? `\n\nWhat I ate: ${text}` : ""}` });
   let est: Estimate | null = null;
-  const ask = (model?: string) => callClaude({ model, max_tokens: 300, messages: [{ role: "user", content }] });
-  try { est = parseEstimate(await ask(input.photo ? FOOD_MODEL : undefined)); } catch {}
-  if (!est && input.photo) { try { est = parseEstimate(await ask()); } catch {} }
+  const whys: string[] = [];
+  const ask = async (model?: string) => {
+    const r = await callClaudeDetailed({ model, max_tokens: 300, messages: [{ role: "user", content }] });
+    const e = parseEstimate(r.text);
+    if (!e) whys.push(`${model ?? "coach model"}: ${r.why ?? `unreadable reply: ${(r.text ?? "").slice(0, 200)}`}`);
+    return e;
+  };
+  est = await ask(input.photo ? FOOD_MODEL : undefined);
+  if (!est && input.photo) est = await ask();
+  // Record why a food estimate failed, so a broken camera can be diagnosed from the database.
+  await supabase.from("ai_log").insert({ kind: input.photo ? "food_photo" : "food_text", ok: !!est, detail: est ? null : whys.join(" | ").slice(0, 900) });
   return est ?? { error: "Couldn't estimate that right now. Enter the numbers yourself below." };
 }
 

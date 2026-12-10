@@ -14,7 +14,7 @@ import type { FoodRow, HistoryRow, Num, NightRow, WeighRow } from "@/lib/rows";
 import { activeBreak, getActiveBreak, getBreaks, TRAVEL_BELLS } from "@/lib/breaks";
 import { mindSignal, type MindSignal } from "@/lib/mind";
 
-export const COACH_MODEL = "claude-haiku-5-5";
+export const COACH_MODEL = "claude-haiku-4-5-20251001";
 
 export type ReadKind = "session" | "weigh_in" | "scan";
 
