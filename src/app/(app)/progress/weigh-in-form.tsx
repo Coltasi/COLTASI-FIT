@@ -1,26 +1,43 @@
 "use client";
 
-import { useActionState } from "react";
-import { logWeighIn, type FormState } from "./actions";
+import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { enqueue, flushMe } from "@/lib/offline/outbox";
+import { phoneToday } from "@/lib/offline/me";
 import { toKg, unit, type Units } from "@/lib/units";
 
-export function WeighInForm({ units, today, placeholder, due, label }: {
-  units: Units; today: string; placeholder: string; due: boolean; label: string;
+export function WeighInForm({ units, placeholder, due, label }: {
+  units: Units; placeholder: string; due: boolean; label: string;
 }) {
-  const [state, action, pending] = useActionState<FormState, FormData>(async (prev, fd) => {
+  const router = useRouter();
+  const [pending, setPending] = useState(false);
+  const [state, setState] = useState<{ error: string | null; ok?: "synced" | "phone" }>({ error: null });
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const form = e.currentTarget;
     // An empty input logs the placeholder, which is the last weight.
-    const raw = Number((String(fd.get("weight") ?? "").trim() || placeholder).replace(",", "."));
-    if (raw) fd.set("weight_kg", String(toKg(raw, units)));
-    return logWeighIn(prev, fd);
-  }, { error: null });
+    const raw = Number((String(new FormData(form).get("weight") ?? "").trim() || placeholder).replace(",", "."));
+    const kg = raw ? toKg(raw, units) : 0;
+    if (!kg || kg < 20 || kg > 400) { setState({ error: "Enter your weight." }); return; }
+    setPending(true);
+    try {
+      await enqueue({ a: "weigh", day: phoneToday(), kg });
+      form.reset();
+      const sent = await flushMe();
+      setState({ error: null, ok: sent ? "synced" : "phone" });
+      if (sent) router.refresh();
+    } catch {
+      setState({ error: "This phone couldn't store that. Try again." });
+    }
+    setPending(false);
+  };
 
   return (
-    <form id="weigh-in" action={action} className="card" style={{ padding: "16px 18px", scrollMarginTop: 16, border: due ? "2px solid var(--rust)" : undefined }}>
+    <form id="weigh-in" onSubmit={submit} className="card" style={{ padding: "16px 18px", scrollMarginTop: 16, border: due ? "2px solid var(--rust)" : undefined }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
         <p className="sec" style={{ color: due ? "var(--rust)" : undefined }}>Weigh-in</p>
         <p className="cap">{label}</p>
       </div>
-      <input type="hidden" name="measured_on" value={today} />
       <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
         <label style={{ flexGrow: 1, position: "relative", display: "block" }}>
           <span className="sr-only">Weight in {unit(units)}</span>
@@ -31,7 +48,7 @@ export function WeighInForm({ units, today, placeholder, due, label }: {
         <button type="submit" className="btn small" style={{ height: 48 }} disabled={pending}>{pending ? "…" : "Log"}</button>
       </div>
       {state.error ? <p className="err" style={{ marginTop: 8 }}>{state.error}</p> : null}
-      {state.ok ? <p className="cap" style={{ marginTop: 8, color: "var(--jade)", fontWeight: 600 }}>Logged.</p> : null}
+      {state.ok ? <p className="cap" style={{ marginTop: 8, color: "var(--jade)", fontWeight: 600 }}>{state.ok === "phone" ? "Logged on your phone. It syncs when you're back online." : "Logged."}</p> : null}
     </form>
   );
 }

@@ -8,7 +8,7 @@ import { StartForm } from "./start-form";
 import { WeekPlan } from "./week-plan";
 import { WorkoutOptions } from "./session/[id]/workout-options";
 import { dayColor } from "@/lib/day-colors";
-import { SkippedToday } from "./skip-day";
+import { DayOff } from "./skip-day";
 import type { SkipDayReason } from "@/lib/skip-day";
 
 export default async function TrainPage({ searchParams }: PageProps<"/train">) {
@@ -97,7 +97,7 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
         </section>
       ) : null}
 
-      {skip ? <SkippedToday dayName={skip.day_name} reason={skip.reason} note={skip.note} /> : null}
+      <DayOff skip={skip ? { dayName: skip.day_name, reason: skip.reason, note: skip.note } : null} />
 
       <WeekPlan
         count={week.doneThisWeek}

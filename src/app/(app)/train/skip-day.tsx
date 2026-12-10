@@ -1,8 +1,12 @@
 "use client";
 
-import { useState, useTransition, type CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
+import { useRouter } from "next/navigation";
 import { Sheet } from "@/components/sheet";
-import { skipDay, undoSkipDay } from "./actions";
+import { enqueue, flushMe } from "@/lib/offline/outbox";
+import { useSync } from "@/lib/offline/use-sync";
+import { phoneToday } from "@/lib/offline/me";
+import { queuedSkip } from "@/lib/offline/me-state";
 import { SKIP_DAY_LABEL, SKIP_DAY_REASONS, dayOffStatus, isPlanned, type SkipDayReason } from "@/lib/skip-day";
 
 /** "Not lifting today" on Train: rest day, other sport, or a skip with a reason (note optional). The same workout stays next. */
@@ -21,14 +25,21 @@ export function SkipDayButton({ dayId, dayName, date, initial, label = "Rest or 
   const [reason, setReason] = useState<SkipDayReason | null>(initial?.reason ?? null);
   const [note, setNote] = useState(initial?.note ?? "");
   const [err, setErr] = useState<string | null>(null);
-  const [pending, start] = useTransition();
+  const router = useRouter();
+  const [pending, setPending] = useState(false);
 
-  const save = () => {
+  const save = async () => {
     if (!reason) { setErr("Pick a reason."); return; }
-    start(async () => {
-      const e = await skipDay(dayId, dayName, reason, note, date);
-      if (e) setErr(e); else setOpen(false);
-    });
+    setPending(true);
+    try {
+      // Always dated on the phone, so a late sync marks the right day.
+      await enqueue({ a: "skipDay", dayId, dayName, reason, note, date: date ?? phoneToday() });
+      setOpen(false);
+      if (await flushMe()) router.refresh();
+    } catch {
+      setErr("This phone couldn't store that. Try again.");
+    }
+    setPending(false);
   };
 
   return (
@@ -55,16 +66,31 @@ export function SkipDayButton({ dayId, dayName, date, initial, label = "Rest or 
             <textarea className="fld" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} placeholder={reason === "sport" ? "e.g. 2 hours mountain biking" : "Anything worth knowing"} />
           </label>
           {err ? <p className="err" role="alert">{err}</p> : null}
-          <button type="button" className="btn" disabled={pending} onClick={save}>{pending ? "Saving…" : reason && isPlanned(reason) ? `Save ${SKIP_DAY_LABEL[reason].toLowerCase()}` : date ? "Save skip" : "Skip today"}</button>
+          <button type="button" className="btn" disabled={pending} onClick={() => void save()}>{pending ? "Saving…" : reason && isPlanned(reason) ? `Save ${SKIP_DAY_LABEL[reason].toLowerCase()}` : date ? "Save skip" : "Skip today"}</button>
         </Sheet>
       ) : null}
     </>
   );
 }
 
-/** Shown on Train once today is a rest day, another sport, or skipped. */
-export function SkippedToday({ dayName, reason, note }: { dayName: string | null; reason: SkipDayReason; note: string | null }) {
-  const [pending, start] = useTransition();
+/** Shown on Train once today is a rest day, another sport, or skipped, including one still waiting to sync. */
+export function DayOff({ skip }: { skip: { dayName: string | null; reason: SkipDayReason; note: string | null } | null }) {
+  const router = useRouter();
+  const queued = queuedSkip(useSync().items.map((q) => q.op), phoneToday());
+  const [undone, setUndone] = useState(false);
+  const [pending, setPending] = useState(false);
+  const shown = queued === "undone" ? null : queued ?? (undone ? null : skip);
+  if (!shown) return null;
+  const { dayName, reason, note } = shown;
+  const undo = async () => {
+    setPending(true);
+    try {
+      await enqueue({ a: "undoSkipDay", date: phoneToday() });
+      setUndone(true);
+      if (await flushMe()) { router.refresh(); setUndone(false); }
+    } catch {}
+    setPending(false);
+  };
   return (
     <section className="card cream" aria-label="Not lifting today" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 10 }}>
       <div>
@@ -73,7 +99,7 @@ export function SkippedToday({ dayName, reason, note }: { dayName: string | null
         {note ? <p className="cap" style={{ marginTop: 4, lineHeight: 1.45 }}>{note}</p> : null}
       </div>
       <div>
-        <button type="button" className="pill" disabled={pending} onClick={() => start(() => undoSkipDay())}>{pending ? "Undoing…" : "Undo"}</button>
+        <button type="button" className="pill" disabled={pending} onClick={() => void undo()}>{pending ? "Undoing…" : "Undo"}</button>
       </div>
     </section>
   );

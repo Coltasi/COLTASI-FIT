@@ -1,19 +1,23 @@
 "use client";
 
-import { useOptimistic, useTransition } from "react";
+import { useState } from "react";
 import { IconCheck } from "@/components/icons";
 import { StackBadge } from "@/components/stack-badge";
-import { toggleTick } from "./actions";
+import { useSync } from "@/lib/offline/use-sync";
+import { enqueue } from "@/lib/offline/outbox";
 
 export type TickItem = { id: string; name: string; sub: string; kind: "medication" | "supplement"; done: boolean; timing?: string | null };
 
-/** Today's meds and supplements: tap the box to tick one off. */
+/** Today's meds and supplements: tap the box to tick one off. Saved on the phone first. */
 export function StackTicks({ items, day }: { items: TickItem[]; day: string }) {
-  const [, start] = useTransition();
-  const [opt, setOpt] = useOptimistic(items, (cur, { id, on }: { id: string; on: boolean }) => cur.map((i) => (i.id === id ? { ...i, done: on } : i)));
+  const queued = useSync().items;
+  const [tapped, setTapped] = useState<Record<string, boolean>>({});
+  const waiting = new Map<string, boolean>();
+  for (const q of queued) if (q.op.a === "tick" && q.op.day === day) waiting.set(q.op.itemId, q.op.on);
+  const shown = items.map((i) => ({ ...i, done: tapped[i.id] ?? waiting.get(i.id) ?? i.done }));
   return (
     <div style={{ display: "flex", flexDirection: "column" }}>
-      {opt.map((i) => (
+      {shown.map((i) => (
         <div key={i.id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 0" }}>
           <StackBadge name={i.name} kind={i.kind} />
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -21,7 +25,7 @@ export function StackTicks({ items, day }: { items: TickItem[]; day: string }) {
             {i.sub ? <p className="cap">{i.sub}</p> : null}
           </div>
           <button type="button" className={`chk${i.done ? " on" : ""}`} style={i.done ? { background: "var(--rust)", borderColor: "var(--rust)" } : undefined} aria-pressed={i.done} aria-label={`${i.name} taken`}
-            onClick={() => start(async () => { setOpt({ id: i.id, on: !i.done }); await toggleTick(i.id, day, !i.done); })}>
+            onClick={() => { setTapped((t) => ({ ...t, [i.id]: !i.done })); void enqueue({ a: "tick", itemId: i.id, day, on: !i.done }); }}>
             {i.done ? <IconCheck size={20} /> : null}
           </button>
         </div>

@@ -84,7 +84,6 @@ export default async function BodyPage() {
 
       <WeighInForm
         units={units}
-        today={today}
         placeholder={latest ? w(latest.kg, units) : units === "imperial" ? "lb" : "kg"}
         due={due}
         label={due ? "Due today" : `Next: ${fmtDay(nextLabelDay)}`}

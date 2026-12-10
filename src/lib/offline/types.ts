@@ -7,6 +7,7 @@ import type { Units } from "@/lib/units";
 import type { SetEffort } from "@/lib/set-effort";
 import type { Label } from "@/lib/portion";
 import type { DrinkKind } from "@/lib/drinks";
+import type { EveningKey } from "@/lib/mind";
 
 export type LiveSession = {
   id: string; kind: string; title: string;
@@ -75,7 +76,8 @@ export type Op =
   | { a: "restart"; sessionId: string }
   | { a: "skipDay"; dayId: string | null; dayName: string | null; reason: string; note: string; date: string | null }
   | { a: "undoSkipDay"; date: string | null }
-  | FoodOp;
+  | FoodOp
+  | MeOp;
 
 /** One food-log row as the phone made it. `id` is made on the phone so a retry can't add it twice. */
 export type FoodEntry = {
@@ -102,3 +104,30 @@ export function opSetId(op: Op): string | null {
   if (op.a === "set" || op.a === "effort" || op.a === "addSet") return op.setId;
   return null;
 }
+
+/** Check-ins, Mind, sleep, weigh-ins and steps. Every op carries the day it was made on, so a late sync lands on the right day. */
+export type MindValues = {
+  mood: number; energy: number; anxiety: number; depression: number; appetite: number; sex_drive: number | null;
+  breathwork: boolean; journaling: boolean;
+};
+export type SleepValues = { night: string; hours: number; wake_feeling: string | null; flags: string[] };
+export type StackValues = { id: string; name: string; kind: "medication" | "supplement"; dose: number | null; unit: string | null; timing: string | null };
+
+export type MeOp =
+  /** `sleep` only when the Sleep section was opened; `wake` is how you woke up, saved onto Garmin's night. */
+  | { a: "morning"; day: string; mind: MindValues & { sick: boolean; pain_areas: string[]; body_note: string | null }; sleep: SleepValues | null; wake: { night: string; wake_feeling: string | null } | null }
+  /** A wake-up answer held on the phone until Garmin's night appeared. */
+  | { a: "wake"; night: string; wake_feeling: string }
+  | { a: "mindCheckin"; day: string; mind: MindValues & { side_effects: string[]; notes: string | null } }
+  | { a: "tick"; itemId: string; day: string; on: boolean }
+  | { a: "stackItem"; item: StackValues; isNew: boolean; day: string }
+  | { a: "stackStop"; itemId: string; restart: boolean; day: string }
+  | { a: "evening"; day: string; field: EveningKey; value: number | null }
+  | { a: "eveningNote"; day: string; field: EveningKey; note: string }
+  | { a: "sleep"; sleep: SleepValues & { note: string | null } }
+  | { a: "weigh"; day: string; kg: number }
+  | { a: "steps"; day: string; steps: number }
+  | { a: "stepsDelete"; day: string };
+
+const ME = ["morning", "wake", "mindCheckin", "tick", "stackItem", "stackStop", "evening", "eveningNote", "sleep", "weigh", "steps", "stepsDelete"];
+export const isMeOp = (op: Op): op is MeOp => ME.includes(op.a);

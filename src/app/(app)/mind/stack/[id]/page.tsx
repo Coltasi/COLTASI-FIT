@@ -3,7 +3,7 @@ import { BackHeader } from "@/components/ui";
 import { getContext } from "@/lib/data";
 import { addDays, fmtShort } from "@/lib/dates";
 import { doseText, type StackItem } from "@/lib/mind";
-import { stopItem } from "../../actions";
+import { StopButton } from "../stop-button";
 import { ItemForm } from "./item-form";
 
 export default async function StackItemPage({ params }: { params: Promise<{ id: string }> }) {
@@ -42,10 +42,7 @@ export default async function StackItemPage({ params }: { params: Promise<{ id: 
         </section>
       ) : null}
 
-      <form action={stopItem}>
-        <input type="hidden" name="id" value={item.id} />
-        <button className="ghost" type="submit" style={{ color: "var(--crimson)" }}>Stop taking {item.name}</button>
-      </form>
+      <StopButton itemId={item.id} className="ghost" style={{ color: "var(--crimson)" }}>Stop taking {item.name}</StopButton>
     </main>
   );
 }

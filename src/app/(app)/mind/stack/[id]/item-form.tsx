@@ -1,20 +1,32 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState, type FormEvent } from "react";
 import { TIMINGS, type StackItem } from "@/lib/mind";
-import { saveItem } from "../../actions";
+import { useSave } from "@/lib/offline/use-save";
+import { uuid } from "@/lib/offline/outbox";
+import { phoneToday } from "@/lib/offline/me";
 import { StackBadge, stackLook } from "@/components/stack-badge";
 
-export function ItemForm({ item }: { item: StackItem | null }) {
-  const [state, action, pending] = useActionState(saveItem, { error: null as string | null });
+export function ItemForm({ item, onDone }: { item: StackItem | null; onDone?: () => void }) {
+  const { save, pending, error, setError } = useSave(onDone);
   const [kind, setKind] = useState<"medication" | "supplement">(item?.kind ?? "supplement");
   const [timing, setTiming] = useState<string>(item?.timing ?? "");
   const [name, setName] = useState(item?.name ?? "");
+  const submit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    if (!name.trim()) { setError("Give it a name."); return; }
+    const raw = String(fd.get("dose") ?? "").trim().replace(",", ".");
+    const dose = raw ? Number(raw) : null;
+    if (dose != null && !(dose > 0)) { setError("Dose should be a number above 0."); return; }
+    const unit = String(fd.get("unit") ?? "").trim().slice(0, 20) || null;
+    void save({
+      a: "stackItem", day: phoneToday(), isNew: !item,
+      item: { id: item?.id ?? uuid(), name: name.trim(), kind, dose, unit, timing: timing || null },
+    }, "/mind/stack", "/log/live?view=stack");
+  };
   return (
-    <form action={action} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-      {item ? <input type="hidden" name="id" value={item.id} /> : null}
-      <input type="hidden" name="kind" value={kind} />
-      <input type="hidden" name="timing" value={timing} />
+    <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
 
       <div className="segc" role="radiogroup" aria-label="Type">
         {(["medication", "supplement"] as const).map((k) => (
@@ -54,7 +66,7 @@ export function ItemForm({ item }: { item: StackItem | null }) {
       </div>
 
       {item ? <p className="cap">Changing the dose keeps the old one in the dose history, so the Coach can see before and after.</p> : null}
-      {state.error ? <p className="err">{state.error}</p> : null}
+      {error ? <p className="err">{error}</p> : null}
       <button className="btn" type="submit" disabled={pending}>{pending ? "Saving…" : item ? "Save" : "Add to my stack"}</button>
     </form>
   );

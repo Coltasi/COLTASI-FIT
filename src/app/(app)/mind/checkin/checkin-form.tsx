@@ -1,8 +1,8 @@
 "use client";
 
-import { useActionState, useState } from "react";
-import { SCALES, SIDE_EFFECTS, tone, type CheckInRow, type ScaleKey } from "@/lib/mind";
-import { saveCheckIn } from "../actions";
+import { useState, type FormEvent } from "react";
+import { SCALES, SIDE_EFFECTS, needsSupport, tone, type CheckInRow, type ScaleKey } from "@/lib/mind";
+import { useSave } from "@/lib/offline/use-save";
 
 /** One 1–10 scale: big number on the right, a thick slider, the meaning of each end underneath. */
 export function Scale({ k, label, lo, hi, value, onChange }: { k: ScaleKey; label: string; lo: string; hi: string; value: number | null; onChange: (v: number) => void }) {
@@ -21,8 +21,8 @@ export function Scale({ k, label, lo, hi, value, onChange }: { k: ScaleKey; labe
   );
 }
 
-export function CheckInForm({ day, initial }: { day: string; initial: CheckInRow | null }) {
-  const [state, action, pending] = useActionState(saveCheckIn, { error: null as string | null });
+export function CheckInForm({ day, initial, onDone, dock = "dock no-tabs" }: { day: string; initial: CheckInRow | null; onDone?: (support: boolean) => void; dock?: string }) {
+  const { save, pending, error } = useSave(onDone);
   const [vals, setVals] = useState<Record<ScaleKey, number | null>>(() =>
     Object.fromEntries(SCALES.map((s) => [s.k, initial ? (initial[s.k] as number | null) : null])) as Record<ScaleKey, number | null>);
   const [breath, setBreath] = useState(initial?.breathwork ?? false);
@@ -33,13 +33,21 @@ export function CheckInForm({ day, initial }: { day: string; initial: CheckInRow
   const [showOther, setShowOther] = useState(initialOther.length > 0);
   const missing = SCALES.filter((s) => s.k !== "sex_drive" && vals[s.k] == null).length;
 
+  const submit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (missing) return;
+    const notes = String(new FormData(e.currentTarget).get("notes") ?? "").trim().slice(0, 2000) || null;
+    const side_effects = [...effects, ...(showOther ? other.split(",").map((o) => o.trim()).filter(Boolean) : [])];
+    const mind = {
+      mood: vals.mood!, energy: vals.energy!, anxiety: vals.anxiety!, depression: vals.depression!, appetite: vals.appetite!, sex_drive: vals.sex_drive,
+      breathwork: breath, journaling: journal, side_effects, notes,
+    };
+    const support = needsSupport(mind);
+    void save({ a: "mindCheckin", day, mind }, support ? "/mind?support=1" : "/mind?saved=1", support ? "/log/live?view=mind&support=1" : "/log/live?view=mind", support);
+  };
+
   return (
-    <form action={action} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-      <input type="hidden" name="day" value={day} />
-      {breath ? <input type="hidden" name="breathwork" value="on" /> : null}
-      {journal ? <input type="hidden" name="journaling" value="on" /> : null}
-      {effects.map((e) => <input key={e} type="hidden" name="side_effects" value={e} />)}
-      {showOther ? other.split(",").map((o, i) => <input key={i} type="hidden" name="side_effect_other" value={o.trim()} />) : null}
+    <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
 
       <section className="card" style={{ padding: "12px 16px", display: "grid", gap: 6 }}>
         <p className="cap">Drag each slider. Green is a good reading, red is a rough one. Sex drive is optional.</p>
@@ -76,8 +84,8 @@ export function CheckInForm({ day, initial }: { day: string; initial: CheckInRow
         <textarea name="notes" className="fld" defaultValue={initial?.notes ?? ""} maxLength={2000} placeholder="Anything on your mind" />
       </label>
 
-      {state.error ? <p className="err">{state.error}</p> : null}
-      <div className="dock no-tabs"><div><button className="btn" type="submit" disabled={pending || missing > 0}>
+      {error ? <p className="err">{error}</p> : null}
+      <div className={dock}><div><button className="btn" type="submit" disabled={pending || missing > 0}>
         {pending ? "Saving…" : missing ? `Set ${missing} more slider${missing === 1 ? "" : "s"}` : "Save check-in"}
       </button></div></div>
     </form>

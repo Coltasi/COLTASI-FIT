@@ -36,14 +36,17 @@
 // Food works the same way: /food/add and /food/add/drink fall back to /food/live, which is drawn
 // from the phone's own copy.
 //
+// So do the morning check-in, Mind, sleep, steps and weigh-in screens (/log/live). Their saved pages
+// are never shown: an old one would carry an old date.
+//
 // Bump CACHE_VERSION whenever this file's caching behavior changes, so old
 // caches get cleaned up on activate.
-const CACHE_VERSION = "v11";
+const CACHE_VERSION = "v12";
 const STATIC_CACHE = `coltasi-static-${CACHE_VERSION}`;
 const PAGE_CACHE = `coltasi-pages-${CACHE_VERSION}`;
 const OFFLINE_URL = "/offline.html";
 const NAV_TIMEOUT_MS = 6000;
-const FAST_PATHS = ["/", "/train", "/train/live", "/train/history", "/progress", "/progress/lifting", "/coach", "/food", "/food/live"];
+const FAST_PATHS = ["/", "/train", "/train/live", "/train/history", "/progress", "/progress/lifting", "/coach", "/food", "/food/live", "/log/live"];
 // Windows that were shown a saved copy and should refresh once they're up.
 const staleClients = new Set();
 // When a saved copy is from an older release, the app reloads to pick up the new one. If the
@@ -51,7 +54,7 @@ const staleClients = new Set();
 // so a saved copy from an old release can never cause a reload loop.
 const RELOAD_GUARD_MS = 30000;
 const lastStale = new Map();
-const WARM_PATHS = ["/", "/train", "/train/live", "/train/choose", "/train/history", "/food", "/food/live", "/progress", "/progress/lifting", "/coach", "/sleep", "/settings"];
+const WARM_PATHS = ["/", "/train", "/train/live", "/train/choose", "/train/history", "/food", "/food/live", "/progress", "/progress/lifting", "/coach", "/log/live", "/settings"];
 const WARM_MIN_INTERVAL_MS = 6 * 60 * 60 * 1000;
 // Last-warm time, kept in STATIC_CACHE because the worker's memory is lost
 // whenever Android stops it.
@@ -236,6 +239,35 @@ async function foodAddNavigation(event, url, drink) {
   }
 }
 
+// Check-ins, Mind, sleep, steps and weigh-ins with signal; the phone's copy (/log/live) without it.
+const LOG_VIEWS = { "/checkin": "morning", "/mind": "mind", "/mind/checkin": "checkin", "/mind/stack": "stack", "/sleep": "sleep", "/steps": "steps", "/progress/body": "weigh" };
+const STACK_ITEM = /^\/mind\/stack\/(new|[0-9a-f-]{36})$/i;
+
+function logView(url) {
+  const path = url.pathname.length > 1 ? url.pathname.replace(/\/$/, "") : url.pathname;
+  const item = path.match(STACK_ITEM);
+  const view = item ? "item" : LOG_VIEWS[path];
+  if (!view) return null;
+  const q = new URLSearchParams({ view });
+  if (item) q.set("id", item[1]);
+  if (url.searchParams.get("support") === "1") q.set("support", "1");
+  return `/log/live?${q}`;
+}
+
+async function phoneNavigation(event, to) {
+  const fallback = () => Response.redirect(new URL(to, self.location.origin).href, 302);
+  const network = fetch(event.request);
+  const timeout = new Promise((resolve) => setTimeout(() => resolve(null), LIVE_TIMEOUT_MS));
+  try {
+    const res = await Promise.race([network, timeout]);
+    if (res) return res;
+    network.catch(() => {});
+    return fallback();
+  } catch {
+    return fallback();
+  }
+}
+
 // Fetch the main screens plus the JS/CSS they reference, so they open offline.
 async function warm() {
   const now = Date.now();
@@ -303,6 +335,11 @@ self.addEventListener("fetch", (event) => {
     const food = url.pathname.match(FOOD_ADD);
     if (food) {
       event.respondWith(foodAddNavigation(event, url, !!food[1]));
+      return;
+    }
+    const log = logView(url);
+    if (log) {
+      event.respondWith(phoneNavigation(event, log));
       return;
     }
     event.respondWith(isFastPath(request.url) ? staleWhileRevalidateNavigation(event) : networkFirstNavigation(event));

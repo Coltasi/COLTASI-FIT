@@ -3,7 +3,8 @@
 import { KV, OUTBOX, kvDel, kvGet, kvKeys, kvSet, req, tx } from "./idb";
 import { applyOp } from "./reducer";
 import { applyFoodOp, type FoodKit } from "./food-state";
-import { isFoodOp, opSession, opSetId, type LiveProps, type Op, type QueuedOp, type Snapshot } from "./types";
+import { applyMeOp, type MeKit } from "./me-state";
+import { isFoodOp, isMeOp, opSession, opSetId, type LiveProps, type Op, type QueuedOp, type Snapshot } from "./types";
 
 /**
  * The offline outbox. Every change made while logging is written to the phone first (with the
@@ -91,6 +92,11 @@ export async function enqueue(op: Op, opts: { dropKey?: string } = {}): Promise<
       const food = await req(kv.get(FOOD_KEY) as IDBRequest<FoodKit | undefined>);
       if (food) kv.put(applyFoodOp(food, op), FOOD_KEY);
     }
+    if (isMeOp(op) || op.a === "skipDay" || op.a === "undoSkipDay") {
+      const kv = t.objectStore(KV);
+      const me = await req(kv.get(ME_KEY) as IDBRequest<MeKit | undefined>);
+      if (me) kv.put(applyMeOp(me, op), ME_KEY);
+    }
     // Something this change replaces (a held photo), removed in the same write.
     if (opts.dropKey) t.objectStore(KV).delete(opts.dropKey);
     return Number(key);
@@ -111,6 +117,35 @@ export async function saveFoodKit(kit: FoodKit): Promise<void> {
     for (const q of items) if (isFoodOp(q.op)) next = applyFoodOp(next, q.op);
     t.objectStore(KV).put(next, FOOD_KEY);
   });
+}
+
+export const ME_KEY = "me";
+export const getMeKit = () => kvGet<MeKit>(ME_KEY);
+
+/** Saves a fresh copy of check-ins, sleep, steps and so on, with any unsent changes applied on top. */
+export async function saveMeKit(kit: MeKit): Promise<void> {
+  await load();
+  await tx([OUTBOX, KV], "readwrite", async (t) => {
+    const items = (await req(t.objectStore(OUTBOX).getAll() as IDBRequest<QueuedOp[]>)).sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0));
+    let next = kit;
+    for (const q of items) next = applyMeOp(next, q.op);
+    t.objectStore(KV).put(next, ME_KEY);
+  });
+}
+
+const pendingMe = () => state.items.filter((q) => isMeOp(q.op) || q.op.a === "skipDay" || q.op.a === "undoSkipDay");
+
+/** Sends queued check-ins, sleep, steps and so on now and waits briefly. True when none are left on the phone. */
+export async function flushMe(): Promise<boolean> {
+  await load();
+  if (!pendingMe().length) return true;
+  if (navigator.onLine === false) return false;
+  kick();
+  for (let i = 0; i < 32 && pendingMe().length; i++) {
+    await new Promise((r) => setTimeout(r, 250));
+    if (state.phase === "waiting" || state.phase === "failed") break;
+  }
+  return !pendingMe().length;
 }
 
 export const pendingFood = () => state.items.filter((q) => isFoodOp(q.op));

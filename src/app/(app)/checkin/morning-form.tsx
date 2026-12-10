@@ -1,10 +1,12 @@
 "use client";
 
-import { useActionState, useState, type CSSProperties } from "react";
+import { useState, type CSSProperties, type FormEvent } from "react";
 import { SCALES, type CheckInRow, type ScaleKey } from "@/lib/mind";
 import { Scale } from "../mind/checkin/checkin-form";
 import { StackTicks, type TickItem } from "../mind/stack-ticks";
-import { saveMorning } from "./actions";
+import { useSave } from "@/lib/offline/use-save";
+import { holdWake } from "@/lib/offline/me";
+import { needsSupport } from "@/lib/mind";
 import { PAIN_AREAS, PAIN_LABEL, NOTE_MAX } from "@/lib/check-in";
 
 const WAKE = [
@@ -21,17 +23,23 @@ const FLAGS = [
 const FRONT: ScaleKey[] = ["mood", "energy", "anxiety"];
 
 /** How you feel, body, supplements and habits on one screen with one Save. Sleep sits last and is optional (Garmin logs it). */
-export function MorningForm({ night, today, sleep, mind, last, stack }: {
+export function MorningForm({ night, today, sleep, mind, last, stack, offline = false, onDone, dock = "dock no-tabs" }: {
   night: string; today: string;
   sleep: { hours: number; wake_feeling: string | null; flags: string[]; source: string | null } | null;
   mind: CheckInRow | null; last: CheckInRow | null; stack: TickItem[];
+  /** Drawn from the phone: it may not know Garmin's night yet. */
+  offline?: boolean;
+  onDone?: (support: boolean) => void;
+  dock?: string;
 }) {
-  const [state, action, pending] = useActionState(saveMorning, { error: null as string | null });
+  const { save, pending, error } = useSave(onDone);
   const [sleepOpen, setSleepOpen] = useState(false);
   const [hours, setHours] = useState(sleep?.hours ?? 7.5);
   const [wake, setWake] = useState(sleep?.wake_feeling ?? "");
   // Wake-up is saved onto last night's sleep. If Garmin hasn't synced the night yet, open Sleep so hours go in with it.
-  const pickWake = (v: string) => { setWake(v); if (v && !sleep) setSleepOpen(true); };
+  // With no signal, "no night yet" can't be trusted, so don't open the hours (7.5 would overwrite Garmin's real night).
+  const [wakeTouched, setWakeTouched] = useState(false);
+  const pickWake = (v: string) => { setWake(v); setWakeTouched(true); if (v && !sleep && !offline && navigator.onLine !== false) setSleepOpen(true); };
   const [flags, setFlags] = useState<string[]>(sleep?.flags ?? []);
   const [showFlags, setShowFlags] = useState((sleep?.flags ?? []).length > 0);
   // The three sliders up front start empty unless you've already checked in today; the rest carry over from last time.
@@ -67,26 +75,32 @@ export function MorningForm({ night, today, sleep, mind, last, stack }: {
     );
   };
 
-  return (
-    <form action={action} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-      <input type="hidden" name="night_of" value={night} />
-      <input type="hidden" name="day" value={today} />
-      <input type="hidden" name="wake_feeling" value={wake} />
-      {sleepOpen ? <>
-        <input type="hidden" name="hours" value={hours} />
-        {flags.map((f) => <input key={f} type="hidden" name="flags" value={f} />)}
-      </> : null}
-      {SCALES.map((s) => (vals[s.k] != null ? <input key={s.k} type="hidden" name={s.k} value={vals[s.k]!} /> : null))}
-      {breath ? <input type="hidden" name="breathwork" value="on" /> : null}
-      {journal ? <input type="hidden" name="journaling" value="on" /> : null}
-      {sick ? <input type="hidden" name="sick" value="on" /> : null}
-      {pains.map((p) => <input key={p} type="hidden" name="pain" value={p} />)}
+  const submit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (missing.length) return;
+    const note = String(new FormData(e.currentTarget).get("body_note") ?? "").trim() || null;
+    const row = {
+      mood: vals.mood!, energy: vals.energy!, anxiety: vals.anxiety!, depression: vals.depression!, appetite: vals.appetite!, sex_drive: vals.sex_drive,
+      breathwork: breath, journaling: journal, sick, pain_areas: pains, body_note: sick || pains.length ? note : null,
+    };
+    const support = needsSupport({ notes: mind?.notes ?? null, depression: row.depression });
+    // Hours left to Garmin: hold the wake-up answer in case the night isn't there yet.
+    void holdWake(night, !sleepOpen && !sleep ? wake || null : null);
+    void save({
+      a: "morning", day: today, mind: row,
+      sleep: sleepOpen ? { night, hours, wake_feeling: wake || null, flags } : null,
+      wake: !sleepOpen && (wake || wakeTouched) ? { night, wake_feeling: wake || null } : null,
+    }, support ? "/mind?support=1" : "/?checked=1", support ? "/log/live?view=mind&support=1" : "/log/live?view=mind", support);
+  };
 
+  return (
+    <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
 
       <section className="card" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
         <h2 className="sec" style={{ fontSize: 17 }}>How did you wake up?</h2>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 8 }}>{WAKE.slice(0, 3).map(wakeBtn)}</div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 8 }}>{WAKE.slice(3).map(wakeBtn)}</div>
+        {offline && !sleep && wake && !sleepOpen ? <p className="cap">Saved onto Garmin&apos;s night once it arrives. To add hours yourself, open Sleep below.</p> : null}
       </section>
 
       <section className="card" style={{ padding: "14px 16px", display: "flex", flexDirection: "column", gap: 6 }}>
@@ -175,8 +189,8 @@ export function MorningForm({ night, today, sleep, mind, last, stack }: {
         </> : null}
       </section>
 
-      {state.error ? <p className="err">{state.error}</p> : null}
-      <div className="dock no-tabs"><div><button className="btn" type="submit" disabled={pending || missing.length > 0}>
+      {error ? <p className="err">{error}</p> : null}
+      <div className={dock}><div><button className="btn" type="submit" disabled={pending || missing.length > 0}>
         {pending ? "Saving…" : missing.length ? `Set ${missing.map((m) => m.l.toLowerCase()).join(", ")}` : "Save check-in"}
       </button></div></div>
     </form>

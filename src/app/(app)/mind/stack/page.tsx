@@ -3,7 +3,7 @@ import { BackHeader } from "@/components/ui";
 import { getContext } from "@/lib/data";
 import { fmtShort } from "@/lib/dates";
 import { TIMING_LABEL, doseText, type StackItem } from "@/lib/mind";
-import { stopItem } from "../actions";
+import { StopButton } from "./stop-button";
 import { StackBadge } from "@/components/stack-badge";
 
 function Row({ i }: { i: StackItem }) {
@@ -16,7 +16,7 @@ function Row({ i }: { i: StackItem }) {
         <p className="cap">{bits.join(" · ")}</p>
       </div>
       {i.stopped_on ? (
-        <form action={stopItem}><input type="hidden" name="id" value={i.id} /><input type="hidden" name="restart" value="1" /><button className="pill" type="submit">Restart</button></form>
+        <StopButton itemId={i.id} restart className="pill">Restart</StopButton>
       ) : (
         <Link prefetch={false} href={`/mind/stack/${i.id}`} className="pill">Edit</Link>
       )}

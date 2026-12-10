@@ -1,8 +1,11 @@
 "use client";
 
-import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
-import { EVENING_Q, eveningDone, type EveningKey, type EveningRow, type EveningWeek } from "@/lib/mind";
-import { reflectEvening, saveEvening, saveEveningNote } from "./actions";
+import { useEffect, useRef, useState } from "react";
+import { EVENING_Q, eveningDone, eveningNeedsSupport, type EveningKey, type EveningRow, type EveningWeek } from "@/lib/mind";
+import { enqueue } from "@/lib/offline/outbox";
+import { useSync } from "@/lib/offline/use-sync";
+import { REFLECT_EVENT, runReflects, wantReflect } from "@/lib/offline/me";
+import { SupportCard } from "./support-card";
 
 /** Chosen answer: terracotta, same as a ticked supplement. */
 const ON = { background: "var(--rust)", color: "#fff" } as const;
@@ -12,40 +15,50 @@ const ON = { background: "var(--rust)", color: "#fff" } as const;
  * Taps save on their own. Once all four are answered the Coach reads them (and the week) and replies here.
  */
 export function EveningCard({ day, row, week }: { day: string; row: EveningRow | null; week: EveningWeek }) {
-  const [, start] = useTransition();
+  const sync = useSync();
   const base: EveningRow = row ?? { day, enjoyed: null, connected: null, spoke_up: null, stress: null };
-  const [v, setV] = useOptimistic(base, (cur, patch: Partial<EveningRow>) => ({ ...cur, ...patch }));
+  const [tapped, setTapped] = useState<Partial<EveningRow>>({});
+  // What the page was built with, then anything still waiting on the phone, then what was just tapped.
+  const waiting: Record<string, unknown> = {};
+  for (const { op } of sync.items) {
+    if (op.a === "evening" && op.day === day) waiting[op.field] = op.value;
+    if (op.a === "eveningNote" && op.day === day) waiting[`${op.field}_note`] = op.note;
+  }
+  const v = { ...base, ...(waiting as Partial<EveningRow>), ...tapped };
   const [coach, setCoach] = useState<string | null>(row?.coach_note ?? null);
   const [reading, setReading] = useState(false);
-  // Bumped on every change once all four are answered; the Coach re-reads a moment after the last one.
-  const [rev, setRev] = useState(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    if (!rev) return;
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<{ day: string; reading: boolean; note: string | null }>).detail;
+      if (d.day !== day) return;
+      setReading(d.reading);
+      if (d.note) setCoach(d.note);
+    };
+    window.addEventListener(REFLECT_EVENT, on);
+    return () => window.removeEventListener(REFLECT_EVENT, on);
+  }, [day]);
+
+  // The Coach re-reads a moment after the last change; with no signal, once it comes back.
+  const readSoon = async () => {
+    await wantReflect(day);
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(async () => {
-      setReading(true);
-      const r = await reflectEvening(day);
-      setReading(false);
-      if (r.note) setCoach(r.note);
-    }, 1500);
-    return () => { if (timer.current) clearTimeout(timer.current); };
-  }, [rev, day]);
+    timer.current = setTimeout(() => { void runReflects(); }, 1500);
+  };
 
   const tap = (k: EveningKey, level: number) => {
     const next = v[k] === level ? null : level;
-    start(async () => {
-      setV({ [k]: next });
-      await saveEvening(day, k, next);
-      if (eveningDone({ ...v, [k]: next })) setRev((n) => n + 1);
-    });
+    setTapped((t) => ({ ...t, [k]: next }));
+    void enqueue({ a: "evening", day, field: k, value: next }).then(() => { if (eveningDone({ ...v, [k]: next })) void readSoon(); });
   };
   const note = async (k: EveningKey, text: string) => {
-    await saveEveningNote(day, k, text);
-    if (eveningDone(v)) setRev((n) => n + 1);
+    setTapped((t) => ({ ...t, [`${k}_note`]: text }));
+    await enqueue({ a: "eveningNote", day, field: k, note: text });
+    if (eveningDone(v)) void readSoon();
   };
   const done = eveningDone(v);
+  const worrying = !sync.online && eveningNeedsSupport(v);
 
   return (
     <section id="evening" className="card" style={{ padding: 16, display: "grid", gap: 20, scrollMarginTop: 16 }} aria-label="Evening check-in">
@@ -66,11 +79,11 @@ export function EveningCard({ day, row, week }: { day: string; row: EveningRow |
                 style={{ ...(v[q.k] === i + 1 ? ON : {}), padding: "0 2px", lineHeight: 1.1, textAlign: "center" }} onClick={() => tap(q.k, i + 1)}>{l}</button>
             ))}
           </div>
-          <Note k={q.k} prompt={q.note} initial={row?.[`${q.k}_note`] ?? ""} onSave={note} />
+          <Note key={`${q.k}:${row?.[`${q.k}_note`] ?? ""}`} k={q.k} prompt={q.note} initial={v[`${q.k}_note`] ?? ""} onSave={note} />
         </div>
       ))}
 
-      {reading || coach ? (
+      {worrying ? <SupportCard /> : reading || coach ? (
         <div className="card cream" role="status" style={{ padding: "14px 16px", display: "flex", gap: 12, alignItems: "flex-start" }}>
           <div style={{ minWidth: 0 }}>
             <p style={{ fontSize: 14, fontWeight: 800, letterSpacing: ".06em", color: "var(--rust)" }}>COACH</p>
@@ -80,6 +93,7 @@ export function EveningCard({ day, row, week }: { day: string; row: EveningRow |
       ) : done ? null : (
         <p className="cap">Answer all four and the Coach will read them, notes included.</p>
       )}
+      {done && !coach && !reading && !sync.online && !worrying ? <p className="cap">Saved on your phone. The Coach reads it once you&apos;re back online.</p> : null}
     </section>
   );
 }

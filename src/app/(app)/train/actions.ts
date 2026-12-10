@@ -13,7 +13,6 @@ import { parseCheckIn } from "@/lib/check-in";
 import { currentUser } from "@/lib/supabase/user";
 import { getLastTimes } from "@/lib/data";
 import type { SessionLiftRow } from "@/lib/rows";
-import { isSkipReason } from "@/lib/skip-day";
 import { findOrCreateExercise, savePlanOverride } from "@/lib/train-shared";
 
 async function ctx() {
@@ -524,28 +523,6 @@ export async function cancelEdit(sessionId: string) {
   if (error) throw new Error(error.message);
   revalidatePath("/", "layout");
   redirect(`/train/session/${sessionId}`);
-}
-
-/** Not lifting today: rest day, other sport, or a skip with a reason (note optional). The rotation doesn't move. */
-export async function skipDay(dayId: string | null, dayName: string | null, reason: string, note: string, date?: string): Promise<string | null> {
-  if (!isSkipReason(reason)) return "Pick a reason.";
-  const { supabase } = await ctx();
-  const today = pickDate(date, todayIn(await getTz()));
-  const { error } = await supabase.from("skipped_days").upsert(
-    { day: today, day_id: dayId || null, day_name: dayName || null, reason, note: note.trim().slice(0, 500) || null },
-    { onConflict: "user_id,day" },
-  );
-  if (error) return "Couldn't save that. Try again.";
-  revalidatePath("/", "layout");
-  return null;
-}
-
-/** Undo today's rest day or skip. */
-export async function undoSkipDay(date?: string) {
-  const { supabase } = await ctx();
-  const day = pickDate(date, todayIn(await getTz()));
-  await supabase.from("skipped_days").delete().eq("day", day);
-  revalidatePath("/", "layout");
 }
 
 /** "Want more?": adds a lift for today only (never joins the day's plan), right after `afterId` when given. */

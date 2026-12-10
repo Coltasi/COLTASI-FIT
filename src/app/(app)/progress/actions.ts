@@ -19,28 +19,6 @@ async function ctx() {
   return { supabase, user };
 }
 
-export async function logWeighIn(_prev: FormState, fd: FormData): Promise<FormState> {
-  const { supabase } = await ctx();
-  const kg = Number(fd.get("weight_kg"));
-  if (!kg || kg < 20 || kg > 400) return { error: "Enter your weight." };
-  const day = String(fd.get("measured_on") || todayIn(await getTz()));
-  const { data, error } = await supabase
-    .from("weigh_ins")
-    .upsert({ measured_on: day, weight_kg: Math.round(kg * 100) / 100 }, { onConflict: "user_id,measured_on" })
-    .select("id")
-    .single();
-  if (error) return { error: error.message };
-  after(async () => {
-    try {
-      await writeCoachRead(supabase, { kind: "weigh_in", sourceId: data?.id });
-    } catch (e) {
-      console.error("Coach read failed", e);
-    }
-  });
-  revalidatePath("/", "layout");
-  return { error: null, ok: true };
-}
-
 const num = (v: FormDataEntryValue | null) => {
   const s = String(v ?? "").replace(",", ".").replace(/[^\d.]/g, "");
   return s ? Number(s) : null;

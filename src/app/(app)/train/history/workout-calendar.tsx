@@ -1,12 +1,14 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { addDays, fmtLong, fmtShort } from "@/lib/dates";
 import { Sheet } from "@/components/sheet";
 import { isPlanned, type SkipDayReason } from "@/lib/skip-day";
 import { SkipDayButton } from "../skip-day";
-import { startCustom, startSession, undoSkipDay } from "../actions";
+import { startCustom, startSession } from "../actions";
+import { enqueue, flushMe } from "@/lib/offline/outbox";
 
 export type CalSession = { id: string; date: string; kind: string; title: string };
 /** A day off from Rest or skip. Real skips show red; rest days and other sports only when tapped. */
@@ -23,6 +25,7 @@ const iso = (y: number, m: number, d: number) => new Date(Date.UTC(y, m, d, 12))
 
 /** Month grid of finished workouts, coloured by kind, with skipped days in red. Tap any day up to today to edit it. */
 export function WorkoutCalendar({ sessions, skips = [], days = [], today, bare = false }: { sessions: CalSession[]; skips?: CalSkip[]; days?: { id: string; name: string }[]; today: string; bare?: boolean }) {
+  const router = useRouter();
   const [ty, tm] = [Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1];
   const [ym, setYm] = useState({ y: ty, m: tm });
   const [picked, setPicked] = useState<string | null>(null);
@@ -124,7 +127,7 @@ export function WorkoutCalendar({ sessions, skips = [], days = [], today, bare =
             <div style={{ display: "grid", gridTemplateColumns: pickedSkip ? "repeat(2, minmax(0, 1fr))" : "minmax(0, 1fr)", gap: 8 }}>
               <SkipDayButton dayId={null} dayName={null} date={picked} className="ghost"
                 label={pickedSkip ? "Change" : "Rest, sport or skip"} initial={pickedSkip ? { reason: pickedSkip.reason, note: pickedSkip.note } : undefined} />
-              {pickedSkip ? <button type="button" className="ghost" style={{ color: "var(--crimson)" }} disabled={busy} onClick={() => startT(() => undoSkipDay(picked))}>{busy ? "Removing…" : "Remove"}</button> : null}
+              {pickedSkip ? <button type="button" className="ghost" style={{ color: "var(--crimson)" }} disabled={busy} onClick={() => startT(async () => { await enqueue({ a: "undoSkipDay", date: picked }); if (await flushMe()) router.refresh(); })}>{busy ? "Removing…" : "Remove"}</button> : null}
             </div>
           ) : null}
         </div>

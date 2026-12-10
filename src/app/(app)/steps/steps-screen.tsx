@@ -1,8 +1,10 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import { addDays, daysBetween, fmtDay, fmtShort } from "@/lib/dates";
-import { deleteSteps, saveSteps } from "./actions";
+import { enqueue, flushMe } from "@/lib/offline/outbox";
+import { useSync } from "@/lib/offline/use-sync";
 import { stepTotalLine } from "@/lib/step-total";
 
 const GOAL = 10000;
@@ -21,11 +23,23 @@ const txt = (v: number) => (v >= GOAL ? "var(--kingfisher-text)" : "var(--ember-
  * then the chart. Tap a daily bar to pick that day and edit it. Longer ranges show weekly averages.
  */
 export function StepsScreen({ data, today, initialDay }: { data: { day: string; steps: number }[]; today: string; initialDay: string }) {
+  const queued = useSync().items;
+  // Entries made here and not yet in the page's data: null means deleted.
+  const [mine, setMine] = useState<Record<string, number | null>>({});
   const byDay = new Map(data.map((r) => [r.day, r.steps]));
+  const put = (d: string, v: number | null) => { if (v == null) byDay.delete(d); else byDay.set(d, v); };
+  for (const { op } of queued) {
+    if (op.a === "steps") put(op.day, op.steps);
+    if (op.a === "stepsDelete") put(op.day, null);
+  }
+  for (const [d, v] of Object.entries(mine)) put(d, v);
+  const rows = [...byDay].map(([d, steps]) => ({ day: d, steps }));
   const [day, setDay] = useState(initialDay);
   const [range, setRange] = useState<RangeKey>("1w");
   const [more, setMore] = useState(false);
-  const [state, action, pending] = useActionState(saveSteps, { error: null as string | null });
+  const router = useRouter();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const cur = byDay.get(day) ?? null;
   const isToday = day === today;
@@ -49,13 +63,32 @@ export function StepsScreen({ data, today, initialDay }: { data: { day: string; 
   }
   const top = Math.max(GOAL, ...bars.map((b) => b.v ?? 0)) * 1.08;
   // Summary uses finished days only: today is still filling in.
-  const done = data.filter((x) => x.day >= from && x.day < today);
+  const done = rows.filter((x) => x.day >= from && x.day < today);
   const avg = mean(done.map((x) => x.steps));
   const hits = done.filter((x) => x.steps >= GOAL).length;
   // Total counts every logged day in the range, today's steps so far included.
-  const total = data.filter((x) => x.day >= from && x.day <= today).reduce((t, x) => t + x.steps, 0);
+  const total = rows.filter((x) => x.day >= from && x.day <= today).reduce((t, x) => t + x.steps, 0);
   const [pickedWeek, setPickedWeek] = useState<string | null>(null);
   const week = pickedWeek ? bars.find((b) => b.key === pickedWeek) : null;
+
+  const store = async (v: number | null) => {
+    setPending(true);
+    setError(null);
+    try {
+      await enqueue(v == null ? { a: "stepsDelete", day } : { a: "steps", day, steps: v });
+      setMine((m) => ({ ...m, [day]: v }));
+      if (await flushMe()) router.refresh();
+    } catch {
+      setError("This phone couldn't store that. Try again.");
+    }
+    setPending(false);
+  };
+  const submit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const v = Number(new FormData(e.currentTarget).get("steps"));
+    if (!Number.isInteger(v) || v < 0 || v > 200000) { setError("Steps should be a whole number up to 200,000."); return; }
+    void store(v);
+  };
 
   const pickRange = (k: RangeKey) => { setRange(k); setPickedWeek(null); };
 
@@ -71,9 +104,7 @@ export function StepsScreen({ data, today, initialDay }: { data: { day: string; 
           <div style={{ height: "100%", width: `${Math.min(100, ((cur ?? 0) / GOAL) * 100)}%`, background: col(cur ?? 0), borderRadius: 999 }} />
         </div>
         {editable ? (
-          <form key={day} action={action} style={{ display: "flex", gap: 8 }}>
-            <input type="hidden" name="next" value="/steps" />
-            <input type="hidden" name="day" value={day} />
+          <form key={`${day}:${cur ?? ""}`} onSubmit={submit} style={{ display: "flex", gap: 8 }}>
             <input name="steps" className="fld" type="number" inputMode="numeric" min={0} max={200000} step={1} required
               aria-label={`Steps for ${isToday ? "today" : fmtDay(day)}`} placeholder={isToday ? "Steps today" : "Steps"} defaultValue={cur ?? ""}
               style={{ flex: 1, minWidth: 0, height: 52, fontSize: 18 }} />
@@ -82,15 +113,12 @@ export function StepsScreen({ data, today, initialDay }: { data: { day: string; 
             </button>
           </form>
         ) : <p style={{ fontSize: 16, color: "var(--muted)" }}>Days older than 60 days can&apos;t be changed.</p>}
-        {state.error ? <p className="err">{state.error}</p> : null}
+        {error ? <p className="err">{error}</p> : null}
         {!isToday ? (
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button type="button" className="pill" onClick={() => setDay(today)} style={{ height: 42, fontSize: 16 }}>Back to today</button>
             {cur != null && editable ? (
-              <form action={deleteSteps}>
-                <input type="hidden" name="day" value={day} />
-                <button type="submit" className="pill" style={{ height: 42, fontSize: 16, color: "var(--crimson)", borderColor: "var(--crimson)" }}>Delete this day</button>
-              </form>
+              <button type="button" className="pill" disabled={pending} onClick={() => void store(null)} style={{ height: 42, fontSize: 16, color: "var(--crimson)", borderColor: "var(--crimson)" }}>Delete this day</button>
             ) : null}
           </div>
         ) : null}

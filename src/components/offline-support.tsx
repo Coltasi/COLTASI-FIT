@@ -4,9 +4,10 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useSync } from "@/lib/offline/use-sync";
 import { refreshKit } from "@/lib/offline/kit";
-import { isFoodOp, opSetId } from "@/lib/offline/types";
+import { isFoodOp, isMeOp, opSetId } from "@/lib/offline/types";
 import { refreshFood } from "@/lib/offline/food";
 import { readPhotos } from "@/lib/offline/food-photos";
+import { refreshMe, runReflects } from "@/lib/offline/me";
 
 const SYNCED_SHOW_MS = 3000;
 
@@ -25,6 +26,9 @@ export function OfflineSupport() {
   const sentFood = useRef(false);
   const hasFood = sync.items.some((q) => isFoodOp(q.op));
   useEffect(() => { if (hasFood) sentFood.current = true; }, [hasFood]);
+  const sentMe = useRef(false);
+  const hasMe = sync.items.some((q) => isMeOp(q.op) || q.op.a === "skipDay" || q.op.a === "undoSkipDay");
+  useEffect(() => { if (hasMe) sentMe.current = true; }, [hasMe]);
 
   useEffect(() => {
     const warm = () => {
@@ -34,12 +38,21 @@ export function OfflineSupport() {
       }
       void refreshKit();
       void refreshFood();
+      void refreshMe();
+      void runReflects();
       void readPhotos();
     };
     const goOnline = () => { router.refresh(); warm(); };
     const synced = () => {
       void refreshKit();
       void refreshFood();
+      void refreshMe();
+      void runReflects();
+      // Same for the screens behind check-ins, Mind, sleep, steps and weigh-ins.
+      if (sentMe.current) {
+        sentMe.current = false;
+        if (/^\/($|mind|steps|progress|train)/.test(window.location.pathname) && !window.location.pathname.startsWith("/train/session")) router.refresh();
+      }
       // A Food screen that was up while its entries sent should now show them.
       if (sentFood.current) {
         sentFood.current = false;
@@ -78,7 +91,7 @@ export function OfflineSupport() {
   if (n && sync.phase === "failed") banner = { tone: "ember", icon: <IconAlert />, text: sync.error?.startsWith("Sign in") ? sync.error : `Couldn't sync yet. Your changes are safe. ${sync.error?.startsWith("Another workout") ? sync.error : "Trying again."}` };
   else if (n && (!sync.online || sync.phase === "waiting")) banner = { tone: "blue", icon: <IconCloudOff />, text: `No signal. ${what[0].toUpperCase()}${what.slice(1)} saved on your phone.` };
   else if (n) banner = { tone: "blue", icon: <IconSync />, text: `Syncing ${what}…` };
-  else if (!sync.online) banner = { tone: "blue", icon: <IconCloudOff />, text: "No signal. Workouts and food still save on your phone." };
+  else if (!sync.online) banner = { tone: "blue", icon: <IconCloudOff />, text: "No signal. What you log still saves on your phone." };
   else if (sync.syncedAt && now - sync.syncedAt < SYNCED_SHOW_MS) banner = { tone: "green", icon: <IconCheckSmall />, text: "All synced" };
   if (!banner) return null;
 

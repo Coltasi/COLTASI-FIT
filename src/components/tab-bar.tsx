@@ -6,13 +6,16 @@ import { useEffect, useState, type ReactNode } from "react";
 import { IconApple, IconCamera, IconKettlebell, IconPlus, IconSun, IconTrend, IconMoon, IconFood, IconScale, IconShoe } from "./icons";
 import { getLogDue, type LogDue } from "@/app/actions/log-due";
 import { Sheet } from "./sheet";
+import { dueFromPhone } from "@/lib/offline/me";
+import { getState, load } from "@/lib/offline/outbox";
+import { isMeOp } from "@/lib/offline/types";
 
 /**
  * Bottom bar: four tabs plus a Log button in the middle. One colour only: the current tab
  * gets a terracotta tile, the rest are plain navy icons. Log opens a sheet with every kind of entry, two taps from anywhere.
  */
 const TABS: { href: string; label: string; color: string; icon: ReactNode; match: (p: string) => boolean }[] = [
-  { href: "/", label: "Today", color: "#c25a33", icon: <IconSun size={22} />, match: (p) => p === "/" || p.startsWith("/settings") || p.startsWith("/coach") || p.startsWith("/checkin") || p.startsWith("/sleep") || p.startsWith("/steps") },
+  { href: "/", label: "Today", color: "#c25a33", icon: <IconSun size={22} />, match: (p) => p === "/" || p.startsWith("/settings") || p.startsWith("/coach") || p.startsWith("/checkin") || p.startsWith("/sleep") || p.startsWith("/steps") || p.startsWith("/log") },
   { href: "/train", label: "Train", color: "#2387a6", icon: <IconKettlebell size={22} />, match: (p) => p.startsWith("/train") },
   { href: "/food", label: "Food", color: "#27836b", icon: <IconApple size={22} />, match: (p) => p.startsWith("/food") },
   { href: "/progress", label: "Progress", color: "#5b5f97", icon: <IconTrend size={22} />, match: (p) => p.startsWith("/progress") || p.startsWith("/mind") },
@@ -38,7 +41,14 @@ export function TabBar() {
   useEffect(() => {
     if (!logOpen) return;
     let live = true;
-    getLogDue().then((d) => { if (live) setDue(d); }).catch(() => {});
+    const show = (d: LogDue | null) => { if (live && d) setDue(d); };
+    const fromPhone = () => dueFromPhone().then(show);
+    // With no signal, or with entries still waiting to send, the phone knows better than the server.
+    void load().then(() => {
+      const waiting = getState().items.some((q) => isMeOp(q.op));
+      if (navigator.onLine === false || waiting) return fromPhone();
+      return getLogDue().then(show).catch(fromPhone);
+    });
     return () => { live = false; };
   }, [logOpen]);
   // Focused tasks (a workout, a form) have their own close or back button: no tab bar.
