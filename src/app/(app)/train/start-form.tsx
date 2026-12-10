@@ -11,6 +11,7 @@ import { WarmupLength } from "@/components/warmup-length";
 import { DEFAULT_WARMUP_MIN } from "@/lib/warmup";
 import { Sheet } from "@/components/sheet";
 import { SkipDayButton } from "./skip-day";
+import { PhoneStartForm } from "@/components/phone-start";
 
 const WARMUPS = [
   { v: "stairs", l: "Stairs" },
@@ -60,7 +61,7 @@ export function StartForm({ dayId, dayName, eyebrow, meta, units, lifts, finishe
   const shown = all ? lifts : lifts.slice(0, FOLD);
 
   return (
-    <form action={startSession} style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+    <PhoneStartForm action={startSession} style={{ display: "flex", flexDirection: "column", gap: 20 }}>
       <input type="hidden" name="day_id" value={dayId} />
       <input type="hidden" name="warmup" value={warmup} />
       <input type="hidden" name="warmup_min" value={warmupMin} />
@@ -170,6 +171,6 @@ export function StartForm({ dayId, dayName, eyebrow, meta, units, lifts, finishe
           <button type="button" className="btn" onClick={() => setExtrasOpen(false)}>Done</button>
         </Sheet>
       ) : null}
-    </form>
+    </PhoneStartForm>
   );
 }

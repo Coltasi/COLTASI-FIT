@@ -1,13 +1,12 @@
 "use client";
 
 import { useState, useSyncExternalStore, useTransition } from "react";
-import { useRouter } from "next/navigation";
 import { Sheet } from "@/components/sheet";
 import { CoachMark } from "@/components/ui";
 import { IconBack, IconCheck } from "@/components/icons";
 import { GROUP_LABEL, GROUPS, type Extra, type Group, type GroupStatus, type Nudge } from "@/lib/muscles";
 import { w, unit, type Units } from "@/lib/units";
-import { addExtra, addToFinisher, saveExtraNote, setFocus, skipLift } from "../../actions";
+import { enqueue } from "@/lib/offline/outbox";
 import { WORKOUT_CAP_MIN, minPerSet } from "@/lib/duration";
 import { cols } from "./ab-finisher";
 
@@ -35,9 +34,6 @@ function Dose({ e, units }: { e: Extra; units: Units }) {
 }
 
 const extraMin = (e: Extra) => (e.group === "core" ? 0 : e.sets * minPerSet(e.name));
-/** Core moves join the ab finisher; everything else goes in as a lift at the end. */
-const addIt = (sessionId: string, e: Extra, afterId: string | null) =>
-  e.group === "core" ? addToFinisher(sessionId, e.name, e.sets, e.reps) : addExtra(sessionId, e.name, e.sets, e.reps, afterId);
 
 /** Shown when adding would push the workout past 60 minutes: pick a lift to swap out (it's skipped for today). */
 function SwapPicker({ over, options, busy, onSwap, onAddAnyway, onCancel }: {
@@ -64,21 +60,20 @@ function SwapPicker({ over, options, busy, onSwap, onAddAnyway, onCancel }: {
 }
 
 /** The Coach's one suggestion for this workout, when a group has been light (or is the user's focus). */
-export function CoachNudge({ sessionId, nudge, afterId, units, budget }: { sessionId: string; nudge: Nudge; afterId: string | null; units: Units; budget: Budget }) {
-  const router = useRouter();
+export function CoachNudge({ sessionId, nudge, units, budget, onAdd }: {
+  sessionId: string; nudge: Nudge; units: Units; budget: Budget;
+  /** Adds it to the workout (core moves become the ab finisher), optionally skipping a lift for time. */
+  onAdd: (e: Extra, swapOut?: string) => void;
+}) {
   const key = `nudge-off:${sessionId}`;
   // "Not today" is remembered on this phone for this workout.
   const dismissed = useSyncExternalStore(subscribeStorage, () => { try { return localStorage.getItem(key); } catch { return null; } }, () => null);
   const [hidden, setHidden] = useState(false);
   const [picking, setPicking] = useState(false);
-  const [pending, start] = useTransition();
+  const [pending] = useTransition();
   if (hidden || dismissed === nudge.extra.name) return null;
   const over = budget.minutes + extraMin(nudge.extra);
-  const add = (swapOut?: string) => start(async () => {
-    if (swapOut) await skipLift(swapOut, "time");
-    await addIt(sessionId, nudge.extra, afterId);
-    router.refresh();
-  });
+  const add = (swapOut?: string) => { onAdd(nudge.extra, swapOut); setHidden(true); };
   return (
     <section className="card cream" aria-label="Coach suggestion" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
       <p style={{ margin: 0, display: "flex", alignItems: "center", gap: 8, fontSize: 15, fontWeight: 700, color: "var(--rust)" }}>
@@ -102,8 +97,9 @@ export function CoachNudge({ sessionId, nudge, afterId, units, budget }: { sessi
 }
 
 /** "Want more?" button and its sheet: pick a group, tell the Coach (optional), add extras for today only. */
-export function WantMore({ sessionId, more, afterId, units, budget }: { sessionId: string; more: More; afterId: string | null; units: Units; budget: Budget }) {
-  const router = useRouter();
+export function WantMore({ sessionId, more, units, budget, onAdd }: {
+  sessionId: string; more: More; units: Units; budget: Budget; onAdd: (e: Extra, swapOut?: string) => void;
+}) {
   const [open, setOpen] = useState(false);
   const [group, setGroup] = useState<Group | null>(null);
   const [step, setStep] = useState<"pick" | "list">("pick");
@@ -115,20 +111,19 @@ export function WantMore({ sessionId, more, afterId, units, budget }: { sessionI
   const [gone, setGone] = useState<string[]>([]);
   const [picking, setPicking] = useState<string | null>(null);
   const options = budget.swappable.filter((o) => !gone.includes(o.id));
-  const add = (e: Extra, swapOut?: string) => start(async () => {
+  const add = (e: Extra, swapOut?: string) => {
     const out = swapOut ? options.find((o) => o.id === swapOut) : null;
-    if (out) await skipLift(out.id, "time");
-    await addIt(sessionId, e, afterId);
+    onAdd(e, out?.id);
     setAdded((a) => (e.group === "core" ? [e.name] : [...a, e.name]));
     setMins((m) => m + extraMin(e) - (out?.minutes ?? 0));
     if (out) setGone((g) => [...g, out.id]);
     setPicking(null);
-  });
+  };
   const [pending, start] = useTransition();
 
   const close = () => {
     setOpen(false); setStep("pick"); setGroup(null); setNote("");
-    if (added.length) { setAdded([]); router.refresh(); }
+    if (added.length) setAdded([]);
   };
   const statusOf = (g: Group) => more.status.find((s) => s.group === g);
 
@@ -164,7 +159,7 @@ export function WantMore({ sessionId, more, afterId, units, budget }: { sessionI
               </label>
               <button type="button" className="btn" disabled={!group || pending}
                 onClick={() => start(async () => {
-                  if (note.trim()) await saveExtraNote(sessionId, `${GROUP_LABEL[group!]}: ${note.trim()}`);
+                  if (note.trim()) await enqueue({ a: "extraNote", sessionId, note: `${GROUP_LABEL[group!]}: ${note.trim()}` });
                   setStep("list");
                 })}>
                 Show suggestions
@@ -210,7 +205,7 @@ export function WantMore({ sessionId, more, afterId, units, budget }: { sessionI
                   <span className="cap">For 4 weeks, the Coach suggests a {ONE[group]} move on days that train it</span>
                 </div>
                 <button type="button" role="switch" aria-checked={focus === group} aria-label={`Keep ${GROUP_LABEL[group].toLowerCase()} as a focus`} disabled={pending}
-                  onClick={() => { const next = focus === group ? null : group; setFocusOn(next); start(async () => { await setFocus(next); }); }}
+                  onClick={() => { const next = focus === group ? null : group; setFocusOn(next); void enqueue({ a: "focus", group: next }); }}
                   style={{ width: 52, height: 32, borderRadius: 16, border: 0, background: focus === group ? "var(--kingfisher)" : "var(--line-strong)", position: "relative", flexShrink: 0, cursor: "pointer" }}>
                   <span style={{ position: "absolute", top: 4, left: focus === group ? 24 : 4, width: 24, height: 24, borderRadius: 12, background: "#fff", transition: "left 150ms" }} />
                 </button>

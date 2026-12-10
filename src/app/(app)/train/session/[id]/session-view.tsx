@@ -16,7 +16,12 @@ import type { Candidate, LastTime } from "@/lib/data";
 import { exerciseKey } from "@/lib/exercise-match";
 import { lastLine, searchCandidates } from "@/components/exercise-search";
 import { DragList } from "./drag-list";
-import { addLifts, addOwed, addSet, cancelEdit, dropOwed, finishSession, moveExerciseAfter, saveSet, saveSetEffort, setExtra, setWarmup, setWarmupMin, skipLift, swapLift } from "../../actions";
+import { cancelEdit, finishSession } from "../../actions";
+import { enqueue, flushFor, uuid } from "@/lib/offline/outbox";
+import { useSync } from "@/lib/offline/use-sync";
+import type { NewLift } from "@/lib/offline/types";
+import { AB_FINISHER_NAME, type AbMove } from "@/lib/finisher";
+import type { Extra } from "@/lib/muscles";
 import { WarmupLength } from "@/components/warmup-length";
 import { CheckInCard } from "./check-in-card";
 import { WorkoutOptions } from "./workout-options";
@@ -126,6 +131,11 @@ export function SessionView({ session, exercises: initial, candidates, owed: ini
   const [openId, setOpenId] = useState<string | null>(() =>
     (initialOpen && initial.some((e) => e.id === initialOpen) ? initialOpen : null) ?? initial.find((e) => !isDone(e))?.id ?? null);
   const [owed, setOwed] = useState(initialOwed);
+  // The ab finisher lives here so a core move added from Want more shows straight away.
+  const [fin, setFin] = useState<{ on: boolean; moves: AbMove[] }>({ on: session.finisher, moves: session.finisher_moves ?? [] });
+  const sync = useSync();
+  const unsynced = sync.items.some((q) => "sessionId" in q.op && q.op.sessionId === session.id);
+  const [finishNote, setFinishNote] = useState<string | null>(null);
   // Opening a workout starts at the top, not wherever the last page was scrolled to.
   useEffect(() => { window.scrollTo(0, 0); }, [session.id]);
   // When a different lift opens, bring its card's top into view (rows above it can shift the page).
@@ -164,21 +174,64 @@ export function SessionView({ session, exercises: initial, candidates, owed: ini
       else setOpenId(ex.id);
       return next;
     });
-    start(() => skipLift(ex.id, reason));
+    void enqueue({ a: "skip", sessionId: session.id, seId: ex.id, reason });
+  }
+
+  /** A lift picked by name (Add exercise, swap, owed, Want more), with ids made on the phone. */
+  function newLift(name: string, opts: { sets?: number; reps?: string | null; added?: boolean; oneOff?: boolean } = {}): NewLift {
+    const c = candidates.find((x) => exerciseKey(x.name) === exerciseKey(name));
+    const reps = (c?.last?.sets ?? []).map((z) => z.reps).filter((r): r is number => r != null);
+    const lo = reps.length ? Math.min(...reps) : null, hi = reps.length ? Math.max(...reps) : null;
+    const targetSets = opts.sets != null ? Math.min(6, Math.max(1, Math.round(opts.sets) || 3)) : Math.min(10, Math.max(3, reps.length));
+    const repRange = opts.reps !== undefined ? (opts.reps || null) : lo == null ? "8–12" : lo === hi ? String(lo) : `${lo}–${hi}`;
+    return {
+      seId: uuid(), exerciseId: c?.id ?? null, name: c?.name ?? name.trim().replace(/\s+/g, " ").slice(0, 80),
+      targetSets, repRange, added: !!opts.added, oneOff: !!opts.oneOff,
+      setIds: Array.from({ length: targetSets }, () => uuid()), last: c?.last ?? null,
+    };
+  }
+  const asView = (l: NewLift): SEx => ({
+    id: l.seId, exerciseId: l.exerciseId ?? "", name: l.name, plan: `${l.targetSets} × ${l.repRange ?? "?"}`, subFor: null, skipped: null, skill: false,
+    added: !!l.added || !!l.oneOff, last: l.last ?? null, coach: null,
+    sets: l.setIds.map((id, k) => ({ id, set_no: k + 1, weight_kg: null, reps: null, done: false, effort: null })),
+  });
+  /** Puts new lifts in (replacing one, or after one, or at the end) and queues the change. */
+  function placeLifts(lifts: NewLift[], o: { replace?: string | null; afterId?: string | null; owedId?: string | null } = {}) {
+    if (!lifts.length) return;
+    const views = lifts.map(asView);
+    const base = exs.filter((e) => e.id !== o.replace);
+    let at = o.replace ? exs.findIndex((e) => e.id === o.replace) : o.afterId ? base.findIndex((e) => e.id === o.afterId) + 1 : base.length;
+    if (at < 0 || at > base.length) at = base.length;
+    const next = [...base.slice(0, at), ...views, ...base.slice(at)];
+    setExs(next);
+    setOpenId(views[0].id);
+    void enqueue({ a: "lifts", sessionId: session.id, lifts, replace: o.replace ?? null, owedId: o.owedId ?? null, order: next.map((e) => e.id) });
+  }
+  /** Want more / the Coach's nudge: core moves become today's ab finisher, anything else a lift for today only. */
+  function addExtraLocal(e: Extra, swapOut?: string) {
+    if (swapOut) {
+      setExs((prev) => prev.map((x) => (x.id === swapOut ? { ...x, skipped: "time" } : x)));
+      void enqueue({ a: "skip", sessionId: session.id, seId: swapOut, reason: "time" });
+    }
+    if (e.group === "core") {
+      const moves: AbMove[] = [{ name: e.name, dose: (e.reps ?? "").slice(0, 40), sets: e.sets, done: false }];
+      if (fin.on && fin.moves.length === 1 && fin.moves[0].name.toLowerCase() === e.name.toLowerCase()) return;
+      setFin({ on: true, moves });
+      setExtras((x) => ({ ...x, finisher_done: false }));
+      void enqueue({ a: "finisher", sessionId: session.id, finisher: { name: AB_FINISHER_NAME, moves } });
+      return;
+    }
+    placeLifts([newLift(e.name, { sets: e.sets, reps: (e.reps ?? "").slice(0, 20), oneOff: true })]);
   }
 
   function takeOwed(o: Owed) {
     setOwed((p) => p.filter((x) => x.id !== o.id));
-    start(async () => {
-      const newId = await addOwed(session.id, o.id);
-      router.replace(newId ? `/train/session/${session.id}?open=${newId}` : `/train/session/${session.id}`, { scroll: false });
-      router.refresh();
-    });
+    placeLifts([newLift(o.name, { oneOff: true })], { owedId: o.id });
   }
 
   function leaveOwed(o: Owed) {
     setOwed((p) => p.filter((x) => x.id !== o.id));
-    start(() => dropOwed(o.id));
+    void enqueue({ a: "dropOwed", owedId: o.id });
   }
   const label = session.kind === "custom" ? "Custom" : session.kind === "kettlebell" ? "Kettlebell" : "The Split";
 
@@ -203,18 +256,18 @@ export function SessionView({ session, exercises: initial, candidates, owed: ini
   function toggleExtra(field: keyof typeof extras) {
     const v = !extras[field];
     setExtras({ ...extras, [field]: v });
-    start(() => setExtra(session.id, field, v));
+    void enqueue({ a: "extra", sessionId: session.id, field, value: v });
   }
 
   function applySheet(names: string[]) {
     const s = sheet;
     if (!s || !names.length) { setSheet(null); return; }
-    start(async () => {
-      const newId = s.mode === "swap" && s.ex ? await swapLift(session.id, s.ex.id, names) : await addLifts(session.id, names);
-      setSheet(null);
-      router.replace(newId ? `/train/session/${session.id}?open=${newId}` : `/train/session/${session.id}`, { scroll: false });
-      router.refresh();
-    });
+    setSheet(null);
+    const picks = [...new Set(names.map((x) => x.trim()).filter(Boolean))].slice(0, 8).map((n) => newLift(n, { added: s.mode === "add" && session.kind === "split" }));
+    if (s.mode === "swap" && s.ex) {
+      if (s.ex.sets.some((z) => z.done)) return; // logged lifts are locked
+      placeLifts(picks, { replace: s.ex.id });
+    } else placeLifts(picks);
   }
 
   // Ramp-up is its own block in the workout: you pick which lift it's for (not logged, not counted).
@@ -262,10 +315,11 @@ export function SessionView({ session, exercises: initial, candidates, owed: ini
     setExs(next);
     const i = next.findIndex((e) => e.id === moved);
     const prev = i > 0 ? next[i - 1].id : null;
-    if (prev) start(async () => { await moveExerciseAfter(session.id, moved, prev); router.refresh(); });
+    if (prev) void enqueue({ a: "order", sessionId: session.id, order: next.map((e) => e.id) });
   };
-  if (session.finisher) bottom.push(
-    <AbFinisher key={`finisher-${(session.finisher_moves ?? []).map((m) => m.name).join("|")}`} sessionId={session.id} initial={session.finisher_moves ?? []} pool={abPool} skip={abSkip} onDone={(d) => setExtras((x) => ({ ...x, finisher_done: d }))} />,
+  if (fin.on) bottom.push(
+    <AbFinisher key={`finisher-${fin.moves.map((m) => m.name).join("|")}`} sessionId={session.id} initial={fin.moves} pool={abPool} skip={abSkip}
+      onDone={(d) => setExtras((x) => ({ ...x, finisher_done: d }))} onChange={(moves) => setFin({ on: true, moves })} />,
   );
   if (session.cooldown) bottom.push(
     <Row key="cooldown" done={extras.cooldown_done} muted={extras.cooldown_done} dashed name="Cool-down · 5 min" sub="Stretch and breathing" onClick={() => toggleExtra("cooldown_done")} />,
@@ -281,7 +335,8 @@ export function SessionView({ session, exercises: initial, candidates, owed: ini
         </div>
         <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
           <WorkoutOptions sessionId={session.id} editing={editing} />
-          <Link prefetch={false} href={`/train/session/${session.id}/edit`} className="btn2" style={{ marginTop: 6 }}>Edit</Link>
+          {/* The Edit screen works from the server's copy, so it waits until this workout is synced. */}
+          {unsynced || !sync.online ? null : <Link prefetch={false} href={`/train/session/${session.id}/edit`} className="btn2" style={{ marginTop: 6 }}>Edit</Link>}
         </div>
       </div>
 
@@ -321,7 +376,7 @@ export function SessionView({ session, exercises: initial, candidates, owed: ini
         </div>
       ) : null}
 
-      {more?.nudge && !editing ? <CoachNudge sessionId={session.id} nudge={more.nudge} afterId={null} units={units} budget={budget} /> : null}
+      {more?.nudge && !editing ? <CoachNudge sessionId={session.id} nudge={more.nudge} units={units} budget={budget} onAdd={addExtraLocal} /> : null}
 
       {top.length ? <div className="card clip">{top}</div> : null}
 
@@ -331,11 +386,13 @@ export function SessionView({ session, exercises: initial, candidates, owed: ini
         <div ref={cardRef} style={{ scrollMarginTop: 12 }}>
         <ExerciseCard key={open.id} ex={open.ex} units={units} sessionId={session.id}
           role={roles.get(open.ex.id) ?? null} lastHeavyName={lastHeavyName}
-          onMoveAfter={lastHeavyId ? () => start(async () => {
-            await moveExerciseAfter(session.id, open.ex.id, lastHeavyId);
-            setOpenId(exs.find((e) => !isDone(e) && e.id !== open.ex.id)?.id ?? null);
-            router.refresh();
-          }) : undefined}
+          onMoveAfter={lastHeavyId ? () => {
+            const rest = exs.filter((e) => e.id !== open.ex.id);
+            const next = [...rest.slice(0, rest.findIndex((e) => e.id === lastHeavyId) + 1), open.ex, ...rest.slice(rest.findIndex((e) => e.id === lastHeavyId) + 1)];
+            setExs(next);
+            setOpenId(next.find((e) => !isDone(e) && e.id !== open.ex.id)?.id ?? null);
+            void enqueue({ a: "order", sessionId: session.id, order: next.map((e) => e.id) });
+          } : undefined}
           onSwap={() => setSheet({ mode: "swap", ex: open.ex })}
           onSkip={() => (open.ex.skill ? skip(open.ex, "time") : setSkipFor(open.ex))}
           onPatch={patchSet}
@@ -369,22 +426,43 @@ export function SessionView({ session, exercises: initial, candidates, owed: ini
         <span style={{ width: 28, height: 28, borderRadius: "50%", background: "var(--tint-ember)", color: "var(--rust)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><IconPlus /></span>
         <span><span className="ln" style={{ display: "block" }}>Add exercise</span><span className="cap">{session.kind === "split" && !editing ? "Kept for next time" : "Add a lift to this session"}</span></span>
       </button>
-      {more && !editing ? <WantMore sessionId={session.id} more={more} afterId={null} units={units} budget={budget} /> : null}
+      {more && !editing ? <WantMore sessionId={session.id} more={more} units={units} budget={budget} onAdd={addExtraLocal} /> : null}
       </div>
       {session.kind === "custom" ? <p className="cap">Saves to History and Lifting Progress like any other session.</p> : null}
 
       <CheckInCard formId="finish-form" initial={editing ? checkIn : undefined} />
 
-      <form id="finish-form" action={finishSession.bind(null, session.id)}>
-        {editing ? (
+      {editing ? (
+        <form id="finish-form" onSubmit={(ev) => {
+          // Editing a finished workout saves on the server, so every change has to be there first.
+          ev.preventDefault();
+          const fd = new FormData(ev.currentTarget);
+          const cancel = (ev.nativeEvent as SubmitEvent).submitter?.getAttribute("data-cancel") === "1";
+          start(async () => {
+            if (!(await flushFor(session.id))) { setFinishNote("Saving edits needs signal. Your changes are safe on this phone; try again once you're connected."); return; }
+            if (cancel) await cancelEdit(session.id);
+            else await finishSession(session.id, fd);
+          });
+        }}>
           <div style={{ display: "flex", gap: 8 }}>
-            <button className="ghost" type="submit" formAction={cancelEdit.bind(null, session.id)} disabled={pending} style={{ flex: 1 }}>Cancel</button>
+            <button className="ghost" type="submit" data-cancel="1" disabled={pending} style={{ flex: 1 }}>Cancel</button>
             <button className="btn" type="submit" disabled={pending} style={{ flex: 2 }}>Save changes</button>
           </div>
-        ) : (
+        </form>
+      ) : (
+        <form id="finish-form" onSubmit={(ev) => {
+          ev.preventDefault();
+          const fd = new FormData(ev.currentTarget);
+          const s = (k: string) => { const v = String(fd.get(k) ?? "").trim(); return v || null; };
+          start(async () => {
+            await enqueue({ a: "finish", sessionId: session.id, feel: s("feel"), pains: fd.getAll("pain").map(String), notes: s("notes"), effort: s("effort"), at: new Date().toISOString() });
+            router.push("/train?finished=1");
+          });
+        }}>
           <div><button className="btn" type="submit" disabled={pending}>Finish workout</button></div>
-        )}
-      </form>
+        </form>
+      )}
+      {finishNote ? <p style={{ margin: 0, fontSize: 16, fontWeight: 600, color: "var(--rust)" }}>{finishNote}</p> : null}
 
       {sheet ? (
         <PickSheet
@@ -414,13 +492,13 @@ export function SessionView({ session, exercises: initial, candidates, owed: ini
 
       {warmSheet ? (
         <Sheet title={`Warm-up · ${warmMin} min`} onClose={() => setWarmSheet(false)}>
-          <WarmupLength value={warmMin} onChange={(m) => { setWarmMin(m); start(() => setWarmupMin(session.id, m)); }} />
+          <WarmupLength value={warmMin} onChange={(m) => { setWarmMin(m); void enqueue({ a: "warmupMin", sessionId: session.id, min: m }); }} />
           <div className="card flat clip">
             {WARMUP_KEYS.map((k) => {
               const on = warmup === k;
               return (
                 <button key={k} type="button" className="row" aria-pressed={on}
-                  onClick={() => { setWarm(k); setWarmSheet(false); start(() => setWarmup(session.id, k)); }}
+                  onClick={() => { setWarm(k); setWarmSheet(false); void enqueue({ a: "warmup", sessionId: session.id, warmup: k }); }}
                   style={{ ...rowBtn, background: on ? "var(--tint-ember-soft)" : "transparent" }}>
                   <Ring on={on} />
                   <span className="ln" style={{ flexGrow: 1 }}>{WARMUP_LABEL[k]}</span>
@@ -666,7 +744,7 @@ function ExerciseCard({ ex, units, sessionId, role, lastHeavyName, onMoveAfter, 
   const [vals, setVals] = useState<Record<string, { w: string; r: string }>>(() =>
     Object.fromEntries(ex.sets.map((s) => [s.id, { w: s.weight_kg == null ? "" : w(s.weight_kg, units), r: s.reps == null ? "" : String(s.reps) }])),
   );
-  const [, start] = useTransition();
+  const { pendingSets } = useSync();
   const [flash, setFlash] = useState<string | null>(null);
   const current = ex.sets.find((s) => !s.done)?.id;
   /** Primers (and skill blocks) aren't meant to be hard, so they get a plain tick. */
@@ -697,12 +775,12 @@ function ExerciseCard({ ex, units, sessionId, role, lastHeavyName, onMoveAfter, 
     if (done) setVals({ ...vals, [s.id]: { w: wStr, r: rStr } });
     if (done && beat(kg, reps, lastFor(s), units)) { setFlash(s.id); setTimeout(() => setFlash((f) => (f === s.id ? null : f)), 1400); }
     onPatch(ex.id, s.id, { done, weight_kg: kg, reps, ...(done ? {} : { effort: null }) });
-    start(() => saveSet(s.id, kg, reps, done));
+    void enqueue({ a: "set", sessionId, setId: s.id, kg, reps, done, at: new Date().toISOString() });
   }
 
   function rate(s: SSet, effort: SetEffort | null) {
     onPatch(ex.id, s.id, { effort });
-    start(() => saveSetEffort(s.id, effort));
+    void enqueue({ a: "effort", sessionId, setId: s.id, effort });
   }
 
   const fld = (active: boolean, done: boolean): CSSProperties => ({
@@ -775,11 +853,12 @@ function ExerciseCard({ ex, units, sessionId, role, lastHeavyName, onMoveAfter, 
                   onChange={(e) => setVals({ ...vals, [s.id]: { ...v, r: e.target.value.replace(/\D/g, "") } })} />
               </label>
               {rates ? (
-                <EffortTick set={s} onPress={onPress} onUntick={() => toggle(s)}
+                <EffortTick set={s} queued={pendingSets.has(s.id)} onPress={onPress} onUntick={() => toggle(s)}
                   onTap={() => (s.done ? rate(s, NEXT_EFFORT[s.effort ?? "none"]) : toggle(s))} />
               ) : (
-                <button type="button" className={`chk${s.done ? " on" : ""}`} aria-pressed={s.done} aria-label={`Set ${s.set_no} done`} onClick={() => toggle(s)}>
+                <button type="button" className={`chk${s.done ? " on" : ""}`} aria-pressed={s.done} aria-label={`Set ${s.set_no} done${pendingSets.has(s.id) ? ", waiting to sync" : ""}`} onClick={() => toggle(s)} style={{ position: "relative" }}>
                   {s.done ? <IconCheck size={18} /> : null}
+                  {pendingSets.has(s.id) ? <QueuedBadge /> : null}
                 </button>
               )}
               {rates && s.done && s.effort ? (
@@ -811,7 +890,12 @@ function ExerciseCard({ ex, units, sessionId, role, lastHeavyName, onMoveAfter, 
         </div>
       ) : null}
       <button type="button" className="btn2" style={{ marginTop: 12, width: "100%" }}
-        onClick={() => start(async () => { const s = await addSet(ex.id); onAddSet({ ...s, weight_kg: null, reps: null, done: false }); setVals((p) => ({ ...p, [s.id]: { w: "", r: "" } })); })}>
+        onClick={() => {
+          const s = { id: uuid(), set_no: Math.max(0, ...ex.sets.map((z) => z.set_no)) + 1 };
+          onAddSet({ ...s, weight_kg: null, reps: null, done: false });
+          setVals((p) => ({ ...p, [s.id]: { w: "", r: "" } }));
+          void enqueue({ a: "addSet", sessionId, seId: ex.id, setId: s.id, setNo: s.set_no });
+        }}>
         + Add set
       </button>
     </div>
@@ -828,7 +912,19 @@ const EFFORT_LOOK: Record<SetEffort, { style: CSSProperties; word: string; icon:
 const LONG_PRESS_MS = 500;
 
 /** Set tick that also rates effort: tap cycles, a long press un-ticks. */
-function EffortTick({ set: s, onTap, onUntick, onPress }: { set: SSet; onTap: () => void; onUntick: () => void; onPress: () => void }) {
+/** Small blue cloud on a set's tick: this set is saved on the phone and not on the server yet. */
+function QueuedBadge() {
+  return (
+    <span aria-hidden="true" style={{
+      position: "absolute", right: -7, top: -7, width: 24, height: 24, borderRadius: 12, background: "var(--kingfisher)", border: "2px solid var(--surface)",
+      display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", pointerEvents: "none",
+    }}>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M7 18a4.6 4.4 0 0 1 0-9 5 4.5 0 0 1 11 2h1a3.5 3.5 0 0 1 0 7h-1" /><path d="M9 15l3-3 3 3" /><path d="M12 12v9" /></svg>
+    </span>
+  );
+}
+
+function EffortTick({ set: s, queued, onTap, onUntick, onPress }: { set: SSet; queued?: boolean; onTap: () => void; onUntick: () => void; onPress: () => void }) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const from = useRef({ x: 0, y: 0 });
   const held = useRef(false);
@@ -837,11 +933,11 @@ function EffortTick({ set: s, onTap, onUntick, onPress }: { set: SSet; onTap: ()
 
   const look = s.done && s.effort ? EFFORT_LOOK[s.effort] : null;
   const next = s.done ? NEXT_EFFORT[s.effort ?? "none"] : null;
-  const label = !s.done ? `Set ${s.set_no} not done. Tap for done`
-    : `Set ${s.set_no} ${s.effort ?? "done"}. Tap ${next ? `for ${next}` : "to clear the rating"}, hold to untick`;
+  const label = (!s.done ? `Set ${s.set_no} not done. Tap for done`
+    : `Set ${s.set_no} ${s.effort ?? "done"}. Tap ${next ? `for ${next}` : "to clear the rating"}, hold to untick`) + (queued ? ". Waiting to sync" : "");
   return (
     <button type="button" className={`chk${s.done ? " on" : ""}`} aria-label={label}
-      style={{ ...look?.style, touchAction: "manipulation", userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none" }}
+      style={{ ...look?.style, position: "relative", touchAction: "manipulation", userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none" }}
       onPointerDown={(e) => {
         stop();
         held.current = false;
@@ -860,6 +956,7 @@ function EffortTick({ set: s, onTap, onUntick, onPress }: { set: SSet; onTap: ()
         onTap();
       }}>
       {look ? look.icon : s.done ? <IconCheck size={18} /> : null}
+      {queued ? <QueuedBadge /> : null}
     </button>
   );
 }

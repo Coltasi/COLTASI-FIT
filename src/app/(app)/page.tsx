@@ -12,6 +12,7 @@ import { isWeighDay } from "@/lib/weigh";
 
 type CalSession = { id: string; date: string; kind: string; title: string };
 import { startSession } from "./train/actions";
+import { PhoneStartForm } from "@/components/phone-start";
 import { getOwed, owedFor, SKIP_LABEL } from "@/lib/owed";
 import type { Num, NightRow } from "@/lib/rows";
 import { daysBetween } from "@/lib/dates";
@@ -179,11 +180,11 @@ export default async function OverviewPage() {
   ) : doneToday ? (
     <Link prefetch={false} href={`/train/session/${doneToday[doneToday.length - 1].id}`} className="btn" style={{ height: 48, width: "auto", flexShrink: 0, padding: "0 18px", boxShadow: "none", background: "rgba(255,255,255,.16)" }}>Review</Link>
   ) : day ? (
-    <form action={startSession} style={{ flexShrink: 0 }}>
+    <PhoneStartForm action={startSession} style={{ flexShrink: 0 }}>
       <input type="hidden" name="day_id" value={day.id} />
       <input type="hidden" name="quick" value="1" />
       <button type="submit" className="btn" style={{ height: 48, width: "auto", padding: "0 20px", boxShadow: "none" }}>Start</button>
-    </form>
+    </PhoneStartForm>
   ) : null;
 
   return (

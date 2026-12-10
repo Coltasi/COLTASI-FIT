@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { IconCheck, IconMinus, IconPlus } from "@/components/icons";
 import { AB_FINISHER_NAME, clampSets, pickSurprise, type AbMove, type AbPick } from "@/lib/finisher";
-import { addFinisherMove, setSessionFinisher } from "../../actions";
+import { enqueue } from "@/lib/offline/outbox";
 
 /** Sets is narrow, the last column (a date) widest, so MM-DD-YYYY never wraps. */
 export const cols = (n: number) => (n === 3 ? "minmax(0, 0.6fr) minmax(0, 1fr) minmax(0, 1.2fr)" : "minmax(0, 0.6fr) minmax(0, 1.6fr)");
@@ -13,8 +13,10 @@ const mdy = (iso: string) => `${iso.slice(5, 7)}-${iso.slice(8, 10)}-${iso.slice
  * One ab finisher per workout, picked for you: never what you did last workout, favouring what you
  * haven't done for longest. Don't like it? Tap the button again for a different one.
  */
-export function AbFinisher({ sessionId, initial, pool, skip, onDone }: {
+export function AbFinisher({ sessionId, initial, pool, skip, onDone, onChange }: {
   sessionId: string; initial: AbMove[]; pool: AbPick[]; skip: string[]; onDone: (done: boolean) => void;
+  /** Tells the workout screen the move changed, so its saved copy stays right. */
+  onChange?: (moves: AbMove[]) => void;
 }) {
   const first = initial[0] ? { ...initial[0], sets: clampSets(initial[0].sets) } : null;
   const [move, setMove] = useState<AbMove | null>(first);
@@ -22,16 +24,16 @@ export function AbFinisher({ sessionId, initial, pool, skip, onDone }: {
   const [seen, setSeen] = useState<string[]>(first ? [first.name] : []);
   const [editing, setEditing] = useState(false);
   const [typing, setTyping] = useState<string | null>(null);
-  const [, start] = useTransition();
   const lastDone = (name: string) => pool.find((p) => p.name.toLowerCase() === name.toLowerCase())?.lastDone ?? null;
 
   function save(next: AbMove | null, keepName?: string) {
     setMove(next);
     onDone(!!next?.done);
-    start(async () => {
-      await setSessionFinisher(sessionId, { name: AB_FINISHER_NAME, moves: next ? [next] : [] });
-      if (keepName) await addFinisherMove(keepName);
-    });
+    const moves = next ? [next] : [];
+    void enqueue({ a: "finisher", sessionId, finisher: { name: AB_FINISHER_NAME, moves } });
+    if (keepName) void enqueue({ a: "finisherMove", name: keepName });
+    // Only the name changing remounts this card; ticks and sets don't need to.
+    if ((next?.name ?? "") !== (move?.name ?? "")) onChange?.(moves);
   }
 
   function pick() {

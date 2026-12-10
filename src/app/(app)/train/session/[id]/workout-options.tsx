@@ -1,8 +1,10 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { enqueue } from "@/lib/offline/outbox";
 import { Sheet } from "@/components/sheet";
-import { cancelEdit, deleteEditedSession, discardSession, restartSession, switchWorkout } from "../../actions";
+import { cancelEdit, deleteEditedSession } from "../../actions";
 
 type Choice = "restart" | "switch" | "discard" | "undo" | "delete";
 
@@ -23,16 +25,18 @@ export function WorkoutOptions({ sessionId, editing = false, label = "Options" }
   const [open, setOpen] = useState(false);
   const [pick, setPick] = useState<Choice | null>(null);
   const [pending, start] = useTransition();
+  const router = useRouter();
   const close = () => { setOpen(false); setPick(null); };
   const chosen = list.find((c) => c.key === pick);
 
   function go(c: Choice) {
     start(async () => {
-      if (c === "restart") await restartSession(sessionId);
-      else if (c === "switch") await switchWorkout(sessionId);
+      // In-progress choices work with no signal: saved on the phone, sent when there's signal.
+      if (c === "restart") { await enqueue({ a: "restart", sessionId }); window.location.reload(); }
+      else if (c === "switch") { await enqueue({ a: "discard", sessionId }); router.push("/train/choose"); }
       else if (c === "undo") await cancelEdit(sessionId);
       else if (c === "delete") await deleteEditedSession(sessionId);
-      else await discardSession(sessionId);
+      else { await enqueue({ a: "discard", sessionId }); router.push("/train"); }
     });
   }
 

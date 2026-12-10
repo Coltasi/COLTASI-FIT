@@ -4,6 +4,7 @@ import { getContext, getProgram, getWeekState } from "@/lib/data";
 import { fmtDow, fmtShort } from "@/lib/dates";
 import { startCustom } from "../actions";
 import { CustomButton } from "./custom-button";
+import { PhoneStartForm } from "@/components/phone-start";
 
 export default async function ChoosePage() {
   const { supabase, today } = await getContext();
@@ -52,9 +53,9 @@ export default async function ChoosePage() {
         </div>
         {program.filter((d) => d.program === "holiday").map((d) => <Row key={d.id} d={d} />)}
       </div>
-      <form action={startCustom}>
+      <PhoneStartForm action={startCustom}>
         <CustomButton />
-      </form>
+      </PhoneStartForm>
     </main>
   );
 }

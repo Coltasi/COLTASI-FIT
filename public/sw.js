@@ -27,14 +27,20 @@
 //   cached; when one fails offline, Next.js falls back to a full page load,
 //   which this worker then serves from the page cache.
 //
+// - An open workout (/train/session/<id>) is never served from the page cache: an old copy would
+//   hide sets logged since. With no signal (or a connection that hangs), the worker sends you to
+//   /train/live?id=<id> instead, which draws the workout from the copy the app keeps on the phone
+//   (IndexedDB, with every set logged offline). Changes made offline are sent by the app itself
+//   (the offline outbox, POST /api/sync), not by this worker.
+//
 // Bump CACHE_VERSION whenever this file's caching behavior changes, so old
 // caches get cleaned up on activate.
-const CACHE_VERSION = "v9";
+const CACHE_VERSION = "v10";
 const STATIC_CACHE = `coltasi-static-${CACHE_VERSION}`;
 const PAGE_CACHE = `coltasi-pages-${CACHE_VERSION}`;
 const OFFLINE_URL = "/offline.html";
 const NAV_TIMEOUT_MS = 6000;
-const FAST_PATHS = ["/", "/train", "/train/history", "/progress", "/progress/lifting", "/coach", "/food"];
+const FAST_PATHS = ["/", "/train", "/train/live", "/train/history", "/progress", "/progress/lifting", "/coach", "/food"];
 // Windows that were shown a saved copy and should refresh once they're up.
 const staleClients = new Set();
 // When a saved copy is from an older release, the app reloads to pick up the new one. If the
@@ -42,7 +48,7 @@ const staleClients = new Set();
 // so a saved copy from an old release can never cause a reload loop.
 const RELOAD_GUARD_MS = 30000;
 const lastStale = new Map();
-const WARM_PATHS = ["/", "/train", "/train/choose", "/train/history", "/progress", "/progress/lifting", "/coach", "/sleep", "/settings"];
+const WARM_PATHS = ["/", "/train", "/train/live", "/train/choose", "/train/history", "/progress", "/progress/lifting", "/coach", "/sleep", "/settings"];
 const WARM_MIN_INTERVAL_MS = 6 * 60 * 60 * 1000;
 // Last-warm time, kept in STATIC_CACHE because the worker's memory is lost
 // whenever Android stops it.
@@ -104,8 +110,13 @@ function isCacheablePage(response) {
   return type.includes("text/html");
 }
 
+// An open workout's page: /train/session/<id> (not its edit screens).
+const LIVE_SESSION = /^\/train\/session\/([0-9a-f-]{36})\/?$/i;
+const LIVE_TIMEOUT_MS = 8000;
+
 async function cachePage(url, response) {
   const path = new URL(url).pathname;
+  if (path.startsWith("/train/session/")) return;
   if (path.startsWith("/login") || path.startsWith("/signup") || path.startsWith("/auth")) return;
   const cache = await caches.open(PAGE_CACHE);
   await cache.put(pageKey(url), response);
@@ -187,6 +198,21 @@ async function networkFirstNavigation(event) {
   }
 }
 
+// The workout page with signal; the phone's copy of the workout (/train/live) without it.
+async function liveSessionNavigation(event, id) {
+  const fallback = () => Response.redirect(new URL(`/train/live?id=${id}`, self.location.origin).href, 302);
+  const network = fetch(event.request);
+  const timeout = new Promise((resolve) => setTimeout(() => resolve(null), LIVE_TIMEOUT_MS));
+  try {
+    const res = await Promise.race([network, timeout]);
+    if (res) return res;
+    network.catch(() => {});
+    return fallback();
+  } catch {
+    return fallback();
+  }
+}
+
 // Fetch the main screens plus the JS/CSS they reference, so they open offline.
 async function warm() {
   const now = Date.now();
@@ -246,6 +272,11 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
 
   if (request.mode === "navigate") {
+    const live = url.pathname.match(LIVE_SESSION);
+    if (live) {
+      event.respondWith(liveSessionNavigation(event, live[1]));
+      return;
+    }
     event.respondWith(isFastPath(request.url) ? staleWhileRevalidateNavigation(event) : networkFirstNavigation(event));
     return;
   }

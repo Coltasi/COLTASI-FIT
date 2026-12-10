@@ -149,13 +149,13 @@ export async function getLastTimes(supabase: Supa, exerciseIds: string[], exclud
   return out;
 }
 
-export type Candidate = { name: string; last: LastTime | null };
+export type Candidate = { name: string; last: LastTime | null; /** Exercise id (the group's main row). Lets the offline workout add a lift without a lookup. */ id?: string };
 
 /** Every lift you can add: one entry per exercise (synonyms merged), with your latest history of it. */
 export async function getCandidates(supabase: Supa, excludeSessionId?: string): Promise<Candidate[]> {
   const { groups } = groupExercises(await getExerciseRows(supabase));
   const last = await getLastTimes(supabase, groups.map((g) => g.rep.id), excludeSessionId);
-  return groups.map((g) => ({ name: g.rep.name, last: last.get(g.rep.id) ?? null }));
+  return groups.map((g) => ({ name: g.rep.name, last: last.get(g.rep.id) ?? null, id: g.rep.id }));
 }
 
 export type WeekState = {
