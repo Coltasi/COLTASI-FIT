@@ -1,14 +1,26 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { IconGlass, IconCamera, IconImage, IconPen, IconSearch, IconX } from "@/components/icons";
-import { deleteSaved, estimateFood, logFood, logSaved } from "../actions";
+import { estimateFood } from "../actions";
+import { enqueue, flushFood, uuid } from "@/lib/offline/outbox";
+import { refreshFood, useFoodKit } from "@/lib/offline/food";
+import { holdPhoto } from "@/lib/offline/food-photos";
+import { useSync } from "@/lib/offline/use-sync";
+import type { SavedFood } from "@/lib/offline/food-state";
+import type { FoodEntry } from "@/lib/offline/types";
+import { numbersProblem } from "@/lib/food-shared";
+import { HeldPhotos } from "../held-photos";
 import { Portion, type Draft, draftLabel, draftAmount, labelKey } from "./portion";
 import { portionText, scale, type Label } from "@/lib/portion";
 
-export type Saved = { id: string; name: string; label: Label; lastAmount: number | null };
+export type Saved = SavedFood;
+
+/** A photo read that takes longer than this is treated as no signal. */
+const READ_TIMEOUT_MS = 30_000;
+const withTimeout = <T,>(p: Promise<T>) => Promise.race([p, new Promise<never>((_, no) => setTimeout(() => no(new Error("timeout")), READ_TIMEOUT_MS))]);
 const str = (n: number | null | undefined) => (n == null ? "" : String(n));
 const blank: Draft = { name: "", kcal: "", protein: "", carbs: "", fat: "", per: "100g", packG: "", amount: "", source: "manual" };
 
@@ -23,8 +35,16 @@ async function shrinkToDataUrl(file: File, max = 1024): Promise<string> {
   return c.toDataURL("image/jpeg", 0.8);
 }
 
-export function AddFood({ day, back, saved }: { day: string; back: string; saved: Saved[] }) {
+/** `onDone`: set by the on-phone screen, which closes this itself instead of going to another page. */
+export function AddFood({ day, back, saved: fromServer, onDone }: { day: string; back: string; saved: Saved[]; onDone?: () => void }) {
   const router = useRouter();
+  // The phone's list includes anything saved or removed with no signal.
+  const kit = useFoodKit();
+  const saved = kit?.saved ?? fromServer;
+  const { online } = useSync();
+  useEffect(() => { void refreshFood(); }, []);
+  // A photo taken with no signal, waiting for its grams.
+  const [held, setHeld] = useState<{ photo: string; grams: string; name: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [photo, setPhoto] = useState<string | null>(null);
@@ -43,7 +63,6 @@ export function AddFood({ day, back, saved }: { day: string; back: string; saved
   const [firstOrder] = useState(() => new Map(saved.map((f, i) => [f.id, i])));
   const ordered = [...saved].sort((a, b) => (firstOrder.get(a.id) ?? -1) - (firstOrder.get(b.id) ?? -1));
   const shown = words.length ? ordered.filter((f) => words.every((w) => f.name.toLowerCase().includes(w))) : showAll ? ordered : ordered.slice(0, 8);
-  const [, startTransition] = useTransition();
   const cameraRef = useRef<HTMLInputElement>(null);
   const galleryRef = useRef<HTMLInputElement>(null);
   // Everything logged while on this screen. You stay here to add more; Done goes back to Food.
@@ -87,15 +106,33 @@ export function AddFood({ day, back, saved }: { day: string; back: string; saved
   const logged = (name: string, kcal: number, protein: number) => {
     setAdded((a) => [...a, { name, kcal, protein }]);
     setDraft(null); setQ(""); setPhoto(null); setSaveIt(true); setErr(null);
-    // Stay where you are: no jump back to the top after each entry.
-    router.refresh();
   };
-  const finish = () => { router.push(back); router.refresh(); };
+  const finish = async () => {
+    if (onDone) { onDone(); return; }
+    // Still on the phone only: the server's Food screen wouldn't show it yet.
+    if (!(await flushFood())) { window.location.assign(back.replace("/food", "/food/live")); return; }
+    router.push(back); router.refresh();
+  };
+
+  /** Saves on the phone first; the outbox sends it. */
+  async function put(entry: Omit<FoodEntry, "id" | "day" | "at">, rest: { savedId: string | null; amount: number | null; save: { label: Label; amount: number } | null }) {
+    const bad = numbersProblem(entry) ?? (rest.save ? numbersProblem(rest.save.label, "The label") : null);
+    if (bad) return bad;
+    try {
+      await enqueue({
+        a: "food", entry: { ...entry, name: entry.name.trim().slice(0, 80), id: uuid(), day, at: new Date().toISOString() },
+        savedId: rest.savedId, amount: rest.amount, save: rest.save ? { ...rest.save, id: rest.savedId ?? uuid() } : null,
+      });
+      return null;
+    } catch {
+      return "Couldn't save on this phone. Free up some space and try again.";
+    }
+  }
 
   async function tapSaved(s: Saved) {
     if (manage) {
       if (!confirm(`Remove ${s.name} from saved foods?`)) return;
-      startTransition(() => deleteSaved(s.id).then(() => router.refresh()));
+      await enqueue({ a: "savedDelete", savedId: s.id });
       return;
     }
     const l = s.label;
@@ -108,10 +145,11 @@ export function AddFood({ day, back, saved }: { day: string; back: string; saved
   /** The + on a saved food: log the same amount as last time, in one tap. */
   async function quickSaved(s: Saved) {
     setBusy(`saved-${s.id}`); setErr(null);
-    const r = await logSaved(s.id, day);
+    const amount = s.lastAmount ?? (s.label.baseG ?? 1);
+    const m = scale(s.label, amount);
+    const problem = await put({ name: s.name, ...m, portion: portionText(s.label, amount), source: "saved" }, { savedId: s.id, amount, save: null });
     setBusy(null);
-    const m = scale(s.label, s.lastAmount ?? (s.label.baseG ?? 1));
-    if (r.error) { setErr(r.error); return; }
+    if (problem) { setErr(problem); return; }
     const el = document.querySelector(`[data-saved="${s.id}"]`);
     anchor.current = el ? { id: s.id, top: el.getBoundingClientRect().top } : null;
     logged(s.name, m.kcal, m.protein_g);
@@ -119,24 +157,39 @@ export function AddFood({ day, back, saved }: { day: string; back: string; saved
 
   async function onPhoto(f: File | undefined) {
     if (!f) return;
-    setErr(null); setBusy("estimate");
+    setErr(null); setHeld(null);
+    let url: string;
+    try { url = await shrinkToDataUrl(f); } catch { setErr("Couldn't open that photo."); return; }
+    const keep = () => { setDraft(null); setPhoto(null); setHeld({ photo: url, grams: "", name: q.trim().slice(0, 60) }); };
+    if (navigator.onLine === false) { keep(); return; }
+    setBusy("estimate"); setPhoto(url);
     try {
-      const url = await shrinkToDataUrl(f);
-      setPhoto(url);
-      const r = await estimateFood({ photo: url, text: desc });
+      const r = await withTimeout(estimateFood({ photo: url, text: desc }));
       if ("error" in r) { setErr(r.error); setDraft({ ...blank, name: desc || "Meal" }); }
       else setDraft(fromEstimate(r, "photo"));
-    } catch { setErr("Couldn't open that photo."); }
+    } catch { keep(); }
     setBusy(null);
+  }
+
+  async function savePhoto() {
+    if (!held) return;
+    const grams = Number(held.grams.replace(",", ".").trim());
+    if (!(grams > 0 && grams <= 5000)) { setErr("Enter how many grams you had."); return; }
+    try {
+      await holdPhoto({ id: uuid(), day, grams, name: held.name.trim(), photo: held.photo, at: new Date().toISOString() });
+    } catch { setErr("Couldn't keep that photo on this phone. Free up some space and try again."); return; }
+    setHeld(null); setQ(""); setErr(null);
   }
 
   async function onDescribe() {
     if (!desc.trim()) { setErr("Type what you ate in the search box first."); return; }
     setErr(null); setBusy("estimate");
-    const r = await estimateFood({ photo, text: desc });
+    try {
+      const r = await withTimeout(estimateFood({ photo, text: desc }));
+      if ("error" in r) { setErr(r.error); setDraft({ ...blank, name: desc.slice(0, 60) }); }
+      else setDraft(fromEstimate(r, photo ? "photo" : "text"));
+    } catch { setErr("No signal, so it can't estimate. Enter the numbers yourself."); setDraft({ ...blank, name: desc.slice(0, 60) }); }
     setBusy(null);
-    if ("error" in r) { setErr(r.error); setDraft({ ...blank, name: desc.slice(0, 60) }); }
-    else setDraft(fromEstimate(r, photo ? "photo" : "text"));
   }
 
   /** Estimates come back per 100 g. From a photo you weigh it, so grams start empty; from a description we use the guess. */
@@ -154,12 +207,14 @@ export function AddFood({ day, back, saved }: { day: string; back: string; saved
     if (!amount) { setErr(draft.per === "100g" ? "Enter how many grams you had." : "Pick how much you had."); return; }
     setBusy("log"); setErr(null);
     const m = scale(label, amount);
-    // A saved food logged as it was: quick path. Changed before logging: log the new numbers and update the saved food.
-    const r = draft.savedId && draft.orig === labelKey(draft)
-      ? await logSaved(draft.savedId, day, amount)
-      : await logFood({ day, name: draft.name, ...m, portion: portionText(label, amount), source: draft.source === "saved" ? "saved" : draft.source, save: saveIt || draft.savedId ? { label, amount } : null });
+    // A saved food logged as it was keeps its label. Changed before logging: update the saved food too.
+    const asSaved = !!draft.savedId && draft.orig === labelKey(draft);
+    const problem = await put(
+      { name: draft.name, ...m, portion: portionText(label, amount), source: draft.source },
+      { savedId: draft.savedId ?? null, amount, save: !asSaved && (saveIt || draft.savedId) ? { label, amount } : null },
+    );
     setBusy(null);
-    if (r.error) { setErr(r.error); return; }
+    if (problem) { setErr(problem); return; }
     toSearch.current = true;
     logged(draft.name.trim(), m.kcal, m.protein_g);
   }
@@ -204,7 +259,29 @@ export function AddFood({ day, back, saved }: { day: string; back: string; saved
       ) : null}
       {err ? <p className="err">{err}</p> : null}
 
-      {draft && draft.source === "manual" && !draft.name ? (
+      {held ? (
+        <div className="card" style={{ padding: 16, display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14, border: "2px solid var(--kingfisher)" }}>
+          <p style={{ fontSize: 17, fontWeight: 700, lineHeight: 1.4 }}>No signal. The photo stays on your phone and gets read later.</p>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={held.photo} alt="Your food" style={{ width: "100%", maxHeight: 220, objectFit: "cover", borderRadius: 12 }} />
+          <label style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <span className="ln" style={{ flex: 1 }}>You had</span>
+            <input className="fld" inputMode="decimal" aria-label="Grams eaten" placeholder="Weight" value={held.grams} onChange={(e) => setHeld({ ...held, grams: e.target.value })} style={{ width: 120 }} />
+            <span className="ln">g</span>
+          </label>
+          <label style={{ display: "block" }}>
+            <span className="flab">Name (optional)</span>
+            <input className="fld" value={held.name} onChange={(e) => setHeld({ ...held, name: e.target.value })} placeholder="Turkey slices" />
+          </label>
+          <div style={{ display: "flex", gap: 8 }}>
+            <button type="button" className="btn2" style={{ height: 50, flex: 1 }} onClick={() => { setHeld(null); setErr(null); }}>Cancel</button>
+            <button type="button" className="btn" style={{ height: 50, flex: 2, boxShadow: "none" }} onClick={savePhoto}>Keep photo</button>
+          </div>
+        </div>
+      ) : null}
+      {!draft && !held ? <HeldPhotos day={day} /> : null}
+
+      {!onDone && draft && draft.source === "manual" && !draft.name ? (
         <Link prefetch={false} href={`/food/add/drink${day ? `?day=${day}` : ""}`} style={{ ...blueBtn, textDecoration: "none" }}>
           <IconGlass size={20} />Logging a drink instead?
         </Link>
@@ -243,7 +320,7 @@ export function AddFood({ day, back, saved }: { day: string; back: string; saved
               })}
             </div>
           ) : q.trim() ? (
-            <p className="cap" style={{ paddingTop: 12 }}>No saved food matches. Tap Estimate above.</p>
+            <p className="cap" style={{ paddingTop: 12 }}>No saved food matches.</p>
           ) : (
             <p className="cap" style={{ paddingTop: 12 }}>Your shake and repeat foods go here. Log a food and tick &ldquo;Save for next time&rdquo;.</p>
           )}
@@ -258,7 +335,7 @@ export function AddFood({ day, back, saved }: { day: string; back: string; saved
         </div>
       </section>}
 
-      {q.trim() ? (
+      {online && q.trim() ? (
         <button type="button" disabled={!!busy} onClick={onDescribe}
           style={shown.length
             ? { ...blueBtn, width: "100%", background: "transparent", border: "2px solid var(--tint-blue)", justifyContent: "flex-start", padding: "0 16px" }

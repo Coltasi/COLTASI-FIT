@@ -4,12 +4,12 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { currentUser } from "@/lib/supabase/user";
-import { DRINKS, drinkName, isDrinkKind } from "@/lib/drinks";
 import { getContext } from "@/lib/data";
 import { addDays } from "@/lib/dates";
 import { FOOD_DAYS_BACK } from "@/lib/energy";
 import { callClaudeDetailed } from "@/lib/coach";
 import { portionText, scale, type Label } from "@/lib/portion";
+import { clampKcal, clampP, okAmount, okG, optG } from "@/lib/food-shared";
 
 type Source = "manual" | "saved" | "barcode" | "photo" | "text";
 /** Nutrition per 100 g, plus a guess at the grams shown (null when unsure, e.g. a closed pack). */
@@ -27,11 +27,6 @@ async function okDay(day: string) {
   return /^\d{4}-\d{2}-\d{2}$/.test(day) && day <= today && day >= addDays(today, -FOOD_DAYS_BACK) ? day : today;
 }
 
-const clampKcal = (n: number) => Math.max(0, Math.min(5000, Math.round(n)));
-const clampP = (n: number) => Math.max(0, Math.min(500, Math.round(n * 10) / 10));
-/** Carbs/fat: empty or unusable means "not known", kept apart from 0. */
-const optG = (n: number | null | undefined) => (n == null || !Number.isFinite(n) ? null : clampP(n));
-const okG = (n: number | null | undefined) => (n != null && Number.isFinite(n) && n > 0 && n <= 5000 ? Math.round(n * 10) / 10 : null);
 const badMacro = (label: string, n: number | null | undefined) =>
   n != null && (!Number.isFinite(n) || n < 0 || n > 500) ? `${label} should be between 0 and 500 g.` : null;
 
@@ -83,25 +78,6 @@ export async function logFood(input: LogInput): Promise<{ error: string | null }
   return { error: null };
 }
 
-/** Logs drinks as one food entry tagged as a drink, so they count toward calories and Coach can see them. */
-export async function logDrink(kind: string, count: number, dayIn: string): Promise<{ error: string | null }> {
-  const { supabase } = await ctx();
-  if (!isDrinkKind(kind)) return { error: "Pick what you had." };
-  const n = Math.round(count);
-  if (!Number.isFinite(n) || n < 1 || n > 20) return { error: "Between 1 and 20 drinks." };
-  const day = await okDay(dayIn);
-  const d = DRINKS[kind];
-  const { error } = await supabase.from("food_logs").insert({
-    day, name: drinkName(kind, n), kcal: d.kcal * n, protein_g: 0, carbs_g: Math.min(500, d.carbs * n), fat_g: 0,
-    portion: `${n} × ${d.label.toLowerCase()}`.slice(0, 24), source: "drink", drinks: n,
-  });
-  if (error) return { error: error.message };
-  revalidatePath("/", "layout");
-  return { error: null };
-}
-
-const okAmount = (n: number) => (Number.isFinite(n) && n > 0 && n <= 5000 ? Math.round(n * 100) / 100 : null);
-
 /** Logs a saved food. `amount` is grams for foods saved per 100 g, otherwise packs/servings; empty = last time's amount. */
 export async function logSaved(id: string, day: string, amount?: number | null): Promise<{ error: string | null }> {
   const { supabase } = await ctx();
@@ -119,19 +95,6 @@ export async function logSaved(id: string, day: string, amount?: number | null):
   await supabase.from("saved_foods").update({ use_count: (f.use_count ?? 0) + 1, last_used: new Date().toISOString(), last_amount: amt }).eq("id", f.id);
   revalidatePath("/", "layout");
   return { error: null };
-}
-
-export async function deleteSaved(id: string) {
-  const { supabase } = await ctx();
-  await supabase.from("saved_foods").delete().eq("id", id);
-  revalidatePath("/food", "layout");
-}
-
-export async function deleteFood(fd: FormData) {
-  const { supabase } = await ctx();
-  const id = String(fd.get("id") ?? "");
-  if (id) await supabase.from("food_logs").delete().eq("id", id);
-  revalidatePath("/", "layout");
 }
 
 export async function applySuggestedTarget(fd: FormData) {
@@ -192,26 +155,4 @@ export async function estimateFood(input: { photo?: string | null; text?: string
   // Record why a food estimate failed, so a broken camera can be diagnosed from the database.
   await supabase.from("ai_log").insert({ kind: input.photo ? "food_photo" : "food_text", ok: !!est, detail: est ? null : whys.join(" | ").slice(0, 900) });
   return est ?? { error: "Couldn't estimate that right now. Enter the numbers yourself below." };
-}
-
-export type FoodEdit = { id: string; name: string; kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; day: string; remove?: boolean; portion?: string | null };
-
-/** Saves every change made in Food's edit mode at once: renames, new numbers, moves to another day, removals. */
-export async function updateFoods(edits: FoodEdit[]): Promise<{ error: string | null }> {
-  const { supabase } = await ctx();
-  const { today } = await getContext();
-  for (const e of edits.slice(0, 200)) {
-    if (e.remove) { await supabase.from("food_logs").delete().eq("id", e.id); continue; }
-    const name = e.name.trim().slice(0, 80);
-    if (!name) return { error: "Every entry needs a name." };
-    if (!Number.isFinite(e.kcal) || e.kcal < 0 || e.kcal > 5000) return { error: `${name}: calories should be between 0 and 5,000.` };
-    if (!Number.isFinite(e.protein_g) || e.protein_g < 0 || e.protein_g > 500) return { error: `${name}: protein should be between 0 and 500 g.` };
-    const bad = badMacro(`${name}: carbs`, e.carbs_g) ?? badMacro(`${name}: fat`, e.fat_g);
-    if (bad) return { error: bad };
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(e.day) || e.day > today || e.day < addDays(today, -FOOD_DAYS_BACK)) return { error: `${name}: pick a day in the last ${FOOD_DAYS_BACK} days.` };
-    const { error } = await supabase.from("food_logs").update({ name, kcal: clampKcal(e.kcal), protein_g: clampP(e.protein_g), carbs_g: optG(e.carbs_g), fat_g: optG(e.fat_g), day: e.day, ...(e.portion !== undefined ? { portion: e.portion?.slice(0, 24) || null } : {}) }).eq("id", e.id);
-    if (error) return { error: error.message };
-  }
-  revalidatePath("/", "layout");
-  return { error: null };
 }

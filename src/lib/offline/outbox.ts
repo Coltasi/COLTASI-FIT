@@ -2,7 +2,8 @@
 
 import { KV, OUTBOX, kvDel, kvGet, kvKeys, kvSet, req, tx } from "./idb";
 import { applyOp } from "./reducer";
-import { opSession, opSetId, type LiveProps, type Op, type QueuedOp, type Snapshot } from "./types";
+import { applyFoodOp, type FoodKit } from "./food-state";
+import { isFoodOp, opSession, opSetId, type LiveProps, type Op, type QueuedOp, type Snapshot } from "./types";
 
 /**
  * The offline outbox. Every change made while logging is written to the phone first (with the
@@ -70,7 +71,7 @@ export function load(): Promise<void> {
  * Saves a change on the phone (and applies it to the saved workout copy in the same write), then
  * starts a sync. Resolves once it's safely stored.
  */
-export async function enqueue(op: Op): Promise<void> {
+export async function enqueue(op: Op, opts: { dropKey?: string } = {}): Promise<void> {
   await load();
   const q: QueuedOp = { opId: uuid(), op, createdAt: Date.now() };
   const sid = opSession(op);
@@ -85,10 +86,46 @@ export async function enqueue(op: Op): Promise<void> {
         else kv.delete(snapKey(sid));
       }
     }
+    if (isFoodOp(op)) {
+      const kv = t.objectStore(KV);
+      const food = await req(kv.get(FOOD_KEY) as IDBRequest<FoodKit | undefined>);
+      if (food) kv.put(applyFoodOp(food, op), FOOD_KEY);
+    }
+    // Something this change replaces (a held photo), removed in the same write.
+    if (opts.dropKey) t.objectStore(KV).delete(opts.dropKey);
     return Number(key);
   });
   set({ items: [...state.items, { ...q, seq }], phase: state.phase === "failed" ? "failed" : state.phase });
   kick();
+}
+
+export const FOOD_KEY = "food";
+export const getFoodKit = () => kvGet<FoodKit>(FOOD_KEY);
+
+/** Saves a fresh food copy from the server, with any unsent food changes applied on top. */
+export async function saveFoodKit(kit: FoodKit): Promise<void> {
+  await load();
+  await tx([OUTBOX, KV], "readwrite", async (t) => {
+    const items = (await req(t.objectStore(OUTBOX).getAll() as IDBRequest<QueuedOp[]>)).sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0));
+    let next = kit;
+    for (const q of items) if (isFoodOp(q.op)) next = applyFoodOp(next, q.op);
+    t.objectStore(KV).put(next, FOOD_KEY);
+  });
+}
+
+export const pendingFood = () => state.items.filter((q) => isFoodOp(q.op));
+
+/** Sends queued food changes now and waits briefly. True when none are left on the phone. */
+export async function flushFood(): Promise<boolean> {
+  await load();
+  if (!pendingFood().length) return true;
+  if (navigator.onLine === false) return false;
+  kick();
+  for (let i = 0; i < 32 && pendingFood().length; i++) {
+    await new Promise((r) => setTimeout(r, 250));
+    if (state.phase === "waiting" || state.phase === "failed") break;
+  }
+  return !pendingFood().length;
 }
 
 /** Saves a fresh copy of a workout (from the server, or a new one started on the phone), with any unsent changes applied on top. */

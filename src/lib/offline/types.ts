@@ -5,6 +5,8 @@ import type { AbMove, AbPick } from "@/lib/finisher";
 import type { More } from "@/app/(app)/train/session/[id]/more";
 import type { Units } from "@/lib/units";
 import type { SetEffort } from "@/lib/set-effort";
+import type { Label } from "@/lib/portion";
+import type { DrinkKind } from "@/lib/drinks";
 
 export type LiveSession = {
   id: string; kind: string; title: string;
@@ -72,7 +74,24 @@ export type Op =
   | { a: "discard"; sessionId: string }
   | { a: "restart"; sessionId: string }
   | { a: "skipDay"; dayId: string | null; dayName: string | null; reason: string; note: string; date: string | null }
-  | { a: "undoSkipDay"; date: string | null };
+  | { a: "undoSkipDay"; date: string | null }
+  | FoodOp;
+
+/** One food-log row as the phone made it. `id` is made on the phone so a retry can't add it twice. */
+export type FoodEntry = {
+  id: string; day: string; name: string; kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null;
+  portion: string | null; source: "manual" | "saved" | "barcode" | "photo" | "text" | "drink"; at: string;
+};
+export type FoodEdit = { id: string; name: string; kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; day: string; remove?: boolean; portion?: string | null };
+
+export type FoodOp =
+  /** `savedId`: logged from this saved food. `save`: create or refresh a saved food with this label. */
+  | { a: "food"; entry: FoodEntry; savedId: string | null; amount: number | null; save: { id: string; label: Label; amount: number } | null }
+  | { a: "foodDrink"; id: string; day: string; kind: DrinkKind; count: number; at: string }
+  | { a: "foodEdit"; edits: FoodEdit[] }
+  | { a: "savedDelete"; savedId: string };
+
+export const isFoodOp = (op: Op): op is FoodOp => op.a === "food" || op.a === "foodDrink" || op.a === "foodEdit" || op.a === "savedDelete";
 
 export type QueuedOp = { opId: string; op: Op; createdAt: number; seq?: number };
 

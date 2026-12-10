@@ -3,6 +3,7 @@ import { getContext } from "@/lib/data";
 import { addDays } from "@/lib/dates";
 import { FOOD_DAYS_BACK } from "@/lib/energy";
 import { AddFood } from "./add-food";
+import { PhoneWhenOffline } from "../phone-when-offline";
 
 const opt = (v: unknown) => (v == null ? null : Number(v));
 
@@ -14,6 +15,7 @@ export default async function AddFoodPage({ searchParams }: { searchParams: Prom
   return (
     <main className="screen">
       <BackHeader href={day === today ? "/food" : `/food?day=${day}`} label="Food" eyebrow={day === today ? "Today" : day} title="Add food" />
+      <PhoneWhenOffline to={`/food/live?view=add&day=${day}`} />
       <AddFood day={day} back={day === today ? "/food" : `/food?day=${day}`}
         saved={((saved ?? []) as { id: string; name: string; kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; base_g: number | null; pack_g: number | null; last_amount: number | null }[]).map((s) => ({
           id: s.id, name: s.name, lastAmount: s.last_amount == null ? null : Number(s.last_amount),

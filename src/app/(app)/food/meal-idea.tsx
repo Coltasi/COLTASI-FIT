@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { IconX } from "@/components/icons";
 import { ideaTotals, type Idea, type IdeaFood } from "@/lib/meal-idea";
 import { logIdea, suggestMeal } from "./meal-actions";
+import { refreshFood } from "@/lib/offline/food";
 
 const amountText = (f: IdeaFood) =>
   f.unit === "g" ? `${Math.round(f.amount)} g` : f.amount === 1 ? "1 serving" : `${f.amount} servings`;
@@ -101,6 +102,7 @@ export function MealIdea() {
           onClick={() => startLog(async () => {
             setErr(null);
             const r = await logIdea(foods);
+            void refreshFood();
             if (r.error) { setErr(r.error); return; }
             setIdea(null); setSeen([]);
             router.refresh();

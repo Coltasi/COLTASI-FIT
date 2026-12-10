@@ -9,7 +9,7 @@ import { FEELS, NOTE_MAX, PAIN_AREAS } from "@/lib/check-in";
 import { isEffort } from "@/lib/effort";
 import { findOrCreateExercise, savePlanOverride } from "@/lib/train-shared";
 import type { SessionLiftRow } from "@/lib/rows";
-import type { NewLift, Op } from "@/lib/offline/types";
+import type { FoodOp, NewLift, Op } from "@/lib/offline/types";
 
 /**
  * The server half of the offline outbox: applies one change the phone saved while logging a workout.
@@ -65,7 +65,7 @@ async function applyOrder(c: Ctx, sessionId: string, order: string[]) {
   for (const r of res) if (r) fail(r.error);
 }
 
-export async function runOp(c: Ctx, op: Op): Promise<void> {
+export async function runOp(c: Ctx, op: Exclude<Op, FoodOp>): Promise<void> {
   const { supabase } = c;
   switch (op.a) {
     case "start": {

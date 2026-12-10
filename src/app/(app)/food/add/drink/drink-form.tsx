@@ -3,10 +3,10 @@
 import { useState, useTransition, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import { DRINKS, drinkName, type DrinkKind } from "@/lib/drinks";
-import { logDrink } from "../../actions";
+import { enqueue, flushFood, uuid } from "@/lib/offline/outbox";
 
 /** Pick a drink and how many; the calories are worked out from a standard serving. */
-export function DrinkForm({ day, done }: { day: string; done: string }) {
+export function DrinkForm({ day, done, onDone }: { day: string; done: string; onDone?: () => void }) {
   const router = useRouter();
   const [kind, setKind] = useState<DrinkKind | null>(null);
   const [count, setCount] = useState(1);
@@ -18,9 +18,11 @@ export function DrinkForm({ day, done }: { day: string; done: string }) {
     if (!kind) return;
     setErr(null);
     start(async () => {
-      const r = await logDrink(kind, count, day);
-      if (r.error) setErr(r.error);
-      else { router.push(done); router.refresh(); }
+      try { await enqueue({ a: "foodDrink", id: uuid(), day, kind, count, at: new Date().toISOString() }); }
+      catch { setErr("Couldn't save on this phone. Free up some space and try again."); return; }
+      if (onDone) { onDone(); return; }
+      if (!(await flushFood())) { window.location.assign(done.replace("/food", "/food/live")); return; }
+      router.push(done); router.refresh();
     });
   }
 

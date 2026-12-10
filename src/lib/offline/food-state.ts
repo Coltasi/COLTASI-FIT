@@ -1,0 +1,54 @@
+import { DRINKS, drinkName } from "@/lib/drinks";
+import type { Label } from "@/lib/portion";
+import type { FoodEntry, FoodOp } from "./types";
+
+export type SavedFood = { id: string; name: string; label: Label; lastAmount: number | null };
+/** The food screens' data as kept on the phone: saved foods, recent days and targets. */
+export type FoodKit = {
+  /** First day whose entries are all here. */
+  from: string;
+  saved: SavedFood[];
+  entries: (FoodEntry & { savedId: string | null })[];
+  targets: { kcal: number | null; protein: number | null; carbs: number | null; fat: number | null };
+};
+
+export const drinkEntry = (op: Extract<FoodOp, { a: "foodDrink" }>): FoodEntry => {
+  const d = DRINKS[op.kind];
+  return {
+    id: op.id, day: op.day, name: drinkName(op.kind, op.count), kcal: d.kcal * op.count, protein_g: 0, carbs_g: Math.min(500, d.carbs * op.count), fat_g: 0,
+    portion: `${op.count} × ${d.label.toLowerCase()}`.slice(0, 24), source: "drink", at: op.at,
+  };
+};
+
+const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** The phone's version of each food change. Applying one twice changes nothing the second time. */
+export function applyFoodOp(kit: FoodKit, op: FoodOp): FoodKit {
+  const add = (e: FoodEntry, savedId: string | null) => [...kit.entries.filter((x) => x.id !== e.id), { ...e, savedId }];
+  if (op.a === "foodDrink") return { ...kit, entries: add(drinkEntry(op), null) };
+  if (op.a === "savedDelete") return { ...kit, saved: kit.saved.filter((s) => s.id !== op.savedId) };
+  if (op.a === "foodEdit") {
+    const by = new Map(op.edits.map((e) => [e.id, e]));
+    return {
+      ...kit,
+      entries: kit.entries.flatMap((x) => {
+        const e = by.get(x.id);
+        if (!e) return [x];
+        if (e.remove) return [];
+        return [{ ...x, name: e.name, kcal: e.kcal, protein_g: e.protein_g, carbs_g: e.carbs_g, fat_g: e.fat_g, day: e.day, ...(e.portion !== undefined ? { portion: e.portion } : {}) }];
+      }),
+    };
+  }
+  let saved = kit.saved;
+  let savedId = op.savedId;
+  if (op.save) {
+    const old = saved.find((s) => same(s.name, op.entry.name));
+    const row: SavedFood = { id: old?.id ?? op.save.id, name: op.entry.name, label: op.save.label, lastAmount: op.save.amount };
+    saved = [row, ...saved.filter((s) => s.id !== row.id)];
+    savedId = row.id;
+  } else if (savedId) {
+    const hit = saved.find((s) => s.id === savedId);
+    if (hit) saved = [{ ...hit, lastAmount: op.amount ?? hit.lastAmount }, ...saved.filter((s) => s.id !== savedId)];
+  }
+  return { ...kit, saved, entries: add(op.entry, savedId) };
+}

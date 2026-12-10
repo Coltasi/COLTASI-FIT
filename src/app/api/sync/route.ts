@@ -4,7 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { currentUser } from "@/lib/supabase/user";
 import { getTz } from "@/lib/tz";
 import { BadOp, runOp } from "@/lib/train-ops";
-import type { QueuedOp } from "@/lib/offline/types";
+import { runFoodOp } from "@/lib/food-ops";
+import { isFoodOp, type QueuedOp } from "@/lib/offline/types";
 
 const MAX_BATCH = 40;
 const isUuid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -30,7 +31,8 @@ export async function POST(req: Request) {
     const { data: seen } = await supabase.from("sync_ops").select("id").eq("id", q.opId).maybeSingle();
     if (seen) { results.push({ opId: q.opId, ok: true }); continue; }
     try {
-      await runOp(ctx, q.op);
+      if (isFoodOp(q.op)) await runFoodOp(ctx, q.op);
+      else await runOp(ctx, q.op);
     } catch (e) {
       if (e instanceof BadOp) {
         console.error("Offline change rejected", q.op.a, e.message);

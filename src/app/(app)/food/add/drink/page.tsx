@@ -3,6 +3,7 @@ import { getContext } from "@/lib/data";
 import { addDays } from "@/lib/dates";
 import { FOOD_DAYS_BACK } from "@/lib/energy";
 import { DrinkForm } from "./drink-form";
+import { PhoneWhenOffline } from "../../phone-when-offline";
 
 export default async function AddDrinkPage({ searchParams }: { searchParams: Promise<{ day?: string }> }) {
   const { today } = await getContext();
@@ -12,6 +13,7 @@ export default async function AddDrinkPage({ searchParams }: { searchParams: Pro
   return (
     <main className="screen">
       <BackHeader href={back} label="Add food" eyebrow={day === today ? "Today" : day} title="Add a drink" />
+      <PhoneWhenOffline to={`/food/live?view=drink&day=${day}`} />
       <DrinkForm day={day} done={day === today ? "/food" : `/food?day=${day}`} />
     </main>
   );

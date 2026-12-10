@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { updateFoods, type FoodEdit } from "./actions";
+import { enqueue, flushFood } from "@/lib/offline/outbox";
+import { numbersProblem } from "@/lib/food-shared";
+import type { FoodEdit } from "@/lib/offline/types";
 
 const g1 = (v: number | string | null) => (v == null ? "" : String(Math.round(Number(v) * 10) / 10));
 const n = (v: string) => { const x = Number(v.replace(",", ".").trim()); return v.trim() && Number.isFinite(x) ? x : null; };
@@ -41,7 +43,7 @@ function totals(r: Row) {
 }
 
 /** Edit one entry (or a whole day): grams and label for weighed food, totals otherwise; move it to another day or remove it. */
-export function EditFoods({ items, day, today, min, exitHref }: { items: Item[]; day: string; today: string; min: string; exitHref: string }) {
+export function EditFoods({ items, day, today, min, exitHref, onExit }: { items: Item[]; day: string; today: string; min: string; exitHref: string; onExit?: () => void }) {
   const router = useRouter();
   const start = items.map((r) => toRow(r, day));
   const [rows, setRows] = useState<Row[]>(start);
@@ -52,17 +54,24 @@ export function EditFoods({ items, day, today, min, exitHref }: { items: Item[];
 
   async function save() {
     setErr(null);
-    if (!changed.length) { router.push(exitHref); return; }
+    if (!changed.length) { if (onExit) onExit(); else router.push(exitHref); return; }
     for (const r of changed) if (!r.remove && r.mode === "g" && !(n(r.grams) && n(r.grams)! > 0)) { setErr(`${r.name}: enter the grams.`); return; }
     const edits: FoodEdit[] = changed.map((r) => {
       const t = totals(r);
       return { id: r.id, name: r.name, kcal: t.kcal, protein_g: t.protein_g, carbs_g: t.carbs_g, fat_g: t.fat_g, day: r.day, remove: r.remove,
         ...(r.mode === "g" ? { portion: `${Math.round(n(r.grams)!)} g` } : {}) };
     });
+    for (const e of edits) {
+      if (e.remove) continue;
+      const bad = !e.name.trim() ? "Every entry needs a name." : numbersProblem(e, e.name.trim())
+        ?? (e.day > today || e.day < min ? `${e.name.trim()}: pick a day you can still edit.` : null);
+      if (bad) { setErr(bad); return; }
+    }
     setSaving(true);
-    const res = await updateFoods(edits);
-    setSaving(false);
-    if (res.error) { setErr(res.error); return; }
+    try { await enqueue({ a: "foodEdit", edits: edits.map((e) => ({ ...e, name: e.name.trim().slice(0, 80) })) }); }
+    catch { setSaving(false); setErr("Couldn't save on this phone."); return; }
+    if (onExit) { onExit(); return; }
+    if (!(await flushFood())) { window.location.assign(exitHref.replace("/food", "/food/live")); return; }
     router.push(exitHref);
     router.refresh();
   }
@@ -122,7 +131,7 @@ export function EditFoods({ items, day, today, min, exitHref }: { items: Item[];
       })}
       {err ? <p className="err">{err}</p> : null}
       <div className="dock"><div style={{ display: "flex", gap: 8 }}>
-        <button type="button" className="btn2" style={{ height: 50, flex: 1 }} onClick={() => router.push(exitHref)} disabled={saving}>Cancel</button>
+        <button type="button" className="btn2" style={{ height: 50, flex: 1 }} onClick={() => (onExit ? onExit() : router.push(exitHref))} disabled={saving}>Cancel</button>
         <button type="button" className="btn" style={{ height: 50, flex: 2, boxShadow: "none" }} onClick={save} disabled={saving}>
           {saving ? "Saving…" : changed.length ? `Save ${changed.length === 1 ? "change" : `${changed.length} changes`}` : "Done"}
         </button>

@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useSync } from "@/lib/offline/use-sync";
 import { refreshKit } from "@/lib/offline/kit";
-import { opSetId } from "@/lib/offline/types";
+import { isFoodOp, opSetId } from "@/lib/offline/types";
+import { refreshFood } from "@/lib/offline/food";
+import { readPhotos } from "@/lib/offline/food-photos";
 
 const SYNCED_SHOW_MS = 3000;
 
@@ -20,6 +22,9 @@ export function OfflineSupport() {
   const router = useRouter();
   const sync = useSync();
   const [now, setNow] = useState(() => Date.now());
+  const sentFood = useRef(false);
+  const hasFood = sync.items.some((q) => isFoodOp(q.op));
+  useEffect(() => { if (hasFood) sentFood.current = true; }, [hasFood]);
 
   useEffect(() => {
     const warm = () => {
@@ -28,15 +33,30 @@ export function OfflineSupport() {
         navigator.serviceWorker.ready.then((reg) => reg.active?.postMessage({ type: "warm" })).catch(() => {});
       }
       void refreshKit();
+      void refreshFood();
+      void readPhotos();
     };
     const goOnline = () => { router.refresh(); warm(); };
-    const synced = () => { void refreshKit(); };
+    const synced = () => {
+      void refreshKit();
+      void refreshFood();
+      // A Food screen that was up while its entries sent should now show them.
+      if (sentFood.current) {
+        sentFood.current = false;
+        if (/^\/food(?!\/live)/.test(window.location.pathname)) router.refresh();
+      }
+    };
+    const visible = () => { if (document.visibilityState === "visible") void readPhotos(); };
+    document.addEventListener("visibilitychange", visible);
+    const retry = window.setInterval(() => void readPhotos(), 60_000);
     // Let the current screen finish loading before warming the others.
     const t = window.setTimeout(warm, 3000);
     window.addEventListener("online", goOnline);
     window.addEventListener("coltasi:synced", synced);
     return () => {
       window.clearTimeout(t);
+      window.clearInterval(retry);
+      document.removeEventListener("visibilitychange", visible);
       window.removeEventListener("online", goOnline);
       window.removeEventListener("coltasi:synced", synced);
     };
@@ -55,10 +75,10 @@ export function OfflineSupport() {
   const what = onlySets ? `${sets} ${sets === 1 ? "set" : "sets"}` : `${n} ${n === 1 ? "change" : "changes"}`;
 
   let banner: { tone: "blue" | "green" | "ember"; icon: ReactNode; text: string } | null = null;
-  if (n && sync.phase === "failed") banner = { tone: "ember", icon: <IconAlert />, text: sync.error?.startsWith("Sign in") ? sync.error : `Couldn't sync yet. Your sets are safe. ${sync.error?.startsWith("Another workout") ? sync.error : "Trying again."}` };
+  if (n && sync.phase === "failed") banner = { tone: "ember", icon: <IconAlert />, text: sync.error?.startsWith("Sign in") ? sync.error : `Couldn't sync yet. Your changes are safe. ${sync.error?.startsWith("Another workout") ? sync.error : "Trying again."}` };
   else if (n && (!sync.online || sync.phase === "waiting")) banner = { tone: "blue", icon: <IconCloudOff />, text: `No signal. ${what[0].toUpperCase()}${what.slice(1)} saved on your phone.` };
   else if (n) banner = { tone: "blue", icon: <IconSync />, text: `Syncing ${what}…` };
-  else if (!sync.online) banner = { tone: "blue", icon: <IconCloudOff />, text: "No signal. Workouts still save on your phone." };
+  else if (!sync.online) banner = { tone: "blue", icon: <IconCloudOff />, text: "No signal. Workouts and food still save on your phone." };
   else if (sync.syncedAt && now - sync.syncedAt < SYNCED_SHOW_MS) banner = { tone: "green", icon: <IconCheckSmall />, text: "All synced" };
   if (!banner) return null;
 
