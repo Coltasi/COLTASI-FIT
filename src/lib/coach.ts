@@ -65,6 +65,25 @@ export async function trendPoints(supabase: Supa, today: string) {
 }
 
 /** One Messages API call with the app's key. Returns the reply text, or null when there's no key or the call fails. */
+/** Like callClaude, but says why there's no text (no key, HTTP status and message, empty reply). */
+export async function callClaudeDetailed(body: { system?: string; max_tokens: number; messages: unknown[]; model?: string }): Promise<{ text: string | null; why: string | null }> {
+  const key = process.env.ANTHROPIC_API_KEY;
+  if (!key) return { text: null, why: "no ANTHROPIC_API_KEY" };
+  try {
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
+      body: JSON.stringify({ ...body, model: body.model ?? COACH_MODEL }),
+    });
+    if (!res.ok) return { text: null, why: `HTTP ${res.status}: ${(await res.text()).slice(0, 300)}` };
+    const j = await res.json();
+    const text = typeof j?.content?.[0]?.text === "string" ? j.content[0].text : null;
+    return { text, why: text ? null : `no text (stop: ${j?.stop_reason ?? "?"})` };
+  } catch (e) {
+    return { text: null, why: `fetch failed: ${String(e).slice(0, 200)}` };
+  }
+}
+
 export async function callClaude(body: { system?: string; max_tokens: number; messages: unknown[]; model?: string }): Promise<string | null> {
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) return null;
