@@ -54,7 +54,8 @@ export async function suggestMeal(avoid: string[]): Promise<Idea | { error: stri
     `Build it from 2 to 4 parts (e.g. a protein, a carb, vegetables). Use the foods they've saved below wherever they fit a real meal; ` +
     `you may add a common staple they haven't saved (e.g. broccoli, rice, salmon) when the saved list can't make a proper meal, giving typical values per 100 g as eaten.\n` +
     `For each part give 2 or 3 options that could replace each other, best first.\n` +
-    (avoid.length ? `Don't repeat these meals: ${avoid.slice(-6).join("; ")}.\n` : "") +
+    `Make it ${STYLES[Math.floor(Math.random() * STYLES.length)]}.\n` +
+    (avoid.length ? `This is another idea after earlier ones: build it around different foods than these: ${avoid.slice(-12).join(", ")}.\n` : "") +
     `\nSaved foods:\n${list || "(none yet)"}\n\n` +
     `Reply with JSON only, in exactly this shape (one inner list per part, options inside it):\n` +
     `{"parts":[[{"food":"Chicken breast","short":"chicken","amount":180,"new_per100":null},{"food":"Turkey breast","short":"turkey","amount":180,"new_per100":{"kcal":135,"protein_g":30,"carbs_g":0,"fat_g":1}}],` +
@@ -65,7 +66,7 @@ export async function suggestMeal(avoid: string[]): Promise<Idea | { error: stri
   try { text = await callClaude({ max_tokens: 1500, messages: [{ role: "user", content: prompt }] }); } catch {}
   let parts = text ? parseParts(text, foods) : [];
   // The AI failed or gave nothing usable: build one from the saved foods so there's always an idea.
-  if (!parts.length) parts = fallbackMeal(foods, aimK, aimP);
+  if (!parts.length) parts = fallbackMeal(foods, aimK, aimP, avoid);
   if (!parts.length) return { error: "Save a few foods you eat for lunch or dinner (a protein, a carb) and I can build ideas from them." };
 
   // Never over the calories left: trim the gram amounts evenly if the picks overshoot.
@@ -97,6 +98,9 @@ export async function logIdea(foods: IdeaFood[]): Promise<{ error: string | null
   revalidatePath("/", "layout");
   return { error: null };
 }
+
+/** A different kind of meal each time "Another idea" is tapped, so ideas don't converge on one plate. */
+const STYLES = ["a simple plate (protein, carb, vegetables)", "a bowl", "a wrap or sandwich", "a big salad", "a stir-fry", "a soup or stew", "an omelette or egg-based meal"];
 
 const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
 
@@ -136,17 +140,24 @@ function parseParts(text: string, foods: SavedRow[]): IdeaFood[][] {
 }
 
 /** No AI: a lean protein from the saved foods sized for the protein aim, a carb for the rest, and greens. */
-function fallbackMeal(foods: SavedRow[], aimK: number, aimP: number): IdeaFood[][] {
+function fallbackMeal(foods: SavedRow[], aimK: number, aimP: number, avoid: string[] = []): IdeaFood[][] {
+  // Rotate: foods already shown go to the back, so each tap leads with a different protein and carb.
+  const shown = new Set(avoid.map((a) => a.toLowerCase()));
+  const fresh = (xs: SavedRow[]) => [...xs.filter((f) => !shown.has(f.name.toLowerCase())), ...xs.filter((f) => shown.has(f.name.toLowerCase()))];
   const per100 = foods.filter((f) => f.base_g && Number(f.kcal) > 0);
   const sweet = /honey|choc|jam|banana|berr|kiwi|clementine|yog|skyr|whey|butter|mayo|cream|spread|waffle|shot/i;
-  const protein = per100.filter((f) => !sweet.test(f.name) && (Number(f.protein_g) * 4) / Number(f.kcal) >= 0.45).slice(0, 3);
-  const carb = per100.filter((f) => !sweet.test(f.name) && f.carbs_g != null && (Number(f.carbs_g) * 4) / Number(f.kcal) >= 0.55 && Number(f.kcal) >= 80).slice(0, 3);
+  const protein = fresh(per100.filter((f) => !sweet.test(f.name) && (Number(f.protein_g) * 4) / Number(f.kcal) >= 0.45)).slice(0, 3);
+  const carb = fresh(per100.filter((f) => !sweet.test(f.name) && f.carbs_g != null && (Number(f.carbs_g) * 4) / Number(f.kcal) >= 0.55 && Number(f.kcal) >= 80)).slice(0, 3);
   if (!protein.length) return [];
   const pGrams = Math.min(300, (aimP * 100) / Math.max(1, Number(protein[0].protein_g)));
   const parts: IdeaFood[][] = [protein.map((f) => savedFood(f, f.name.split(" ")[0].toLowerCase(), Math.min(300, (aimP * 100) / Math.max(1, Number(f.protein_g)))))];
   const left = aimK - (Number(protein[0].kcal) * pGrams) / 100 - 70;
   if (carb.length && left > 120) parts.push(carb.map((f) => savedFood(f, f.name.split(" ")[0].toLowerCase(), (left * 100) / Number(f.kcal))));
-  parts.push([{ name: "Broccoli", short: "greens", savedId: null, unit: "g", amount: 200, per: { kcal: 34, protein_g: 2.8, carbs_g: 7, fat_g: 0.4, base: 100 } },
-    { name: "Mixed salad", short: "salad", savedId: null, unit: "g", amount: 150, per: { kcal: 20, protein_g: 1.3, carbs_g: 3, fat_g: 0.2, base: 100 } }]);
+  const greens: IdeaFood[] = [
+    { name: "Broccoli", short: "broccoli", savedId: null, unit: "g", amount: 200, per: { kcal: 34, protein_g: 2.8, carbs_g: 7, fat_g: 0.4, base: 100 } },
+    { name: "Mixed salad", short: "salad", savedId: null, unit: "g", amount: 150, per: { kcal: 20, protein_g: 1.3, carbs_g: 3, fat_g: 0.2, base: 100 } },
+    { name: "Green beans", short: "green beans", savedId: null, unit: "g", amount: 200, per: { kcal: 31, protein_g: 1.8, carbs_g: 7, fat_g: 0.2, base: 100 } },
+  ];
+  parts.push([...greens.filter((g) => !shown.has(g.name.toLowerCase())), ...greens.filter((g) => shown.has(g.name.toLowerCase()))]);
   return parts;
 }

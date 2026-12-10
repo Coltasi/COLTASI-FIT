@@ -32,7 +32,8 @@ export function MealIdea() {
     if ("error" in r) { setErr(r.error); return; }
     setIdea(r);
     setPick(r.parts.map(() => 0));
-    setSeen((s) => [...s, title(r.parts.map((o) => o[0]))]);
+    // Remember the main foods shown, so the next idea is built around different ones.
+    setSeen((s) => [...s, ...r.parts.map((o) => o[0].name)].slice(-12));
   });
 
   if (!idea) {
