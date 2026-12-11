@@ -1,5 +1,5 @@
 import { getCandidates, getDoneSetsByLift, getExerciseRows, getLastTimes, type Profile, type Supa } from "@/lib/data";
-import { GROUPS, balance, extrasFor, muscleOf, pickNudge, type Extra, type Group } from "@/lib/muscles";
+import { GROUPS, balance, extrasFor, pickNudge, type Group } from "@/lib/muscles";
 import { addDays } from "@/lib/dates";
 import { AB_POOL, abFamily, type AbPick } from "@/lib/finisher";
 import { sleepSignal, type LiftSignal, type Night } from "@/lib/coach-signals";
@@ -79,7 +79,7 @@ export async function buildLiveProps(supabase: Supa, ctx: { today: string; units
   }));
 
   // "Want more?": weekly sets per muscle group, the Coach's one nudge, and up to 3 extras per group.
-  // Ab finisher moves live on the session, not as lifts: count the done ones as core, and offer them first for core.
+  // Ab finisher moves live on the session, not as lifts: count the done ones as core. They are never offered as lifts.
   const okMove = (m: FinMove) => !!m.name && !/^none$/i.test(m.name.trim());
   const finDone = ((sh.finRows ?? []) as { session_date: string; finisher_moves: FinMove[] | null }[])
     .flatMap((r) => (Array.isArray(r.finisher_moves) ? r.finisher_moves : []).filter((m) => m.done && okMove(m)).map((m) => ({ name: m.name!.trim(), date: r.session_date, sets: Math.max(1, Number(m.sets) || 3), dose: (m.dose ?? "").trim() })));
@@ -98,14 +98,8 @@ export async function buildLiveProps(supabase: Supa, ctx: { today: string; units
     famSeen.add(f);
     abPool.push({ name: m.name, sets: m.sets, dose: m.dose, lastDone: lastByFamily.get(f) ?? null });
   }
-  // Core suggestions in Want more come from the same list, most recently done first.
-  const own: Extra[] = [...abPool].sort((x, y) => ((y.lastDone ?? "") > (x.lastDone ?? "") ? 1 : -1)).map((m) => {
-    const mm = muscleOf(m.name);
-    return { name: m.name, group: "core" as Group, target: mm?.group === "core" ? mm.target : "Abs", sets: m.sets, reps: m.dose, lastKg: null, lastDone: m.lastDone };
-  });
   const lastWorkoutMoves = finDone.filter((m) => m.date === finDone[0]?.date).map((m) => m.name);
-  const todayFinisher = (Array.isArray(s.finisher_moves) ? (s.finisher_moves as FinMove[]) : []).filter(okMove).map((m) => m.name!.trim());
-  const inSession = [...ses.map((x) => x.exercises?.name ?? ""), ...todayFinisher];
+  const inSession = ses.map((x) => x.exercises?.name ?? "");
   const idByName = new Map(exRows.map((e) => [e.name.toLowerCase(), e.id]));
   const status = balance([...sh.doneByLift, ...finDone.map((m) => ({ name: m.name, date: m.date, doneSets: m.sets, group: "core" as Group }))], today);
   const menuIds = [...new Set(GROUPS.flatMap((g) => extrasFor(g, [], () => null).map((e) => idByName.get(e.name.toLowerCase()))).filter((x): x is string => !!x))];
@@ -113,8 +107,8 @@ export async function buildLiveProps(supabase: Supa, ctx: { today: string; units
   const lastKg = (name: string) => { const id = idByName.get(name.toLowerCase()); return (id && menuLast.get(id)?.top) || null; };
   const focusActive = profile.focus_group && profile.focus_until && profile.focus_until >= today && (GROUPS as readonly string[]).includes(profile.focus_group);
   const focus = focusActive ? { group: profile.focus_group as Group, weeksLeft: Math.max(1, Math.ceil((Date.parse(profile.focus_until + "T12:00:00Z") - Date.parse(today + "T12:00:00Z")) / (7 * 864e5))) } : null;
-  const nudge = s.edit_snapshot == null ? pickNudge({ title: s.title, status, inSession, lastKg, focus, own }) : null;
-  const extras = Object.fromEntries(GROUPS.map((g) => [g, extrasFor(g, inSession, lastKg, g === "shoulders" && status.sideDeltsPerWeek < 4 ? ["Side delts"] : [], own)])) as Record<Group, ReturnType<typeof extrasFor>>;
+  const nudge = s.edit_snapshot == null ? pickNudge({ title: s.title, status, inSession, lastKg, focus }) : null;
+  const extras = Object.fromEntries(GROUPS.map((g) => [g, extrasFor(g, inSession, lastKg, g === "shoulders" && status.sideDeltsPerWeek < 4 ? ["Side delts"] : [])])) as Record<Group, ReturnType<typeof extrasFor>>;
 
   return {
     session: {

@@ -59,6 +59,12 @@ export const GUIDES: Record<string, Guide> = {
     steps: ["Upper back on a bench, bar padded over hips.","Drive hips up until your body is flat from knees to shoulders.","Squeeze glutes at the top, chin tucked."],
     mistake: "Arching the lower back instead of finishing with the glutes.",
   },
+  "Hip Thrust Machine": {
+    primary: ["Glutes"],
+    secondary: ["Hamstrings"],
+    steps: ["Upper back on the pad, belt or bar snug across your hips, feet flat.","Drive hips up until your body is flat from knees to shoulders.","Squeeze glutes at the top, chin tucked."],
+    mistake: "Arching the lower back instead of finishing with the glutes.",
+  },
   "Single Leg Weighted Calf Raise": {
     primary: ["Calves"],
     secondary: ["Ankle stabilisers"],
@@ -398,7 +404,7 @@ export const GUIDES: Record<string, Guide> = {
 };
 
 /** Library sections: one per program day, plus Kettlebell. */
-export const LIBRARY_GROUPS: [string, string[]][] = [["Upper",["Bench Press","Chest-Supported Row","Standing Overhead Press","Lat Pulldown","High to Low Cable Flies","Lying Face Pulls / Skull Crushers","Seated Overhead Press","Shoulder Press + Overhead Superset"]],["Lower",["Front Squat","Deadlift","Barbell Hip Thrust","Single Leg Weighted Calf Raise","Leg Press Calf Raise","RDL","Hamstring Machine Curl","45-Degree Hip Hinge","Single-Leg Press","Single-Leg Lunge"]],["Push",["Incline Dumbbell Press","Flat Dumbbell Press","Lateral Raises","Banded Push-Ups","Overhead Rope Extensions","Bar Triceps Pushdowns","Single-Arm Iso DB Press","Zanetti Press","Chest Flies","Skull Crushers","Triceps Dips"]],["Pull",["Weighted Pull-Ups","Seated Row","Reverse Pec Deck","Kneeling Face Pulls","Incline Dumbbell Curls","Hammer Curls","Scapular Pull-Ups","Hanging Bicep Curls","Standing Iso Dumbbell Curls"]],["Legs",["Back Squat","Bulgarian Split Squat","Glute Ham Raise","Smith Machine Calf Raises","Seated Weighted Calf Raise"]],["Kettlebell",["Kettlebell Swing","Goblet Squat","Kettlebell Clean and Press","Single-Arm Kettlebell Row","Turkish Get-Up","Kettlebell Halo","Farmer Carry","Kettlebell Front Squat","Single-Leg Kettlebell RDL","Clean Front Squat","Round the World","Kettlebell Side Lifts","Kettlebell Overhead March","Kettlebell Floor Press","Half-Kneeling Kettlebell Press","Kettlebell Curl","Suitcase Carry"]],["Bodyweight & Bosu",["Push-Ups","Bosu Ski Jumps","Bosu Single Leg Squat","Bosu Round the World"]],["Core",["Plank","Kettlebell Dead Bug","Kneeling Woodchopper","Cable Oblique Extensions","Seated Linear Leg Lift"]]];
+export const LIBRARY_GROUPS: [string, string[]][] = [["Upper",["Bench Press","Chest-Supported Row","Standing Overhead Press","Lat Pulldown","High to Low Cable Flies","Lying Face Pulls / Skull Crushers","Seated Overhead Press","Shoulder Press + Overhead Superset"]],["Lower",["Front Squat","Deadlift","Barbell Hip Thrust","Hip Thrust Machine","Smith Machine Front Squat","Seated Hamstring Curl","Single Leg Weighted Calf Raise","Leg Press Calf Raise","RDL","Hamstring Machine Curl","45-Degree Hip Hinge","Single-Leg Press","Single-Leg Lunge"]],["Push",["Incline Dumbbell Press","Flat Dumbbell Press","Lateral Raises","Banded Push-Ups","Overhead Rope Extensions","Bar Triceps Pushdowns","Single-Arm Iso DB Press","Zanetti Press","Chest Flies","Skull Crushers","Triceps Dips"]],["Pull",["Weighted Pull-Ups","Seated Row","Reverse Pec Deck","Kneeling Face Pulls","Incline Dumbbell Curls","Hammer Curls","Scapular Pull-Ups","Hanging Bicep Curls","Standing Iso Dumbbell Curls"]],["Legs",["Back Squat","Bulgarian Split Squat","Glute Ham Raise","Smith Machine Calf Raises","Seated Weighted Calf Raise"]],["Kettlebell",["Kettlebell Swing","Goblet Squat","Kettlebell Clean and Press","Single-Arm Kettlebell Row","Turkish Get-Up","Kettlebell Halo","Farmer Carry","Kettlebell Front Squat","Single-Leg Kettlebell RDL","Clean Front Squat","Round the World","Kettlebell Side Lifts","Kettlebell Overhead March","Kettlebell Floor Press","Half-Kneeling Kettlebell Press","Kettlebell Curl","Suitcase Carry"]],["Bodyweight & Bosu",["Push-Ups","Bosu Ski Jumps","Bosu Single Leg Squat","Bosu Round the World"]],["Core",["Plank","Kettlebell Dead Bug","Kneeling Woodchopper","Cable Oblique Extensions","Seated Linear Leg Lift"]]];
 
 export const guideFor = (name: string): Guide | null => GUIDES[name] ?? null;
 

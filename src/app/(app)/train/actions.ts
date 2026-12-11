@@ -11,7 +11,8 @@ import { getTz } from "@/lib/tz";
 import { writeCoachRead } from "@/lib/coach";
 import { parseCheckIn } from "@/lib/check-in";
 import { currentUser } from "@/lib/supabase/user";
-import type { SessionLiftRow } from "@/lib/rows";
+import { AB_FINISHER_NAME } from "@/lib/finisher";
+import { isAbMove, isLift } from "@/lib/library";
 import { findOrCreateExercise } from "@/lib/train-shared";
 
 async function ctx() {
@@ -86,8 +87,8 @@ export async function startSession(formData: FormData) {
   await goToOpenSession(supabase);
 
   const [{ data: day }, { data: over }, { data: fins }] = await Promise.all([
-    supabase.from("program_days").select("id, program, name, program_exercises(exercise_id, position, target_sets, rep_range)").eq("id", dayId).single(),
-    supabase.from("plan_overrides").select("exercise_id, position, target_sets, rep_range, sub_for, added").eq("day_id", dayId).order("position"),
+    supabase.from("program_days").select("id, program, name, program_exercises(exercise_id, position, target_sets, rep_range, exercises(name))").eq("id", dayId).single(),
+    supabase.from("plan_overrides").select("exercise_id, position, target_sets, rep_range, sub_for, added, exercises!plan_overrides_exercise_id_fkey(name)").eq("day_id", dayId).order("position"),
     supabase.from("finishers").select("id, name, moves, is_default").order("position"),
   ]);
   if (!day) throw new Error("That workout day no longer exists.");
@@ -130,10 +131,12 @@ export async function startSession(formData: FormData) {
   if (error?.code === "23505") await goToOpenSession(supabase);
   if (error || !session) throw new Error(error?.message ?? "Could not start the session.");
 
-  const plan: NewLift[] = over?.length
-    ? (over as unknown as Pick<SessionLiftRow, "exercise_id" | "target_sets" | "rep_range" | "sub_for" | "added">[]).map((o) => ({ exercise_id: o.exercise_id, target_sets: o.target_sets, rep_range: o.rep_range, sub_for: o.sub_for, added: o.added }))
-    : ((day.program_exercises ?? []) as { exercise_id: string; position: number; target_sets: number; rep_range: string }[]).sort((a, b) => a.position - b.position)
-        .map((pe) => ({ exercise_id: pe.exercise_id, target_sets: pe.target_sets, rep_range: pe.rep_range }));
+  // Ab moves and retired exercises never make it into the lift list, whatever a saved day says.
+  type Planned = { exercise_id: string; position: number; target_sets: number; rep_range: string | null; sub_for?: string | null; added?: boolean; exercises: { name: string } | null };
+  const lifts = (rows: unknown) => ((rows ?? []) as Planned[]).filter((r) => isLift(r.exercises?.name ?? "")).sort((a, b) => a.position - b.position);
+  const saved = lifts(over);
+  const plan: NewLift[] = (saved.length ? saved : lifts(day.program_exercises))
+    .map((r) => ({ exercise_id: r.exercise_id, target_sets: r.target_sets, rep_range: r.rep_range, sub_for: r.sub_for, added: r.added }));
   await insertLifts(supabase, session.id, plan, 1);
   revalidatePath("/", "layout");
   redirect(`/train/session/${session.id}`);
@@ -164,6 +167,13 @@ export async function addExercise(sessionId: string, formData: FormData) {
   const sets = Math.min(10, Math.max(1, Number(formData.get("sets")) || 3));
   const reps = String(formData.get("reps") ?? "").trim();
   const weightKg = Number(formData.get("weight_kg")) || null;
+  if (isAbMove(name)) {
+    // An ab move goes to today's finisher, not the lift list.
+    await supabase.from("sessions").update({ finisher: AB_FINISHER_NAME, finisher_moves: [{ name, dose: reps, sets, done: false }], finisher_done: false }).eq("id", sessionId);
+    revalidatePath(`/train/session/${sessionId}`);
+    revalidatePath(`/train/session/${sessionId}/edit`);
+    return;
+  }
   const exerciseId = await findOrCreateExercise(supabase, user.id, name);
   const [{ data: last }, { data: sess }] = await Promise.all([
     supabase.from("session_exercises").select("position").eq("session_id", sessionId).order("position", { ascending: false }).limit(1),

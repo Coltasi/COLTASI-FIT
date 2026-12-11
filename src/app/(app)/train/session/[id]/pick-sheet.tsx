@@ -4,6 +4,7 @@ import { useState } from "react";
 import { lastLine, searchCandidates } from "@/components/exercise-search";
 import { Ring, Sheet } from "@/components/sheet";
 import type { Candidate } from "@/lib/data";
+import { isAbMove } from "@/lib/library";
 import type { Units } from "@/lib/units";
 import { rowBtn } from "./parts";
 
@@ -43,7 +44,7 @@ export function PickSheet({ mode, title, options, all, units, pending, onClose, 
       <form onSubmit={(e) => { e.preventDefault(); onApply(names); }} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
         <label style={{ display: "block" }}><span className="flab">Search or type your own</span>
           <input className="fld" value={own} onChange={(e) => setOwn(e.target.value)} placeholder="e.g. KB swings" autoComplete="off" />
-          {noMatch ? <span className="cap">No match. It will be added as a new exercise.</span> : null}
+          {isAbMove(q) ? <span className="cap">That&apos;s an ab move. It goes to your ab finisher.</span> : noMatch ? <span className="cap">No match. It will be added as a new exercise.</span> : null}
         </label>
         <button type="submit" className="btn" disabled={pending || !n}>
           {pending ? "Saving…" : mode === "swap" ? (n ? `Swap in ${n}` : "Swap") : (n ? `Add ${n}` : "Add")}

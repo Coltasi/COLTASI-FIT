@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { isAbMove } from "@/lib/library";
 import { AB_FINISHER_NAME, type AbMove } from "@/lib/finisher";
 import { enqueue } from "@/lib/offline/outbox";
 import { liftView } from "@/lib/offline/reducer";
@@ -79,19 +80,20 @@ export function useWorkout({ session, exercises: initial, candidates, owed: init
     setOpenId(views[0].id);
     void enqueue({ a: "lifts", sessionId: session.id, lifts, replace: o.replace ?? null, owedId: o.owedId ?? null, order: next.map((e) => e.id) });
   }
-  /** Want more / the Coach's nudge: core moves become today's ab finisher, anything else a lift for today only. */
+  /** Makes this move today's one ab finisher. */
+  function setAbMove(name: string, dose = "", sets = 3) {
+    if (fin.on && fin.moves.length === 1 && fin.moves[0].name.toLowerCase() === name.toLowerCase()) return;
+    const moves: AbMove[] = [{ name, dose, sets, done: false }];
+    setFin({ on: true, moves });
+    setExtras((x) => ({ ...x, finisher_done: false }));
+    void enqueue({ a: "finisher", sessionId: session.id, finisher: { name: AB_FINISHER_NAME, moves } });
+  }
+
+  /** Want more / the Coach's nudge: a lift for today only. */
   function addExtraLocal(e: Extra, swapOut?: string) {
     if (swapOut) {
       setExs((prev) => prev.map((x) => (x.id === swapOut ? { ...x, skipped: "time" } : x)));
       void enqueue({ a: "skip", sessionId: session.id, seId: swapOut, reason: "time" });
-    }
-    if (e.group === "core") {
-      const moves: AbMove[] = [{ name: e.name, dose: (e.reps ?? "").slice(0, 40), sets: e.sets, done: false }];
-      if (fin.on && fin.moves.length === 1 && fin.moves[0].name.toLowerCase() === e.name.toLowerCase()) return;
-      setFin({ on: true, moves });
-      setExtras((x) => ({ ...x, finisher_done: false }));
-      void enqueue({ a: "finisher", sessionId: session.id, finisher: { name: AB_FINISHER_NAME, moves } });
-      return;
     }
     placeLifts([newLift(candidates, e.name, { sets: e.sets, reps: (e.reps ?? "").slice(0, 20), oneOff: true })]);
   }
@@ -127,7 +129,12 @@ export function useWorkout({ session, exercises: initial, candidates, owed: init
   /** The names picked in the swap or add sheet. */
   function applyPicks(s: { mode: "swap" | "add"; ex?: SEx }, names: string[]) {
     if (!names.length) return;
-    const picks = [...new Set(names.map((x) => x.trim()).filter(Boolean))].slice(0, 8).map((n) => newLift(candidates, n, { added: s.mode === "add" && session.kind === "split" }));
+    const typed = [...new Set(names.map((x) => x.trim()).filter(Boolean))].slice(0, 8);
+    // A typed ab move goes to the finisher, never into the lift list.
+    const ab = typed.find(isAbMove);
+    if (ab) setAbMove(ab);
+    const picks = typed.filter((n) => !isAbMove(n)).map((n) => newLift(candidates, n, { added: s.mode === "add" && session.kind === "split" }));
+    if (!picks.length) return;
     if (s.mode === "swap" && s.ex) {
       if (s.ex.sets.some((z) => z.done)) return; // logged lifts are locked
       placeLifts(picks, { replace: s.ex.id });

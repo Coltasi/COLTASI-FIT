@@ -1,4 +1,5 @@
 import type { createClient } from "@/lib/supabase/server";
+import { mergedInto } from "@/lib/library";
 import { exerciseKey, groupExercises, type ExerciseRow } from "@/lib/exercise-match";
 
 type Supa = Awaited<ReturnType<typeof createClient>>;
@@ -10,7 +11,8 @@ export async function findOrCreateExercise(supabase: Supa, userId: string, name:
   // Same lift under another spelling ("KB swings" = "Kettlebell Swing") reuses that exercise, so history stays in one place.
   const { data: all } = await supabase.from("exercises").select("id, name, created_by, created_at");
   const { byKey } = groupExercises((all ?? []) as ExerciseRow[]);
-  const hit = byKey.get(exerciseKey(clean));
+  const merged = mergedInto(clean);
+  const hit = (merged ? byKey.get(exerciseKey(merged)) : undefined) ?? byKey.get(exerciseKey(clean));
   if (hit) return hit.rep.id;
   const { data, error } = await supabase.from("exercises").insert({ name: clean, created_by: userId }).select("id").single();
   if (error || !data) throw new Error(error?.message ?? "Could not add that exercise.");

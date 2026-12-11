@@ -4,7 +4,7 @@ import { useState, useSyncExternalStore, useTransition } from "react";
 import { Sheet } from "@/components/sheet";
 import { CoachMark } from "@/components/ui";
 import { IconBack, IconCheck } from "@/components/icons";
-import { GROUP_LABEL, GROUPS, type Extra, type Group, type GroupStatus, type Nudge } from "@/lib/muscles";
+import { GROUP_LABEL, LIFT_GROUPS, type Extra, type Group, type GroupStatus, type Nudge } from "@/lib/muscles";
 import { w, unit, type Units } from "@/lib/units";
 import { enqueue } from "@/lib/offline/outbox";
 import { WORKOUT_CAP_MIN, minPerSet } from "@/lib/duration";
@@ -15,12 +15,11 @@ export type Budget = { minutes: number; swappable: { id: string; name: string; m
 
 export type More = { status: GroupStatus[]; nudge: Nudge | null; extras: Record<Group, Extra[]>; focus: Group | null };
 
-const mmdd = (iso: string) => `${iso.slice(5, 7)}-${iso.slice(8, 10)}-${iso.slice(0, 4)}`;
-const lastText = (e: Extra, units: Units) => (e.lastKg ? `${w(e.lastKg, units)} ${unit(units)}` : e.lastDone ? mmdd(e.lastDone) : e.lastDone === null ? "Not yet" : "New");
+const lastText = (e: Extra, units: Units) => (e.lastKg ? `${w(e.lastKg, units)} ${unit(units)}` : "New");
 
-/** Labelled columns: no "3 × 12 last 8 kg" lines. Reps only when known (ab-finisher moves often have none). */
+/** Labelled columns: no "3 × 12 last 8 kg" lines. */
 function Dose({ e, units }: { e: Extra; units: Units }) {
-  const cells = [["Sets", String(e.sets)], ...(e.reps ? [["Reps", e.reps]] : []), [e.lastKg ? "Last time" : e.lastDone !== undefined ? "Last done" : "Last time", lastText(e, units)]];
+  const cells = [["Sets", String(e.sets)], ...(e.reps ? [["Reps", e.reps]] : []), ["Last time", lastText(e, units)]];
   return (
     <div style={{ display: "grid", gridTemplateColumns: cols(cells.length), gap: 12 }}>
       {cells.map(([l, v]) => (
@@ -33,7 +32,7 @@ function Dose({ e, units }: { e: Extra; units: Units }) {
   );
 }
 
-const extraMin = (e: Extra) => (e.group === "core" ? 0 : e.sets * minPerSet(e.name));
+const extraMin = (e: Extra) => e.sets * minPerSet(e.name);
 
 /** Shown when adding would push the workout past 60 minutes: pick a lift to swap out (it's skipped for today). */
 function SwapPicker({ over, options, busy, onSwap, onAddAnyway, onCancel }: {
@@ -62,7 +61,7 @@ function SwapPicker({ over, options, busy, onSwap, onAddAnyway, onCancel }: {
 /** The Coach's one suggestion for this workout, when a group has been light (or is the user's focus). */
 export function CoachNudge({ sessionId, nudge, units, budget, onAdd }: {
   sessionId: string; nudge: Nudge; units: Units; budget: Budget;
-  /** Adds it to the workout (core moves become the ab finisher), optionally skipping a lift for time. */
+  /** Adds it to the workout optionally skipping a lift for time. */
   onAdd: (e: Extra, swapOut?: string) => void;
 }) {
   const key = `nudge-off:${sessionId}`;
@@ -114,7 +113,7 @@ export function WantMore({ sessionId, more, units, budget, onAdd }: {
   const add = (e: Extra, swapOut?: string) => {
     const out = swapOut ? options.find((o) => o.id === swapOut) : null;
     onAdd(e, out?.id);
-    setAdded((a) => (e.group === "core" ? [e.name] : [...a, e.name]));
+    setAdded((a) => [...a, e.name]);
     setMins((m) => m + extraMin(e) - (out?.minutes ?? 0));
     if (out) setGone((g) => [...g, out.id]);
     setPicking(null);
@@ -139,7 +138,7 @@ export function WantMore({ sessionId, more, units, budget, onAdd }: {
           {step === "pick" ? (
             <>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10 }}>
-                {GROUPS.map((g) => {
+                {LIFT_GROUPS.map((g) => {
                   const st = statusOf(g);
                   const on = group === g;
                   return (
@@ -198,7 +197,7 @@ export function WantMore({ sessionId, more, units, budget, onAdd }: {
                   </div>
                 );
               }) : <p className="cap">Everything for this group is already in today&apos;s workout.</p>}
-              <p className="cap">{group === "core" ? "Your pick becomes today's ab finisher." : `Added for today only, at the end of your workout. Your workout is about ${mins} minutes.`}</p>
+              <p className="cap">Added for today only, at the end of your workout. Your workout is about {mins} minutes.</p>
               <div className="card" style={{ padding: "14px 16px", display: "flex", alignItems: "center", gap: 12 }}>
                 <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2 }}>
                   <span style={{ fontSize: 16, fontWeight: 700, color: "var(--navy)" }}>Keep {GROUP_LABEL[group].toLowerCase()} as a focus</span>

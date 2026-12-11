@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { isLift, mergedInto } from "@/lib/library";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { Units } from "@/lib/units";
@@ -81,9 +82,10 @@ export async function getProgram(supabase: Supa): Promise<ProgramDay[]> {
   return ((data ?? []) as unknown as { id: string; program: ProgramDay["program"]; name: string; day_order: number; program_exercises: { exercise_id: string; position: number; target_sets: number; rep_range: string; exercises: { name: string } | null }[] | null }[])
     .map((d) => {
       const template: PlanLift[] = (d.program_exercises ?? [])
+        .filter((pe) => isLift(pe.exercises?.name ?? ""))
         .map((pe) => ({ exercise_id: pe.exercise_id, name: pe.exercises?.name ?? "", position: pe.position, target_sets: pe.target_sets, rep_range: pe.rep_range }))
         .sort((a: PlanLift, b: PlanLift) => a.position - b.position);
-      const over = overrides.get(d.id);
+      const over = overrides.get(d.id)?.filter((l) => isLift(l.name));
       return { id: d.id, program: d.program, name: d.name, day_order: d.day_order, template, exercises: over?.length ? over : template, overridden: !!over?.length };
     })
     .sort((a, b) => (a.program === b.program ? a.day_order - b.day_order : a.program === "split" ? -1 : 1));
@@ -155,7 +157,10 @@ export type Candidate = { name: string; last: LastTime | null; /** Exercise id (
 export async function getCandidates(supabase: Supa, excludeSessionId?: string): Promise<Candidate[]> {
   const { groups } = groupExercises(await getExerciseRows(supabase));
   const last = await getLastTimes(supabase, groups.map((g) => g.rep.id), excludeSessionId);
-  return groups.map((g) => ({ name: g.rep.name, last: last.get(g.rep.id) ?? null, id: g.rep.id }));
+  // A merged name is hidden once the exercise that replaced it exists.
+  const have = new Set(groups.map((g) => g.rep.name));
+  const offered = groups.filter((g) => isLift(g.rep.name) && !have.has(mergedInto(g.rep.name) ?? ""));
+  return offered.map((g) => ({ name: g.rep.name, last: last.get(g.rep.id) ?? null, id: g.rep.id }));
 }
 
 export type WeekState = {

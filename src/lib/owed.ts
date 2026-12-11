@@ -2,6 +2,7 @@ import type { Supa } from "@/lib/data";
 import { getExerciseRows } from "@/lib/exercise-rows";
 import { addDays, fmtShort } from "@/lib/dates";
 import { GUIDES } from "@/lib/exercise-guides";
+import { isLift } from "@/lib/library";
 import { groupExercises } from "@/lib/exercise-match";
 
 export type SkipReason = "sore" | "equipment" | "time";
@@ -42,7 +43,7 @@ export async function getOwed(supabase: Supa, today: string): Promise<Owed[]> {
       .gte("sessions.session_date", since30),
     getExerciseRows(supabase),
   ]);
-  const rows = ((skipped ?? []) as unknown as SkipRow[]).filter((r) => !r.skill);
+  const rows = ((skipped ?? []) as unknown as SkipRow[]).filter((r) => !r.skill && isLift(r.exercises?.name ?? ""));
   if (!rows.length) return [];
   const { keyById, byKey } = groupExercises(exRows);
   const keyOf = (id: string) => keyById.get(id) ?? id;

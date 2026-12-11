@@ -22,7 +22,7 @@ const BY_NAME: Record<string, Info> = {
   "zanetti press": { group: "shoulders", target: "Front delts", kind: "compound" },
   "shoulder press + overhead superset": { group: "shoulders", target: "Front delts", kind: "compound" },
   "half-kneeling kettlebell press": { group: "shoulders", target: "Stability", kind: "stability" },
-  "kettlebell overhead march": { group: "shoulders", target: "Stability", kind: "stability" },
+  "kettlebell overhead march": { group: "core", target: "Core", kind: "stability" },
   "kettlebell halo": { group: "shoulders", target: "Stability", kind: "stability" },
   "kettlebell side lifts": { group: "shoulders", target: "Side delts", kind: "iso" },
   "turkish get-up": { group: "shoulders", target: "Stability", kind: "stability" },
@@ -36,6 +36,7 @@ const BY_NAME: Record<string, Info> = {
   "seated row": { group: "back", target: "Upper back", kind: "compound" },
   "trx rows": { group: "back", target: "Upper back", kind: "compound" },
   "single-arm kettlebell row": { group: "back", target: "Lats", kind: "compound" },
+  "hip thrust machine": { group: "legs", target: "Glutes", kind: "compound" },
   "deadlift": { group: "back", target: "Lower back", kind: "compound" },
   "bench press": { group: "chest", target: "Chest", kind: "compound" },
   "flat dumbbell press": { group: "chest", target: "Chest", kind: "compound" },
@@ -94,24 +95,27 @@ export function muscleOf(name: string): (Info & { kind: Kind }) | null {
 const WEEKLY_MIN: Record<Group, number> = { shoulders: 8, back: 10, chest: 8, arms: 8, legs: 10, core: 4 };
 const SIDE_DELT_MIN = 4;
 
+/** Groups the Coach and "Want more?" may add lifts for. Core is the ab finisher's job. */
+export const LIFT_GROUPS: Group[] = GROUPS.filter((g) => g !== "core");
+
 /** Which groups a day is for, by its title. Anything else (custom, kettlebell, full body) can take any group. */
 export function groupsForDay(title: string): Group[] {
   const t = title.toLowerCase();
   if (/upper/.test(t)) return ["shoulders", "back", "chest", "arms"];
   if (/push/.test(t)) return ["shoulders", "chest", "arms"];
   if (/pull/.test(t)) return ["back", "arms", "shoulders"];
-  if (/lower|leg/.test(t)) return ["legs", "core"];
-  return [...GROUPS];
+  if (/lower|leg/.test(t)) return ["legs"];
+  return [...LIFT_GROUPS];
 }
 
 /** Suggestions per group, best first: each fills a different part of the group. Names match the library. */
 const MENU: Record<Group, string[]> = {
-  shoulders: ["Lateral Raises", "Reverse Pec Deck", "Half-Kneeling Kettlebell Press", "Kneeling Face Pulls", "Kettlebell Overhead March"],
+  shoulders: ["Lateral Raises", "Reverse Pec Deck", "Seated Overhead Press", "Kneeling Face Pulls"],
   back: ["Chest-Supported Row", "Lat Pulldown", "Single-Arm Kettlebell Row", "Scapular Pull-Ups", "TRX Rows"],
   chest: ["Incline Dumbbell Press", "Chest Flies", "High to Low Cable Flies", "Push-Ups"],
-  arms: ["Bayesian Curl", "Overhead Rope Extensions", "Hammer Curls", "Bar Triceps Pushdowns"],
-  legs: ["Bulgarian Split Squat", "Single-Leg Kettlebell RDL", "Kettlebell Swing", "Goblet Squat", "Hamstring Machine Curl"],
-  core: ["Kettlebell Dead Bug", "Suitcase Carry", "Kneeling Woodchopper", "Plank"],
+  arms: ["Bayesian Curl", "Overhead Rope Extensions", "Hanging Bicep Curls", "Bar Triceps Pushdowns"],
+  legs: ["Bulgarian Split Squat", "Single-Leg Kettlebell RDL", "Kettlebell Swing", "Goblet Squat", "Seated Hamstring Curl"],
+  core: [], // ab moves are picked in the ab finisher, never added as lifts
 };
 
 const DOSE: Record<Kind, { sets: number; reps: string }> = {
@@ -121,9 +125,7 @@ const DOSE: Record<Kind, { sets: number; reps: string }> = {
 };
 
 export type GroupStatus = { group: Group; label: string; perWeek: number; light: boolean };
-export type Extra = { name: string; group: Group; target: string; sets: number; reps: string; lastKg: number | null;
-  /** For ab-finisher moves (no weight logged): the last day it was done. */
-  lastDone?: string | null };
+export type Extra = { name: string; group: Group; target: string; sets: number; reps: string; lastKg: number | null };
 export type Nudge = { group: Group; text: string; extra: Extra };
 
 type HistRow = { name: string; date: string; doneSets: number; group?: Group };
@@ -149,16 +151,12 @@ export function balance(rows: HistRow[], today: string): { groups: GroupStatus[]
 }
 
 /** Up to 3 extras for a group: not already in today's workout, one per target where possible, lights first. */
-export function extrasFor(group: Group, inSession: string[], lastKg: (name: string) => number | null, lightTargets: string[] = [], own: Extra[] = []): Extra[] {
+export function extrasFor(group: Group, inSession: string[], lastKg: (name: string) => number | null, lightTargets: string[] = []): Extra[] {
   const have = new Set(inSession.map((n) => n.toLowerCase()));
-  // The user's own moves (their ab finisher, for core) come first; the built-in menu fills the rest.
-  const mine = own.filter((e) => e.group === group && !have.has(e.name.toLowerCase()));
-  const taken = new Set(mine.map((e) => e.name.toLowerCase()));
-  const pool: Extra[] = [...mine, ...MENU[group].filter((n) => !have.has(n.toLowerCase()) && !taken.has(n.toLowerCase())).map((name) => {
+  const pool: Extra[] = MENU[group].filter((n) => !have.has(n.toLowerCase())).map((name) => {
     const m = muscleOf(name)!;
     return { name, group, target: m.target, ...DOSE[m.kind], lastKg: lastKg(name) };
-  })];
-  if (mine.length) return pool.slice(0, 3);
+  });
   pool.sort((a, b) => Number(lightTargets.includes(b.target)) - Number(lightTargets.includes(a.target)));
   const out: Extra[] = [], seen = new Set<string>();
   for (const e of pool) if (!seen.has(e.target)) { out.push(e); seen.add(e.target); }
@@ -172,13 +170,13 @@ export function extrasFor(group: Group, inSession: string[], lastKg: (name: stri
  */
 export function pickNudge(opts: {
   title: string; status: { groups: GroupStatus[]; sideDeltsPerWeek: number }; inSession: string[];
-  lastKg: (name: string) => number | null; focus: { group: Group; weeksLeft: number } | null; own?: Extra[];
+  lastKg: (name: string) => number | null; focus: { group: Group; weeksLeft: number } | null;
 }): Nudge | null {
   const fits = groupsForDay(opts.title);
   const sets = (x: number) => { const n = Math.round(x); return `${n} ${n === 1 ? "set" : "sets"}`; };
   if (opts.focus && fits.includes(opts.focus.group)) {
     const g = opts.focus.group;
-    const extra = extrasFor(g, opts.inSession, opts.lastKg, g === "shoulders" && opts.status.sideDeltsPerWeek < SIDE_DELT_MIN ? ["Side delts"] : [], opts.own)[0];
+    const extra = extrasFor(g, opts.inSession, opts.lastKg, g === "shoulders" && opts.status.sideDeltsPerWeek < SIDE_DELT_MIN ? ["Side delts"] : [])[0];
     if (extra) return { group: g, extra, text: `${GROUP_LABEL[g]} focus, ${opts.focus.weeksLeft} ${opts.focus.weeksLeft === 1 ? "week" : "weeks"} left. Add ${extra.name.toLowerCase()} at the end today?` };
   }
   if (fits.includes("shoulders") && opts.status.sideDeltsPerWeek < SIDE_DELT_MIN) {
@@ -189,7 +187,7 @@ export function pickNudge(opts: {
     .filter((x) => x.light && fits.includes(x.group))
     .sort((a, b) => a.perWeek / WEEKLY_MIN[a.group] - b.perWeek / WEEKLY_MIN[b.group]);
   for (const l of light) {
-    const extra = extrasFor(l.group, opts.inSession, opts.lastKg, [], opts.own)[0];
+    const extra = extrasFor(l.group, opts.inSession, opts.lastKg, [])[0];
     if (extra) return { group: l.group, extra, text: `Your ${l.label.toLowerCase()} got ${sets(l.perWeek)} a week this month. Add ${extra.name.toLowerCase()} at the end today?` };
   }
   return null;
