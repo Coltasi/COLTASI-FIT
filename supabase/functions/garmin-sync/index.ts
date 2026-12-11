@@ -62,10 +62,13 @@ type Day = { day: string; steps?: number | null; kcal_total?: number | null; kca
 async function syncRange(link: Link, from: string, to: string) {
   const days = new Map<string, Day>();
   const at = (d: string) => days.get(d) ?? (days.set(d, { day: d }), days.get(d)!);
+  // Garmin's reply shape isn't documented, so its rows are read loosely.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  type Raw = Record<string, any>;
   for (let a = from; a <= to; a = addDays(a, 28)) {
     const b = addDays(a, 27) < to ? addDays(a, 27) : to;
     const sum = await get(link, "/usersummary-service/v2/dailysummaries", { startDate: a, endDate: b });
-    for (const s of (Array.isArray(sum) ? sum : sum?.data ?? []) as Record<string, any>[]) {
+    for (const s of (Array.isArray(sum) ? sum : sum?.data ?? []) as Raw[]) {
       if (!s?.calendarDate) continue;
       const d = at(s.calendarDate);
       d.steps = s.movement?.steps?.value ?? null;
@@ -77,7 +80,7 @@ async function syncRange(link: Link, from: string, to: string) {
       d.body_battery_max = s.bodyBattery?.maxValue ?? null;
     }
     const sl = await get(link, "/sleep-service/sleep/dailySleepSummariesByDate", { startDate: a, endDate: b });
-    for (const s of (Array.isArray(sl) ? sl : sl?.data ?? []) as Record<string, any>[]) {
+    for (const s of (Array.isArray(sl) ? sl : sl?.data ?? []) as Raw[]) {
       if (!s?.calendarDate || !s.sleepTimeSeconds) continue;
       const d = at(s.calendarDate);
       d.sleep_seconds = s.sleepTimeSeconds;

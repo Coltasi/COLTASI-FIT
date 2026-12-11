@@ -1,3 +1,4 @@
+import { isUuid } from "@/lib/uuid";
 import { after } from "next/server";
 import type { createClient } from "@/lib/supabase/server";
 import { DEFAULT_WARMUP_MIN, WARMUP_MINS } from "@/lib/warmup";
@@ -21,7 +22,6 @@ type Ctx = { supabase: Supa; userId: string; tz: string };
 
 const WARMUPS = ["stairs", "elliptical", "treadmill", "rower"];
 const SET_EFFORTS = ["easy", "hard", "failed"];
-const isUuid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const need = (...ids: unknown[]) => { for (const id of ids) if (!isUuid(id)) throw new BadOp("bad id"); };
 
 /** A change that can never succeed (malformed). Reported back so it doesn't block the queue forever. */

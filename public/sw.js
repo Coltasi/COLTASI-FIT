@@ -204,11 +204,12 @@ async function networkFirstNavigation(event) {
   }
 }
 
-// The workout page with signal; the phone's copy of the workout (/train/live) without it.
-async function liveSessionNavigation(event, id) {
-  const fallback = () => Response.redirect(new URL(`/train/live?id=${id}`, self.location.origin).href, 302);
+// Screens that can be drawn from the phone's own copy: use the live page when the network answers in
+// time, otherwise redirect to `to`.
+async function phoneNavigation(event, to, timeoutMs = LIVE_TIMEOUT_MS) {
+  const fallback = () => Response.redirect(new URL(to, self.location.origin).href, 302);
   const network = fetch(event.request);
-  const timeout = new Promise((resolve) => setTimeout(() => resolve(null), LIVE_TIMEOUT_MS));
+  const timeout = new Promise((resolve) => setTimeout(() => resolve(null), timeoutMs));
   try {
     const res = await Promise.race([network, timeout]);
     if (res) return res;
@@ -222,21 +223,11 @@ async function liveSessionNavigation(event, id) {
 // Add food and Add a drink with signal; the phone's copy (/food/live) without it.
 const FOOD_ADD = /^\/food\/add(\/drink)?\/?$/;
 
-async function foodAddNavigation(event, url, drink) {
+function foodView(url, drink) {
   const q = new URLSearchParams({ view: drink ? "drink" : "add" });
   const day = url.searchParams.get("day");
   if (day) q.set("day", day);
-  const fallback = () => Response.redirect(new URL(`/food/live?${q}`, self.location.origin).href, 302);
-  const network = fetch(event.request);
-  const timeout = new Promise((resolve) => setTimeout(() => resolve(null), NAV_TIMEOUT_MS));
-  try {
-    const res = await Promise.race([network, timeout]);
-    if (res) return res;
-    network.catch(() => {});
-    return fallback();
-  } catch {
-    return fallback();
-  }
+  return `/food/live?${q}`;
 }
 
 // Check-ins, Mind, sleep, steps and weigh-ins with signal; the phone's copy (/log/live) without it.
@@ -252,20 +243,6 @@ function logView(url) {
   if (item) q.set("id", item[1]);
   if (url.searchParams.get("support") === "1") q.set("support", "1");
   return `/log/live?${q}`;
-}
-
-async function phoneNavigation(event, to) {
-  const fallback = () => Response.redirect(new URL(to, self.location.origin).href, 302);
-  const network = fetch(event.request);
-  const timeout = new Promise((resolve) => setTimeout(() => resolve(null), LIVE_TIMEOUT_MS));
-  try {
-    const res = await Promise.race([network, timeout]);
-    if (res) return res;
-    network.catch(() => {});
-    return fallback();
-  } catch {
-    return fallback();
-  }
 }
 
 // Fetch the main screens plus the JS/CSS they reference, so they open offline.
@@ -329,12 +306,12 @@ self.addEventListener("fetch", (event) => {
   if (request.mode === "navigate") {
     const live = url.pathname.match(LIVE_SESSION);
     if (live) {
-      event.respondWith(liveSessionNavigation(event, live[1]));
+      event.respondWith(phoneNavigation(event, `/train/live?id=${live[1]}`));
       return;
     }
     const food = url.pathname.match(FOOD_ADD);
     if (food) {
-      event.respondWith(foodAddNavigation(event, url, !!food[1]));
+      event.respondWith(phoneNavigation(event, foodView(url, !!food[1]), NAV_TIMEOUT_MS));
       return;
     }
     const log = logView(url);

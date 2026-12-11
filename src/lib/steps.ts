@@ -26,7 +26,3 @@ export function stepSummary(rows: StepDay[], today: string) {
     daysPrev7: prev.length,
   };
 }
-
-export const fmtSteps = (n: number) => n.toLocaleString("en-US");
-/** 8400 -> "8.4k" */
-export const fmtK = (n: number) => (n >= 1000 ? `${Math.round(n / 100) / 10}k` : String(n));

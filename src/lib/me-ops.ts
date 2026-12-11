@@ -1,3 +1,4 @@
+import { isUuid } from "@/lib/uuid";
 import { after } from "next/server";
 import type { createClient } from "@/lib/supabase/server";
 import { addDays, todayIn } from "@/lib/dates";
@@ -14,7 +15,6 @@ type Ctx = { supabase: Supa; userId: string; tz: string };
 
 const FEELINGS = ["energetic", "rested", "groggy", "tired", "exhausted"];
 const FLAGS = ["interrupted", "woke_early", "restless", "nightmares", "good_dreams", "slept_through"];
-const isUuid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 
 /** A value the database will never accept must not block the queue for good; anything else is retried. */
 const fail = (e: { message: string; code?: string } | null | undefined) => {

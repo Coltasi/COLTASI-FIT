@@ -1,12 +1,6 @@
 /** How hard one working set felt, tapped right after ticking it. */
 export type SetEffort = "easy" | "hard" | "failed";
 
-export const SET_EFFORTS: { id: SetEffort; label: string; sub: string }[] = [
-  { id: "easy", label: "Easy", sub: "3+ left" },
-  { id: "hard", label: "Hard", sub: "1–2 left" },
-  { id: "failed", label: "Failed", sub: "0 left" },
-];
-
 export const SET_EFFORT_LABEL: Record<SetEffort, string> = { easy: "Easy", hard: "Hard", failed: "Failed" };
 
 export const isSetEffort = (v: unknown): v is SetEffort => v === "easy" || v === "hard" || v === "failed";

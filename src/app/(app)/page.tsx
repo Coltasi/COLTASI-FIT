@@ -7,21 +7,16 @@ import { EVENING_COLS, eveningDone, type EveningRow } from "@/lib/mind";
 import { InstallCard } from "@/components/install-card";
 import { IconChevron } from "@/components/icons";
 import { getContext, getProgram, getWeekState } from "@/lib/data";
-import { addDays } from "@/lib/dates";
+import { addDays, daysBetween, fmtMDY, fmtShort } from "@/lib/dates";
 import { isWeighDay } from "@/lib/weigh";
-
-type CalSession = { id: string; date: string; kind: string; title: string };
 import { startSession } from "./train/actions";
 import { PhoneStartForm } from "@/components/phone-start";
 import { getOwed, owedFor, SKIP_LABEL } from "@/lib/owed";
 import type { Num, NightRow } from "@/lib/rows";
-import { daysBetween } from "@/lib/dates";
 import { pepTalk } from "@/lib/pep";
 import { breakLabel } from "@/lib/breaks";
 import { getEnergy } from "@/lib/energy";
 import { dayOffStatus, type SkipDayReason } from "@/lib/skip-day";
-import { fmtShort, fmtMDY } from "@/lib/dates";
-
 
 /** Today: Stoic line, the workout with the Coach's line inside it, the check-in while it's due, then today's bars. */
 export default async function OverviewPage() {
@@ -49,13 +44,13 @@ export default async function OverviewPage() {
     supabase.from("mind_evenings").select(EVENING_COLS).gt("day", addDays(today, -7)).lte("day", today),
     supabase.from("skipped_days").select("day_name, reason").eq("day", today).maybeSingle(),
   ]);
-  const [week, { data: read }, { data: sleeps }, { data: weekSessions }, owedAll, { data: calRows }, { data: foodRows }] = await Promise.all([
+  const [week, { data: read }, { data: sleeps }, { data: weekSessions }, owedAll, { data: lastBefore }, { data: foodRows }] = await Promise.all([
     getWeekState(supabase, today, programP),
     supabase.from("coach_reads").select("kind, source_id, headline, next_session, lifting, weight, recovery, signals").order("created_at", { ascending: false }).limit(1),
     supabase.from("sleep_logs").select("night_of, hours, wake_feeling, flags, note").gte("night_of", addDays(today, -7)).order("night_of"),
     supabase.from("sessions").select("session_date").eq("status", "done").gte("session_date", sunday),
     getOwed(supabase, today),
-    supabase.from("sessions").select("id, session_date, kind, title").eq("status", "done").gte("session_date", addDays(today, -400)).order("session_date"),
+    supabase.from("sessions").select("session_date").eq("status", "done").gte("session_date", addDays(today, -400)).lt("session_date", today).order("session_date", { ascending: false }).limit(1),
     supabase.from("food_logs").select("kcal, protein_g").eq("day", today),
   ]);
   const [{ data: stepToday }, energy] = await stepsP;
@@ -72,8 +67,6 @@ export default async function OverviewPage() {
   const food = (foodRows ?? []) as { kcal: number; protein_g: Num }[];
   const foodKcal = food.reduce((s, r) => s + Number(r.kcal), 0);
   const foodProtein = food.reduce((s, r) => s + Number(r.protein_g), 0);
-  const calSessions: CalSession[] = ((calRows ?? []) as { id: string; session_date: string; kind: string; title: string }[])
-    .map((r) => ({ id: r.id, date: r.session_date, kind: r.kind, title: r.title }));
   const night = addDays(today, -1);
   const nights = (sleeps ?? []) as NightRow[];
   const lastNight = nights.find((s) => s.night_of === night);
@@ -86,8 +79,6 @@ export default async function OverviewPage() {
 
   // A finished session today (custom or kettlebell included) counts as today's workout.
   const doneToday = !week.inProgress && week.doneToday.length ? week.doneToday : null;
-
-
 
   // Skipped lifts that suit the next workout: the Coach reminds you before you start.
   const owed = !week.inProgress && !doneToday && day ? owedFor(owedAll, day.name, day.exercises.map((x) => x.name)) : [];
@@ -112,7 +103,7 @@ export default async function OverviewPage() {
   const drinkDay = (lastDrink?.[0] as { day: string } | undefined)?.day ?? null;
   const foodStart = (firstFood?.[0] as { day: string } | undefined)?.day ?? null;
   const dryFrom = drinkDay ? addDays(drinkDay, 1) : foodStart;
-  const before = calSessions.filter((x) => x.date < today).at(-1)?.date ?? null;
+  const before = (lastBefore?.[0] as { session_date: string } | undefined)?.session_date ?? null;
   const scan = lastScan?.[0] as { scanned_on: string; weight_kg: Num | null; body_fat_pct: Num | null } | undefined;
   const wi = lastWeigh?.[0] as { measured_on: string; weight_kg: Num } | undefined;
   const nowKg = wi && (!scan?.weight_kg || wi.measured_on >= scan.scanned_on) ? Number(wi.weight_kg) : scan?.weight_kg != null ? Number(scan.weight_kg) : null;
@@ -189,7 +180,7 @@ export default async function OverviewPage() {
 
   return (
     <main className="screen" style={{ gap: 24 }}>
-      <PageHeader gear aboveGap={14} above={`${DAYNAME[dow]} ${fmtDayMonth(today)}`} title={firstName ? `Hello, ${firstName}` : "Hello"} />
+      <PageHeader gear aboveGap={14} above={`${DAYNAME[dow]} ${fmtMDY(today)}`} title={firstName ? `Hello, ${firstName}` : "Hello"} />
 
       <StoicCard line={stoicFor(today)} />
 
@@ -245,11 +236,6 @@ export default async function OverviewPage() {
           </Link>
         ))}
       </div>
-
     </main>
   );
-}
-
-function fmtDayMonth(d: string) {
-  return fmtMDY(d);
 }

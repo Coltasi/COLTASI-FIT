@@ -1,3 +1,4 @@
+import { isUuid } from "@/lib/uuid";
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
@@ -9,7 +10,6 @@ import { runMeOp } from "@/lib/me-ops";
 import { isFoodOp, isMeOp, type QueuedOp } from "@/lib/offline/types";
 
 const MAX_BATCH = 40;
-const isUuid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 
 /**
  * The phone's offline outbox sends its saved changes here, oldest first. Each is applied once

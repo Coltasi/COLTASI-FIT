@@ -5,21 +5,8 @@ const base = (size = 20): SVGProps<SVGSVGElement> => ({
   width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor",
   strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true,
 });
-
-export const IconHome = ({ size, ...p }: P) => (
-  <svg {...base(size)} {...p}><path d="M4 11.5 12 4l8 7.5" /><path d="M6 10v9a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-9" /></svg>
-);
-export const IconTrain = ({ size, ...p }: P) => (
-  <svg {...base(size)} {...p}><path d="M4 9v6" /><path d="M2 10v4" /><path d="M20 10v4" /><path d="M22 9v6" /><path d="M6 12h12" /><rect x="4" y="8" width="4" height="8" rx="1" /><rect x="16" y="8" width="4" height="8" rx="1" /></svg>
-);
-export const IconProgress = ({ size, ...p }: P) => (
-  <svg {...base(size)} {...p}><path d="M4 19V5" /><path d="M4 19h16" /><path d="M7 15l4-4 3 3 5-6" /></svg>
-);
 export const IconCoach = ({ size, ...p }: P) => (
   <svg {...base(size)} {...p}><path d="M4 5h16v11H8l-4 4V5Z" /></svg>
-);
-export const IconClock = ({ size, ...p }: P) => (
-  <svg {...base(size)} {...p}><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>
 );
 export const IconBack = ({ size, ...p }: P) => (
   <svg {...base(size)} strokeWidth={2} {...p}><path d="m15 6-6 6 6 6" /></svg>
@@ -63,9 +50,6 @@ export const IconDoc = ({ size = 18, ...p }: P) => (
 export const IconGear = ({ size = 20, ...p }: P) => (
   <svg {...base(size)} {...p}><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z" /></svg>
 );
-export const IconBook = ({ size = 20, ...p }: P) => (
-  <svg {...base(size)} {...p}><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5Z" /><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5Z" /></svg>
-);
 export const IconPlay = ({ size = 18, ...p }: P) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden {...p}><path d="M8 5v14l11-7z" /></svg>
 );
@@ -86,9 +70,6 @@ export const IconImage = ({ size = 22, ...p }: P) => (
 );
 export const IconGlass = ({ size = 22, ...p }: P) => (
   <svg {...base(size)} {...p}><path d="M7 3h10l-1 8a4 4 0 0 1-8 0z" /><path d="M12 15v6M8 21h8" /></svg>
-);
-export const IconMind = ({ size, ...p }: P) => (
-  <svg {...base(size)} {...p}><circle cx="12" cy="12" r="8.5" /><path d="M8.5 13.5s1.3 2 3.5 2 3.5-2 3.5-2" /><path d="M9 9.5h.01M15 9.5h.01" /></svg>
 );
 /* Mind stack: one icon per kind of med or supplement. */
 export const IconPill = ({ size = 22, ...p }: P) => (
@@ -130,9 +111,6 @@ export const IconApple = ({ size = 22, ...p }: P) => (
 );
 export const IconTrend = ({ size = 22, ...p }: P) => (
   <svg {...base(size)} strokeWidth={2.1} {...p}><path d="M3.5 17.5 9 12l3.5 3.5L20.5 7.5" /><path d="M15 7.5h5.5V13" /></svg>
-);
-export const IconLotus = ({ size = 22, ...p }: P) => (
-  <svg {...base(size)} strokeWidth={2.1} {...p}><path d="M12 20.5c-4.2 0-8.2-2.1-9.2-6.2 3.1-1 6.2.1 9.2 3.2 3-3.1 6.1-4.2 9.2-3.2-1 4.1-5 6.2-9.2 6.2Z" /><path d="M12 17.5c-2.3-2.2-3.2-5.6-2-9.7 1.1.6 2 1.6 2 1.6s.9-1 2-1.6c1.2 4.1.3 7.5-2 9.7Z" /></svg>
 );
 export const IconScale = ({ size = 22, ...p }: P) => (
   <svg {...base(size)} strokeWidth={2.1} {...p}><rect x="3.5" y="3.5" width="17" height="17" rx="4" /><path d="M8.5 9a5 5 0 0 1 7 0" /><path d="m12 9.5 1.4-1.9" /></svg>

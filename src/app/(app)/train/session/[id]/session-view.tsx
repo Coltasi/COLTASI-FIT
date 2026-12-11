@@ -16,7 +16,7 @@ import type { Candidate, LastTime } from "@/lib/data";
 import { exerciseKey } from "@/lib/exercise-match";
 import { lastLine, searchCandidates } from "@/components/exercise-search";
 import { DragList } from "./drag-list";
-import { cancelEdit, finishSession } from "../../actions";
+import { cancelEdit, saveEditedSession } from "../../actions";
 import { enqueue, flushFor, uuid } from "@/lib/offline/outbox";
 import { useSync } from "@/lib/offline/use-sync";
 import type { NewLift } from "@/lib/offline/types";
@@ -441,7 +441,7 @@ export function SessionView({ session, exercises: initial, candidates, owed: ini
           start(async () => {
             if (!(await flushFor(session.id))) { setFinishNote("Saving edits needs signal. Your changes are safe on this phone; try again once you're connected."); return; }
             if (cancel) await cancelEdit(session.id);
-            else await finishSession(session.id, fd);
+            else await saveEditedSession(session.id, fd);
           });
         }}>
           <div style={{ display: "flex", gap: 8 }}>

@@ -17,4 +17,3 @@ export function signed(n: number, digits = 1): string {
   const r = Math.round(n * 10 ** digits) / 10 ** digits;
   return `${r > 0 ? "+" : r < 0 ? "−" : "±"}${Math.abs(r).toFixed(digits)}`;
 }
-export const fmtInt = (n: number | null | undefined) => (n == null ? "–" : Math.round(n).toLocaleString("en-US"));

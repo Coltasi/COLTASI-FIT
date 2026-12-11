@@ -32,7 +32,6 @@ export const TIMINGS = [
   { v: "morning", l: "Morning" }, { v: "midday", l: "Midday" }, { v: "evening", l: "Evening" },
   { v: "training", l: "Around training" }, { v: "any", l: "Any time" },
 ] as const;
-export type Timing = (typeof TIMINGS)[number]["v"];
 export const TIMING_LABEL: Record<string, string> = Object.fromEntries(TIMINGS.map((t) => [t.v, t.l]));
 
 export type CheckInRow = {

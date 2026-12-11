@@ -1,3 +1,4 @@
+import { isUuid } from "@/lib/uuid";
 import type { createClient } from "@/lib/supabase/server";
 import { addDays, todayIn } from "@/lib/dates";
 import { BadOp } from "@/lib/train-ops";
@@ -11,7 +12,6 @@ type Supa = Awaited<ReturnType<typeof createClient>>;
 type Ctx = { supabase: Supa; userId: string; tz: string };
 
 const SOURCES = ["manual", "saved", "barcode", "photo", "text", "drink"];
-const isUuid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const fail = (e: { message: string } | null | undefined) => { if (e) throw new Error(e.message); };
 const isoOr = (v: unknown) => (typeof v === "string" && !Number.isNaN(Date.parse(v)) && Date.parse(v) <= Date.now() + 5 * 60_000 ? new Date(v).toISOString() : new Date().toISOString());
 
