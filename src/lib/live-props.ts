@@ -9,7 +9,7 @@ import { isSetEffort } from "@/lib/set-effort";
 import type { Units } from "@/lib/units";
 import type { NightRow, SessionLiftRow, SignalsJson } from "@/lib/rows";
 import type { LiveProps } from "@/lib/offline/types";
-import type { SEx } from "@/app/(app)/train/session/[id]/session-view";
+import type { SEx } from "@/app/(app)/train/session/[id]/lift";
 
 type FinMove = { name?: string; dose?: string; sets?: number; done?: boolean };
 

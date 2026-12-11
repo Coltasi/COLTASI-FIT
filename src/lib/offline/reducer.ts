@@ -1,4 +1,4 @@
-import type { SEx } from "@/app/(app)/train/session/[id]/session-view";
+import type { SEx } from "@/app/(app)/train/session/[id]/lift";
 import type { LiveProps, NewLift, Op, Snapshot } from "./types";
 
 /** A lift the phone just added, as the workout screen shows it. */

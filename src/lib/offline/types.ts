@@ -1,4 +1,4 @@
-import type { SEx } from "@/app/(app)/train/session/[id]/session-view";
+import type { SEx } from "@/app/(app)/train/session/[id]/lift";
 import type { Candidate, LastTime } from "@/lib/data";
 import type { Owed, SkipReason } from "@/lib/owed";
 import type { AbMove, AbPick } from "@/lib/finisher";
