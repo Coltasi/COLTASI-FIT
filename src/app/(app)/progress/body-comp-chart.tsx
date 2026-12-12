@@ -97,6 +97,10 @@ export function BodyCompChart({ series: raw, units, weightNote, initial }: {
   const sel = available.find((m) => m.key === selKey) ?? available[0];
   const bg = showAll ? ALL_COLOR : sel.color;
   const pts = series[sel.key];
+  // Buttons: terracotta on the navy card, navy on the terracotta and blue cards; idle ones are a soft tint.
+  const onNavy = bg === ALL_COLOR || sel.key === "weight";
+  const accent = onNavy ? "var(--rust)" : "var(--ink-fixed)";
+  const idle = onNavy ? "rgba(92,192,216,.22)" : "rgba(255,255,255,.18)";
   const first = pts[0];
   const active = pts.find((p) => p.d === pick) ?? pts.at(-1)!;
   const change = val(sel, active) - val(sel, first);
@@ -173,13 +177,13 @@ export function BodyCompChart({ series: raw, units, weightNote, initial }: {
       <div role="radiogroup" aria-label="Metric" style={{ display: "grid", gridTemplateColumns: `repeat(${METRICS.length + 1}, minmax(0,1fr))`, gap: 6 }}>
         <button type="button" role="radio" aria-checked={showAll} disabled={!hasAll} onClick={() => select("all")}
           style={{ height: 46, borderRadius: 12, border: 0, padding: 0, cursor: hasAll ? "pointer" : "default", font: "inherit", fontSize: 16, fontWeight: 700, minWidth: 0,
-            background: showAll ? "#fff" : "rgba(255,255,255,.14)", color: showAll ? ALL_COLOR : "#fff", opacity: hasAll ? 1 : 0.45 }}>All</button>
+            background: showAll ? accent : idle, color: "#fff", opacity: hasAll ? 1 : 0.45 }}>All</button>
         {METRICS.map((m) => {
           const on = !showAll && m.key === sel.key, has = series[m.key].length > 0;
           return (
             <button key={m.key} type="button" role="radio" aria-checked={on} disabled={!has} onClick={() => select(m.key)}
               style={{ height: 46, borderRadius: 12, border: 0, padding: 0, cursor: has ? "pointer" : "default", font: "inherit", fontSize: 16, fontWeight: 700, minWidth: 0,
-                background: on ? "#fff" : "rgba(255,255,255,.14)", color: on ? sel.color : "#fff", opacity: has ? 1 : 0.45 }}>{m.key === "fat" ? "Fat" : m.label}</button>
+                background: on ? accent : idle, color: "#fff", opacity: has ? 1 : 0.45 }}>{m.key === "fat" ? "Fat" : m.label}</button>
           );
         })}
       </div>
@@ -193,12 +197,12 @@ export function BodyCompChart({ series: raw, units, weightNote, initial }: {
                 {pick ? `${fmtShort(allDates[0])} to ${fmtShort(allActive)}` : `since ${fmtShort(allDates[0])}`}
               </p>
             </div>
-            <div role="radiogroup" aria-label="Show as" style={{ display: "flex", flexShrink: 0, background: "rgba(255,255,255,.14)", borderRadius: 12, padding: 3 }}>
+            <div role="radiogroup" aria-label="Show as" style={{ display: "flex", flexShrink: 0, background: idle, borderRadius: 12, padding: 3 }}>
               {(["kg", "lb", "pct"] as const).map((v) => (
                 <button key={v} type="button" role="radio" aria-checked={allUnit === v}
                   onClick={() => { setAllUnit(v); try { localStorage.setItem(ALL_UNIT_KEY, v); } catch { /* ignore */ } }}
                   style={{ height: 40, minWidth: 44, borderRadius: 10, border: 0, cursor: "pointer", font: "inherit", fontSize: 16, fontWeight: 700,
-                    background: allUnit === v ? "#fff" : "transparent", color: allUnit === v ? ALL_COLOR : "#fff" }}>{v === "pct" ? "%" : v}</button>
+                    background: allUnit === v ? accent : "transparent", color: "#fff" }}>{v === "pct" ? "%" : v}</button>
               ))}
             </div>
           </div>
@@ -253,13 +257,13 @@ export function BodyCompChart({ series: raw, units, weightNote, initial }: {
         ) : null}
       </div>
         {sel.toggle ? (
-          <div role="radiogroup" aria-label="Show as" style={{ display: "flex", flexShrink: 0, background: "rgba(255,255,255,.14)", borderRadius: 12, padding: 3 }}>
+          <div role="radiogroup" aria-label="Show as" style={{ display: "flex", flexShrink: 0, background: idle, borderRadius: 12, padding: 3 }}>
             {(["kg", "pct"] as const).map((v) => {
               const on = modes[sel.key] === v;
               return (
                 <button key={v} type="button" role="radio" aria-checked={on} onClick={() => setMode(sel.key, v)}
                   style={{ height: 40, minWidth: 48, padding: "0 12px", borderRadius: 10, border: 0, cursor: "pointer", font: "inherit", fontSize: 16, fontWeight: 700,
-                    background: on ? "#fff" : "transparent", color: on ? sel.color : "#fff" }}>{v === "kg" ? unit(units) : "%"}</button>
+                    background: on ? accent : "transparent", color: "#fff" }}>{v === "kg" ? unit(units) : "%"}</button>
               );
             })}
           </div>
@@ -299,7 +303,7 @@ export function BodyCompChart({ series: raw, units, weightNote, initial }: {
           return (
             <button key={r.k} type="button" aria-pressed={on} onClick={() => { setRange(r.k); setPick(null); }}
               style={{ height: 44, borderRadius: 12, cursor: "pointer", font: "inherit", fontSize: 16, fontWeight: 700,
-                border: `2px solid ${on ? "#fff" : "rgba(255,255,255,.35)"}`, background: on ? "#fff" : "transparent", color: on ? bg : "#fff" }}>{r.l}</button>
+                border: 0, background: on ? accent : idle, color: "#fff" }}>{r.l}</button>
           );
         })}
       </div>
