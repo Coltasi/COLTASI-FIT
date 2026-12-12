@@ -19,6 +19,13 @@ const METRICS: Metric[] = [
   { key: "muscle", label: "Muscle", mode: "pct", toggle: true, color: "var(--kingfisher)", goodDown: false },
 ];
 const STORE_KEY = "coltasi.bodycomp.selected";
+/** "All" overlays the three as change in mass since one shared starting scan, so they share an honest axis. */
+const ALL_COLOR = "var(--navy-fill)";
+const LINES = [
+  { key: "weight", label: "Weight", color: "#ffffff" },
+  { key: "fat", label: "Fat", color: "#ff9a6b" },
+  { key: "muscle", label: "Muscle", color: "#6fdcb4" },
+] as const;
 const MODE_KEY = "coltasi.bodycomp.modes";
 const RANGES = [{ k: "1m", l: "1M", days: 31 }, { k: "3m", l: "3M", days: 91 }, { k: "1y", l: "1Y", days: 365 }] as const;
 type RangeKey = (typeof RANGES)[number]["k"];
@@ -36,7 +43,7 @@ export function BodyCompChart({ series: raw, units, weightNote, initial }: {
   initial?: MetricKey;
 }) {
   const [range, setRange] = useState<RangeKey>("3m");
-  const [selKey, setSelKey] = useState<MetricKey>(initial ?? "weight");
+  const [selKey, setSelKey] = useState<MetricKey | "all">(initial ?? "weight");
   const [pick, setPick] = useState<string | null>(null);
   const [modes, setModes] = useState<Record<MetricKey, Mode>>(() => Object.fromEntries(METRICS.map((m) => [m.key, m.mode])) as Record<MetricKey, Mode>);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -45,11 +52,11 @@ export function BodyCompChart({ series: raw, units, weightNote, initial }: {
     try {
       const saved = localStorage.getItem(STORE_KEY);
       // eslint-disable-next-line react-hooks/set-state-in-effect -- restoring a per-device preference after hydration
-      if (saved && METRICS.some((m) => m.key === saved)) setSelKey(saved as MetricKey);
+      if (!initial && saved && (saved === "all" || METRICS.some((m) => m.key === saved))) setSelKey(saved as MetricKey | "all");
       const m = JSON.parse(localStorage.getItem(MODE_KEY) ?? "null") as Partial<Record<MetricKey, Mode>> | null;
       if (m) setModes((cur) => ({ ...cur, ...Object.fromEntries(Object.entries(m).filter(([k, v]) => METRICS.some((x) => x.key === k && x.toggle) && (v === "kg" || v === "pct"))) }));
     } catch { /* storage unavailable: keep default */ }
-  }, []);
+  }, [initial]);
 
   const conv = (kg: number) => (units === "imperial" ? kg * 2.20462 : kg);
   const isPct = (m: Metric) => modes[m.key] === "pct";
@@ -72,13 +79,23 @@ export function BodyCompChart({ series: raw, units, weightNote, initial }: {
 
   const available = METRICS.filter((m) => series[m.key].length);
   if (!available.length) return null;
+  // Dates where one scan has all three masses, inside the chosen range.
+  const byDate = (k: MetricKey) => new Map(raw[k].filter((p) => p.src === "scan" && p.kg != null).map((p) => [p.d, p.kg!]));
+  const masses = { weight: byDate("weight"), fat: byDate("fat"), muscle: byDate("muscle") };
+  const shared = [...masses.weight.keys()].filter((d) => masses.fat.has(d) && masses.muscle.has(d)).sort();
+  const cutoff = shared.length ? addDays(shared.at(-1)!, -(RANGES.find((r) => r.k === range)?.days ?? 91)) : "";
+  const inWindow = shared.filter((d) => d >= cutoff);
+  const allDates = inWindow.length >= 2 ? inWindow : shared;
+  const hasAll = allDates.length >= 2;
+  const showAll = selKey === "all" && hasAll;
   const sel = available.find((m) => m.key === selKey) ?? available[0];
+  const bg = showAll ? ALL_COLOR : sel.color;
   const pts = series[sel.key];
   const first = pts[0];
   const active = pts.find((p) => p.d === pick) ?? pts.at(-1)!;
   const change = val(sel, active) - val(sel, first);
 
-  const select = (k: MetricKey) => {
+  const select = (k: MetricKey | "all") => {
     setSelKey(k);
     setPick(null);
     try { localStorage.setItem(STORE_KEY, k); } catch { /* ignore */ }
@@ -110,23 +127,91 @@ export function BodyCompChart({ series: raw, units, weightNote, initial }: {
     for (const p of pts) { const dd = Math.abs(sx(p.d) - x); if (dd < dist || (dd === dist && p.src === "scan")) { dist = dd; best = p; } }
     setPick(best.d);
   };
+  // All view geometry: every line is "change since the first date shown".
+  const delta = (k: MetricKey & keyof typeof masses, d: string) => conv(masses[k].get(d)! - masses[k].get(allDates[0])!);
+  const allActive = pick && allDates.includes(pick) ? pick : allDates.at(-1)!;
+  const deltas = hasAll ? LINES.flatMap((l) => allDates.map((d) => delta(l.key, d))) : [];
+  const aLo = Math.min(-1, Math.floor(Math.min(0, ...deltas))), aHi = Math.max(1, Math.ceil(Math.max(0, ...deltas)));
+  const aSpan = hasAll ? daysBetween(allDates[0], allDates.at(-1)!) || 1 : 1;
+  const AH = 220, aBottom = AH - 22;
+  const ax = (d: string) => left + (daysBetween(allDates[0], d) / aSpan) * (right - left);
+  const ay = (v: number) => aBottom - ((v - aLo) / (aHi - aLo)) * (aBottom - top);
+  const allMonths: { d: string; l: string }[] = [];
+  for (const d of allDates) {
+    const l = fmtMonth(d), prev = allMonths.at(-1);
+    if (prev?.l !== l && (!prev || ax(d) - ax(prev.d) > 30)) allMonths.push({ d, l });
+  }
+  const onPointerAll = (e: React.PointerEvent<SVGSVGElement>) => {
+    const box = svgRef.current?.getBoundingClientRect();
+    if (!box) return;
+    const x = ((e.clientX - box.left) / box.width) * W;
+    setPick(allDates.reduce((best, d) => (Math.abs(ax(d) - x) < Math.abs(ax(best) - x) ? d : best), allDates[0]));
+  };
+  const signed = (v: number) => (Math.abs(v) < 0.05 ? "0" : `${v < 0 ? "−" : "+"}${fmt(Math.abs(v))}`);
+
   const changeText = Math.abs(change) < 0.05
     ? `No change since ${fmtShort(first.d)}`
     : `${change < 0 ? "↓" : "↑"} ${fmt(Math.abs(change))}${isPct(sel) ? " pts" : ` ${unit(units)}`} since ${fmtShort(first.d)}`;
 
   return (
-    <div style={{ background: sel.color, color: "#fff", borderRadius: 18, padding: 18, display: "flex", flexDirection: "column", gap: 16, transition: "background .2s" }}>
-      <div role="radiogroup" aria-label="Metric" style={{ display: "grid", gridTemplateColumns: `repeat(${METRICS.length}, minmax(0,1fr))`, gap: 6 }}>
+    <div style={{ background: bg, color: "#fff", borderRadius: 18, padding: 18, display: "flex", flexDirection: "column", gap: 16, transition: "background .2s" }}>
+      <div role="radiogroup" aria-label="Metric" style={{ display: "grid", gridTemplateColumns: `repeat(${METRICS.length + 1}, minmax(0,1fr))`, gap: 6 }}>
+        <button type="button" role="radio" aria-checked={showAll} disabled={!hasAll} onClick={() => select("all")}
+          style={{ height: 46, borderRadius: 12, border: 0, padding: 0, cursor: hasAll ? "pointer" : "default", font: "inherit", fontSize: 16, fontWeight: 700, minWidth: 0,
+            background: showAll ? "#fff" : "rgba(255,255,255,.14)", color: showAll ? ALL_COLOR : "#fff", opacity: hasAll ? 1 : 0.45 }}>All</button>
         {METRICS.map((m) => {
-          const on = m.key === sel.key, has = series[m.key].length > 0;
+          const on = !showAll && m.key === sel.key, has = series[m.key].length > 0;
           return (
             <button key={m.key} type="button" role="radio" aria-checked={on} disabled={!has} onClick={() => select(m.key)}
-              style={{ height: 46, borderRadius: 12, border: 0, cursor: has ? "pointer" : "default", font: "inherit", fontSize: 16, fontWeight: 700, minWidth: 0,
-                background: on ? "#fff" : "rgba(255,255,255,.14)", color: on ? sel.color : "#fff", opacity: has ? 1 : 0.45 }}>{m.label}</button>
+              style={{ height: 46, borderRadius: 12, border: 0, padding: 0, cursor: has ? "pointer" : "default", font: "inherit", fontSize: 16, fontWeight: 700, minWidth: 0,
+                background: on ? "#fff" : "rgba(255,255,255,.14)", color: on ? sel.color : "#fff", opacity: has ? 1 : 0.45 }}>{m.key === "fat" ? "Fat" : m.label}</button>
           );
         })}
       </div>
 
+      {showAll ? (
+        <>
+          <div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 8 }}>
+              {LINES.map((l) => (
+                <div key={l.key}>
+                  <p style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 16, color: "#fff" }}>
+                    <span aria-hidden="true" style={{ width: 14, height: 5, borderRadius: 3, background: l.color, flexShrink: 0 }} />{l.label}
+                  </p>
+                  <p className="num" style={{ fontSize: 28, fontWeight: 800, color: "#fff", lineHeight: 1.2 }}>{signed(delta(l.key, allActive))}</p>
+                </div>
+              ))}
+            </div>
+            <p style={{ fontSize: 16, marginTop: 6, color: "rgba(255,255,255,.85)" }}>
+              {unit(units)} change, {fmtShort(allDates[0])} to {fmtShort(allActive)}
+            </p>
+          </div>
+          <svg ref={svgRef} viewBox={`0 0 ${W} ${AH}`} width="100%" role="img"
+            aria-label={`Change in weight, fat and muscle in ${unit(units)}. Tap to see a date.`}
+            onPointerDown={onPointerAll}
+            onPointerMove={(e) => { if (e.buttons || e.pointerType === "mouse") onPointerAll(e); }}
+            style={{ display: "block", touchAction: "pan-y", cursor: "crosshair" }}>
+            {[aHi, 0, aLo].map((t) => (
+              <g key={t}>
+                <line x1={0} x2={right} y1={ay(t)} y2={ay(t)} stroke={t === 0 ? "rgba(255,255,255,.45)" : "rgba(255,255,255,.15)"} />
+                <text x={W} y={ay(t) + 5} textAnchor="end" fontSize={15} fill="rgba(255,255,255,.75)" fontFamily="Inter Variable, Inter, sans-serif">{t > 0 ? `+${t}` : t}</text>
+              </g>
+            ))}
+            <line x1={ax(allActive)} x2={ax(allActive)} y1={top} y2={aBottom} stroke="rgba(255,255,255,.5)" strokeDasharray="3 3" />
+            {LINES.map((l) => (
+              <g key={l.key}>
+                <polyline points={allDates.map((d) => `${ax(d).toFixed(1)},${ay(delta(l.key, d)).toFixed(1)}`).join(" ")}
+                  fill="none" stroke={l.color} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+                <circle cx={ax(allActive)} cy={ay(delta(l.key, allActive))} r={5} fill={l.color} />
+              </g>
+            ))}
+            {allMonths.map((m) => (
+              <text key={m.d} x={Math.min(Math.max(ax(m.d), 16), right - 12)} y={AH - 2} textAnchor="middle" fontSize={15} fill="rgba(255,255,255,.75)" fontFamily="Inter Variable, Inter, sans-serif">{m.l}</text>
+            ))}
+          </svg>
+        </>
+      ) : (
+      <>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
       <div style={{ minWidth: 0 }}>
         <p className="num" style={{ fontSize: 40, fontWeight: 800, color: "#fff", letterSpacing: "-0.02em", lineHeight: 1.1 }}>
@@ -181,6 +266,8 @@ export function BodyCompChart({ series: raw, units, weightNote, initial }: {
           <text key={m.l} x={Math.min(Math.max(sx(m.d), 16), right - 12)} y={H - 2} textAnchor="middle" fontSize={15} fill="rgba(255,255,255,.75)" fontFamily="Inter Variable, Inter, sans-serif">{m.l}</text>
         ))}
       </svg>
+      </>
+      )}
 
       <div role="group" aria-label="Time range" style={{ display: "grid", gridTemplateColumns: `repeat(${RANGES.length}, minmax(0,1fr))`, gap: 6 }}>
         {RANGES.map((r) => {
@@ -188,7 +275,7 @@ export function BodyCompChart({ series: raw, units, weightNote, initial }: {
           return (
             <button key={r.k} type="button" aria-pressed={on} onClick={() => { setRange(r.k); setPick(null); }}
               style={{ height: 44, borderRadius: 12, cursor: "pointer", font: "inherit", fontSize: 16, fontWeight: 700,
-                border: `2px solid ${on ? "#fff" : "rgba(255,255,255,.35)"}`, background: on ? "#fff" : "transparent", color: on ? sel.color : "#fff" }}>{r.l}</button>
+                border: `2px solid ${on ? "#fff" : "rgba(255,255,255,.35)"}`, background: on ? "#fff" : "transparent", color: on ? bg : "#fff" }}>{r.l}</button>
           );
         })}
       </div>
