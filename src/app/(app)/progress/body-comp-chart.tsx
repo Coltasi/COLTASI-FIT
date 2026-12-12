@@ -138,15 +138,15 @@ export function BodyCompChart({ series: raw, units, weightNote, initial }: {
     setPick(best.d);
   };
   // All view geometry: every line is "change since the first date shown".
-  // %: fat and muscle are points of body weight (as on their own tabs); weight is % change.
+  // %: fat and muscle as points of body weight (as on their own tabs). Weight has no share of itself, so it drops out.
+  const lines = allUnit === "pct" ? LINES.filter((l) => l.key !== "weight") : LINES;
   const delta = (k: keyof typeof masses, d: string) => {
     const d0 = allDates[0], now = masses[k].get(d)!, then = masses[k].get(d0)!;
     if (allUnit !== "pct") return (now - then) * (allUnit === "lb" ? 2.20462 : 1);
-    if (k === "weight") return (now / then - 1) * 100;
     return (now / masses.weight.get(d)! - then / masses.weight.get(d0)!) * 100;
   };
   const allActive = pick && allDates.includes(pick) ? pick : allDates.at(-1)!;
-  const deltas = hasAll ? LINES.flatMap((l) => allDates.map((d) => delta(l.key, d))) : [];
+  const deltas = hasAll ? lines.flatMap((l) => allDates.map((d) => delta(l.key, d))) : [];
   const min = Math.min(0, ...deltas), max = Math.max(0, ...deltas);
   const step = [1, 2, 5, 10, 20].find((n) => (max - min) / n <= 4) ?? 50;
   const aLo = Math.floor(min / step) * step, aHi = Math.max(step, Math.ceil(max / step) * step);
@@ -206,8 +206,8 @@ export function BodyCompChart({ series: raw, units, weightNote, initial }: {
               ))}
             </div>
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 12 }}>
-            {LINES.map((l) => (
+          <div style={{ display: "grid", gridTemplateColumns: `repeat(${lines.length}, minmax(0,1fr))`, gap: 12 }}>
+            {lines.map((l) => (
               <div key={l.key} style={{ borderTop: `4px solid ${l.color}`, paddingTop: 8 }}>
                 <p style={{ fontSize: 16, color: "rgba(255,255,255,.75)" }}>{l.label}</p>
                 <p className="num" style={{ fontSize: 28, fontWeight: 800, color: "#fff", lineHeight: 1.2 }}>{signed(delta(l.key, allActive))}</p>
@@ -215,7 +215,7 @@ export function BodyCompChart({ series: raw, units, weightNote, initial }: {
             ))}
           </div>
           <svg ref={svgRef} viewBox={`0 0 ${W} ${AH}`} width="100%" role="img"
-            aria-label={`Change in weight, fat and muscle in ${allUnit === "pct" ? "percent" : allUnit}. Tap to see a date.`}
+            aria-label={`Change in ${allUnit === "pct" ? "" : "weight, "}fat and muscle in ${allUnit === "pct" ? "percent" : allUnit}. Tap to see a date.`}
             onPointerDown={onPointerAll}
             onPointerMove={(e) => { if (e.buttons || e.pointerType === "mouse") onPointerAll(e); }}
             style={{ display: "block", touchAction: "pan-y", cursor: "crosshair" }}>
@@ -226,7 +226,7 @@ export function BodyCompChart({ series: raw, units, weightNote, initial }: {
               </g>
             ))}
             {pick ? <line x1={ax(allActive)} x2={ax(allActive)} y1={top} y2={aBottom} stroke="rgba(255,255,255,.5)" strokeDasharray="3 3" /> : null}
-            {LINES.map((l) => (
+            {lines.map((l) => (
               <g key={l.key}>
                 <polyline points={allDates.map((d) => `${ax(d).toFixed(1)},${ay(delta(l.key, d)).toFixed(1)}`).join(" ")}
                   fill="none" stroke={l.color} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
