@@ -169,7 +169,7 @@ export default async function OverviewPage() {
   const sessionBtn = week.inProgress ? (
     <Link prefetch={false} href={`/train/session/${week.inProgress.id}`} className="btn" style={{ height: 48, width: "auto", flexShrink: 0, padding: "0 18px", boxShadow: "none" }}>Resume</Link>
   ) : doneToday ? (
-    <Link prefetch={false} href={`/train/session/${doneToday[doneToday.length - 1].id}`} className="btn" style={{ height: 48, width: "auto", flexShrink: 0, padding: "0 18px", boxShadow: "none", background: "rgba(255,255,255,.16)" }}>Review</Link>
+    <Link prefetch={false} href={`/train/session/${doneToday[doneToday.length - 1].id}`} className="btn" style={{ height: 48, width: "auto", flexShrink: 0, padding: "0 18px", boxShadow: "none" }}>Review</Link>
   ) : day ? (
     <PhoneStartForm action={startSession} style={{ flexShrink: 0 }}>
       <input type="hidden" name="day_id" value={day.id} />
@@ -194,7 +194,7 @@ export default async function OverviewPage() {
           <IconChevron className="chev" />
         </Link>
       ) : (
-        <section className="feature" aria-label="Today's workout" style={{ gap: 12, padding: "14px 14px 16px 18px", borderRadius: 18 }}>
+        <section className="feature workout" aria-label="Today's workout" style={{ gap: 12, padding: "14px 14px 16px 18px", borderRadius: 18 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <span style={{ flex: 1, minWidth: 0 }}>
               <span className="eyebrow" style={{ display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{sessionLabel}</span>
@@ -204,9 +204,9 @@ export default async function OverviewPage() {
           </div>
           {/* The Coach's line lives in the workout card: it's almost always about this session. */}
           <Link prefetch={false} href="/progress" aria-label="Open the Coach on Progress"
-            style={{ display: "flex", alignItems: "center", gap: 10, paddingTop: 12, borderTop: "1px solid rgba(255,255,255,.16)", color: "#fff", textDecoration: "none" }}>
+            style={{ display: "flex", alignItems: "center", gap: 10, paddingTop: 12, borderTop: "1px solid rgba(255,255,255,.3)", color: "#fff", textDecoration: "none" }}>
             <span style={{ flex: 1, minWidth: 0 }}>
-              <span style={{ display: "block", fontSize: 14, fontWeight: 800, letterSpacing: ".06em", color: "var(--ember)" }}>COACH</span>
+              <span style={{ display: "block", fontSize: 14, fontWeight: 800, letterSpacing: ".06em", color: "#ffe9dd" }}>COACH</span>
               <span style={{ display: "block", fontSize: 17, fontWeight: 700, lineHeight: 1.35, marginTop: 2 }}>{coachLine}</span>
             </span>
             <IconChevron />

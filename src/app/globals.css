@@ -153,6 +153,11 @@ h1, h2, h3 { margin: 0; }
 .feature .cap, .feature .lab { color: var(--on-navy-muted); }
 .feature a:not(.btn):not(.btn2):not(.cline) { color: #f2b89c; }
 .feature .card { color: var(--navy); }
+/* Today's workout card: terracotta, so it never reads as a second Stoic card. Same shade in light and dark for contrast. */
+.feature.workout { background: #b44824; }
+.feature.workout .eyebrow { color: #fff; }
+.feature.workout .btn { background: #fff; color: #8f3615; }
+.feature.workout .btn:hover { background: #fbeee7; color: #8f3615; }
 .feature-title { font-family: "Manrope Variable", Manrope, system-ui, sans-serif; font-size: 26px; line-height: 1.15; font-weight: 800; letter-spacing: -0.02em; }
 .tile { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 2px; color: var(--navy); text-align: left; font: inherit; }
 .tile .tag { white-space: normal; }
