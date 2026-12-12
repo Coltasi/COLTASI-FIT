@@ -186,7 +186,7 @@ export default async function OverviewPage() {
 
       {restDay ? (
         // Rest day or a skipped day: one slim line with the Coach, no big navy card.
-        <Link prefetch={false} href="/progress" className="coachcard" aria-label="Open the Coach on Progress">
+        <Link prefetch={false} href="/coach/chat" className="coachcard" aria-label="Talk to Coach">
           <span style={{ flex: 1, minWidth: 0 }}>
             <span className="lab" style={{ display: "block", color: "var(--rust)", fontWeight: 800, letterSpacing: ".06em" }}>{sessionLabel.toUpperCase()}</span>
             <span className="disp" style={{ display: "block", fontSize: 19, fontWeight: 800, lineHeight: 1.25, marginTop: 2 }}>{coachLine}</span>
@@ -203,7 +203,7 @@ export default async function OverviewPage() {
             {sessionBtn}
           </div>
           {/* The Coach's line lives in the workout card: it's almost always about this session. */}
-          <Link prefetch={false} href="/progress" aria-label="Open the Coach on Progress"
+          <Link prefetch={false} href="/coach/chat" aria-label="Talk to Coach"
             style={{ display: "flex", alignItems: "center", gap: 10, paddingTop: 12, borderTop: "1px solid rgba(255,255,255,.16)", color: "#fff", textDecoration: "none" }}>
             <span style={{ flex: 1, minWidth: 0 }}>
               <span style={{ display: "block", fontSize: 14, fontWeight: 800, letterSpacing: ".06em", color: "var(--ember)" }}>COACH</span>

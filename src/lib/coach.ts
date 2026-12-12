@@ -10,9 +10,11 @@ import { SKIP_LABEL, type SkipReason } from "@/lib/owed";
 import { FEEL_LABEL, PAIN_AREAS, PAIN_LABEL, type Feel, type PainArea } from "@/lib/check-in";
 import { praise } from "@/lib/praise";
 import { kg, liftSignal, sleepSignal, splitDue, type DayDue, type LiftSignal, type Night, type Perf, type SleepSignal } from "@/lib/coach-signals";
-import type { FoodRow, HistoryRow, Num, NightRow, WeighRow } from "@/lib/rows";
+import type { HistoryRow, Num, NightRow, WeighRow } from "@/lib/rows";
 import { activeBreak, getActiveBreak, getBreaks, TRAVEL_BELLS } from "@/lib/breaks";
 import { mindSignal, type MindSignal } from "@/lib/mind";
+import { analyzePlate, type PlateRow } from "@/lib/plate";
+import { parseReply } from "@/lib/chat-reply";
 
 export const COACH_MODEL = "claude-haiku-4-5-20251001";
 
@@ -126,6 +128,8 @@ export type Signals = {
   mind?: MindSignal | null;
   /** Days not lifted from Train in the last 14 days (rest day, other sport, or a skip), newest first, with reason and note. */
   dayOff?: DayOff[];
+  /** Notes saved from the Coach chat in the last week. */
+  told?: { date: string; note: string }[];
 };
 
 /** A day with this many calories logged counts as fully logged (same bar as the Food page). */
@@ -370,7 +374,7 @@ export async function gatherSignals(supabase: Supa, kind: ReadKind, sourceId?: s
     weight = { lines, latestKg: pts[0]?.weight_kg ?? null, rateKgWeek: rate == null ? null : r1(rate), targetKgWeek: target, behind };
   }
 
-  return { kind, today, sessionTitle, liftsFor, lifts, skipped, checkIn, splitDue: onBreak ? [] : due.slice(0, 4), sleep, weight, fuel, drinks, holiday: !!onBreak, mind, dayOff };
+  return { kind, today, sessionTitle, liftsFor, lifts, skipped, checkIn, splitDue: onBreak ? [] : due.slice(0, 4), sleep, weight, fuel, drinks, holiday: !!onBreak, mind, dayOff, told: await toldCoach(supabase, today).catch(() => []) };
 }
 
 export type Read = { headline: string; next_session: string | null; recovery: string | null; weight: string | null };
@@ -519,6 +523,7 @@ async function polish(s: Signals, base: Read): Promise<{ read: Read; model: stri
     daysSkipped: (s.dayOff ?? []).map((d) => ({ date: d.date, workout: d.day, reason: SKIP_DAY_LABEL[d.reason], note: d.note })),
     checkIn: s.checkIn ? { feel: s.checkIn.feel ? FEEL_LABEL[s.checkIn.feel] : null, pains: s.checkIn.pains, note: s.checkIn.note, painRepeats: s.checkIn.repeats } : null,
     nextUp: nextUpLine(s),
+    toldInChat: s.told ?? [],
     sleep: { call: s.sleep.call, reasons: s.sleep.reasons, advice: s.sleep.line },
     drinksLastNight: s.drinks?.lastNight ?? null,
     weight: s.kind === "session" ? null : s.weight?.lines ?? null,
@@ -543,6 +548,7 @@ async function polish(s: Signals, base: Read): Promise<{ read: Read; model: stri
       "`fuel` is their last 7 full days of food: proteinHit of fullDays met the protein target, and wellUnder means they averaged 20% or more under their calorie target. If wellUnder, tell them plainly that eating that far under can cost muscle in a cut and to eat closer to target, especially on training days; protein over target is good, never a problem. If proteinHit is under half of fullDays, one short push on protein. Otherwise leave food alone. " +
       "`mind` is their daily mood check-in, scored 1 to 10. If lowMoodDaysInARow is 3 or more, be gentle: no pushing, no \"lock in\", no \"you can do better\"; tell them a lighter session still counts. If mood is up on last week, you may mention it briefly. Never comment on medication or doses: that is their doctor's call. " +
       "`mind.evenings` is their evening check-in for the last week, newest first: did they enjoy something, connect with someone, speak up for what they wanted, and how they handled stress, each on a four-step scale, with their own notes. Read it like a trainer who cares about the whole person: if it links to their training, sleep or effort (a stressful day before a flat session, better days after training), say so in one short line. Never grade it, never treat a low answer as a failure, never diagnose. " +
+      "`toldInChat` is what they told you in the chat this past week, with dates: take it into account when it is still relevant (go easier for soreness, illness or poor sleep). " +
       "Priorities: training first, then sleep and recovery, then body weight. " +
       (s.kind === "session"
         ? "This read is after a workout: the headline must be about this workout or recovery and must not mention body weight, calories or the scale. Do not list every lift; pick the one or two things that matter most. "
@@ -579,26 +585,55 @@ export async function writeCoachRead(supabase: Supa, { kind, sourceId }: { kind:
   if (error) throw new Error(error.message);
 }
 
-export async function askCoach(supabase: Supa, question: string): Promise<string> {
-  const key = process.env.ANTHROPIC_API_KEY;
-  if (!key) return "Coach can't answer questions yet: the Anthropic API key hasn't been added to the app's settings on Vercel.";
+/** Short notes saved from the chat in the last week, oldest first. Missing table: none. */
+export async function toldCoach(supabase: Supa, today: string): Promise<{ date: string; note: string }[]> {
+  const { data } = await supabase.from("coach_messages").select("note, created_at").not("note", "is", null).gte("created_at", daysAgo(today, 7)).order("created_at", { ascending: false }).limit(10);
+  return ((data ?? []) as { note: string; created_at: string }[]).reverse().map((r) => ({ date: r.created_at.slice(0, 10), note: r.note }));
+}
+
+const CHAT_SYSTEM =
+  "You are the coach in a personal training app, chatting with one person you train. Answer what they said in under 90 words, plainly, warmly and honestly, using their data. Say so when the data doesn't show something. Their goal is to lose fat and keep or build muscle; if they slipped, no guilt. " +
+  "The lift calls, sleep call and weight trend are already worked out: use them as given, never redo the math or invent numbers. Training and sleep come before body weight. " +
+  "For diet questions look at `food`: the foods they ate, daily macros against targets, and `nutrition` (suggested swaps and best protein sources). Name actual foods. Never suggest eating far below target. " +
+  "No emoji, no em dashes, no lists unless asked. You are not a doctor; for pain or injury that persists, say to see one. Never advise on medication or doses: that is their prescriber's call. " +
+  "If they, or `mind.support`, suggest thoughts of harming themselves, do not coach: tell them to talk to someone they trust today or call 024 (Spain) or 988 (US), and set note to null. If they describe purging, starving or bingeing, give no food numbers or plans and kindly point them to a doctor. " +
+  "`told` is what they've told you this week. " +
+  'Reply with JSON only: {"reply": your answer, "note": a factual note of at most 12 words about how they are or what has been going on (sleep, pain, illness, stress, schedule, travel, mood) if their latest message says so, else null}. A question alone is never a note, and never put a diagnosis or your own guess in a note.';
+
+/** One chat turn: their data, the recent thread and the new message go to Haiku. null when the model can't be reached. */
+export async function chatCoach(supabase: Supa, message: string, thread: { role: "me" | "coach"; body: string }[]): Promise<{ reply: string; note: string | null } | null> {
   const signals = await gatherSignals(supabase, "weigh_in");
-  const { data: recent } = await supabase.from("sessions").select("title, session_date, status, feel, pain_areas, notes").order("started_at", { ascending: false }).limit(8);
-  const { data: food } = await supabase.from("food_logs").select("day, kcal, protein_g, source, drinks").gte("day", daysAgo(signals.today, 7));
   const me = await currentUser(supabase);
-  const { data: prof } = await supabase.from("profiles").select("target_kcal, protein_g, tdee_kcal").eq("id", me?.id ?? "").maybeSingle();
-  const byDay = new Map<string, { kcal: number; protein_g: number }>();
-  for (const r of (food ?? []) as FoodRow[]) {
-    const t = byDay.get(r.day) ?? { kcal: 0, protein_g: 0 };
-    t.kcal += Number(r.kcal); t.protein_g += Math.round(Number(r.protein_g));
-    byDay.set(r.day, t);
+  const [{ data: recent }, { data: food }, { data: prof }, told] = await Promise.all([
+    supabase.from("sessions").select("title, session_date, status, feel, pain_areas, notes").order("started_at", { ascending: false }).limit(8),
+    supabase.from("food_logs").select("id, day, name, kcal, protein_g, fat_g, carbs_g, source, drinks").gte("day", daysAgo(signals.today, 30)).order("day", { ascending: false }).limit(600),
+    supabase.from("profiles").select("target_kcal, protein_g, tdee_kcal").eq("id", me?.id ?? "").maybeSingle(),
+    toldCoach(supabase, signals.today),
+  ]);
+  const rows = (food ?? []) as (PlateRow & { drinks: number | null })[];
+  const plate = analyzePlate(rows, { today: signals.today, targetKcal: prof?.target_kcal == null ? null : Number(prof.target_kcal), targetProtein: prof?.protein_g == null ? null : Number(prof.protein_g) });
+  const days = new Map<string, { kcal: number; protein: number; fat: number; carbs: number; foods: string[] }>();
+  for (const r of rows) {
+    if (r.day < daysAgo(signals.today, 7)) continue;
+    const d = days.get(r.day) ?? { kcal: 0, protein: 0, fat: 0, carbs: 0, foods: [] };
+    d.kcal += Math.round(Number(r.kcal)); d.protein += Math.round(Number(r.protein_g ?? 0));
+    d.fat += Math.round(Number(r.fat_g ?? 0)); d.carbs += Math.round(Number(r.carbs_g ?? 0));
+    d.foods.push(r.source === "drink" ? `${r.drinks ?? 1} drink(s)` : r.name);
+    days.set(r.day, d);
   }
-  const drinksLast7 = ((food ?? []) as { day: string; source?: string; drinks?: number | null }[]).filter((r) => r.source === "drink").map((r) => ({ day: r.day, drinks: r.drinks ?? 1 }));
-  const foodLast7 = { targets: prof ?? null, days: [...byDay].sort().map(([day, t]) => ({ day, ...t })), drinks: drinksLast7 };
-  const text = await callClaude({
-    max_tokens: 500,
-    system: "You are the coach in a personal training app. Answer in under 120 words, plainly and encouragingly, using the user's data. Be on their side: their goal is to lose fat and build muscle; if they slipped, tell them they can get back on track and to just start now. The lift calls, sleep call and weight trend are already worked out: use them as given and never redo the math or invent numbers. Training and sleep come before body weight. No emoji, no em dashes. You are not a doctor; for pain or injury, say to see one. Never advise on medication or doses: that is their prescriber's call. If mind.lowStreak is 3 or more, be gentle and don't push. If mind.support is true, don't coach: tell them to talk to someone they trust today or call 024 (Spain) or 988 (US). mind.evenings is their evening check-in with their own notes: use it when it helps answer, kindly, without grading or diagnosing.",
-    messages: [{ role: "user", content: `My data: ${JSON.stringify({ ...signals, recentSessions: recent, foodLast7 })}\n\nQuestion: ${question}` }],
-  });
-  return text ?? "Coach couldn't answer just now. Try again in a minute.";
+  const data = {
+    ...signals, recentSessions: recent, told,
+    food: { targets: prof ?? null, days: [...days].sort().map(([day, d]) => ({ day, ...d })), nutrition: { swaps: plate.swaps, bestProtein: plate.best } },
+  };
+  // The API wants the turns to start with the user and alternate.
+  const turns: { role: "user" | "assistant"; content: string }[] = [];
+  for (const m of [...thread, { role: "me" as const, body: message }]) {
+    const role = m.role === "me" ? "user" : "assistant";
+    if (!turns.length && role === "assistant") continue;
+    const last = turns.at(-1);
+    if (last?.role === role) last.content += "\n" + m.body;
+    else turns.push({ role, content: m.body });
+  }
+  const text = await callClaude({ max_tokens: 500, system: `${CHAT_SYSTEM}\n\nTheir data: ${JSON.stringify(data)}`, messages: turns });
+  return text ? parseReply(text) : null;
 }

@@ -6,6 +6,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { IconApple, IconCamera, IconKettlebell, IconPlus, IconSun, IconTrend, IconMoon, IconFood, IconScale, IconShoe } from "./icons";
 import { getLogDue, type LogDue } from "@/app/actions/log-due";
 import { Sheet } from "./sheet";
+import { CoachMark } from "./ui";
 import { dueFromPhone } from "@/lib/offline/me";
 import { getState, load } from "@/lib/offline/outbox";
 import { isMeOp } from "@/lib/offline/types";
@@ -52,7 +53,7 @@ export function TabBar() {
     return () => { live = false; };
   }, [logOpen]);
   // Focused tasks (a workout, a form) have their own close or back button: no tab bar.
-  if (path.startsWith("/settings/") || path.startsWith("/mind/") || path.startsWith("/checkin") || path.startsWith("/train/session/")) return null;
+  if (path.startsWith("/settings/") || path.startsWith("/mind/") || path.startsWith("/checkin") || path.startsWith("/train/session/") || path.startsWith("/coach/chat")) return null;
   const tab = ({ href, label, icon, match }: (typeof TABS)[number]) => {
     const on = match(path);
     return (
@@ -76,6 +77,9 @@ export function TabBar() {
         <Sheet title="Log" onClose={() => setLogOpen(false)}>
           <Link href="/food/add" prefetch={false} onClick={() => setLogOpen(false)} className="btn" style={{ height: 56, width: "100%", gap: 10, textDecoration: "none" }}>
             <IconFood size={22} />Food
+          </Link>
+          <Link href="/coach/chat" prefetch={false} onClick={() => setLogOpen(false)} className="logbtn due" style={{ width: "100%" }}>
+            <CoachMark size={24} />Talk to Coach
           </Link>
           {(() => {
             const isDue = (l: LogItem) => !!due && l.key in due && due[l.key as keyof LogDue];

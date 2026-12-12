@@ -3,16 +3,40 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { askCoach, writeCoachRead } from "@/lib/coach";
+import { chatCoach, writeCoachRead } from "@/lib/coach";
 import { currentUser } from "@/lib/supabase/user";
 
-export async function ask(_prev: { q: string; a: string } | null, fd: FormData) {
+export type ChatMessage = { id: string; role: "me" | "coach"; body: string; note: string | null };
+
+async function signedIn() {
   const supabase = await createClient();
   const user = await currentUser(supabase);
   if (!user) redirect("/login");
-  const q = String(fd.get("q") ?? "").trim().slice(0, 500);
-  if (!q) return null;
-  return { q, a: await askCoach(supabase, q) };
+  return supabase;
+}
+
+/** Sends one message. Nothing is stored unless the Coach answers, so a failed send can simply be retried. */
+export async function sendMessage(text: string): Promise<{ messages: ChatMessage[] } | { error: string }> {
+  const supabase = await signedIn();
+  const body = text.trim().slice(0, 1000);
+  if (!body) return { messages: [] };
+  const { data: recent } = await supabase.from("coach_messages").select("role, body").order("created_at", { ascending: false }).limit(12);
+  const out = await chatCoach(supabase, body, ((recent ?? []) as { role: "me" | "coach"; body: string }[]).reverse());
+  if (!out) return { error: "Coach couldn't answer just now. Try again in a minute." };
+  const now = Date.now();
+  const { data, error } = await supabase.from("coach_messages").insert([
+    { role: "me", body, note: out.note, created_at: new Date(now).toISOString() },
+    { role: "coach", body: out.reply, note: null, created_at: new Date(now + 1).toISOString() },
+  ]).select("id, role, body, note, created_at").order("created_at");
+  if (error) return { error: "That didn't save. Try again." };
+  return { messages: data as ChatMessage[] };
+}
+
+/** Forgets a saved note; the message itself stays in the thread. */
+export async function removeNote(id: string): Promise<boolean> {
+  const supabase = await signedIn();
+  const { error } = await supabase.from("coach_messages").update({ note: null }).eq("id", id);
+  return !error;
 }
 
 /** Rewrites the latest read from today's data (same kind and source), e.g. after logging sleep. */

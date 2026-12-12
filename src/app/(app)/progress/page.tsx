@@ -7,7 +7,6 @@ import { dayTotals } from "@/lib/energy";
 import { headline } from "@/lib/points";
 import { liftChange } from "@/components/coach-plan";
 import type { LiftSignal } from "@/lib/coach-signals";
-import { AskBox } from "../coach/ask-box";
 import { analyzePlate, type PlateRow } from "@/lib/plate";
 import { CoachReadVisual, type DayVal, type LiftTile } from "./coach-read-visual";
 
@@ -99,10 +98,9 @@ export default async function ProgressPage() {
         next={nextLift ? { text: `${nextLift.l.name} ${nextLift.c!.short}` } : null}
       />
 
-      <section aria-label="Ask Coach" style={{ display: "grid", gap: 10 }}>
-        <h2 className="lab">Ask Coach</h2>
-        <AskBox />
-      </section>
+      <Link prefetch={false} href="/coach/chat" className="btn" style={{ height: 56, width: "100%", gap: 10, textDecoration: "none" }}>
+        Talk to Coach
+      </Link>
 
       <div className="prows">
         <Row href="/coach" title="Coach reads" sub="Every read, with the why behind each change" />
