@@ -97,7 +97,7 @@ async function syncRange(link: Link, from: string, to: string) {
   const uid = link.user_id, now = new Date().toISOString();
   await admin.from("garmin_days").upsert(rows.map((r) => ({ ...r, user_id: uid, updated_at: now })), { onConflict: "user_id,day" });
 
-  // Steps feed the app's step log (Garmin wins over a typed number).
+  // Steps feed the app's step log. A typed number wins: the step_logs_keep_manual trigger skips this update for it.
   const steps = rows.filter((r) => r.steps != null && r.steps > 0).map((r) => ({ user_id: uid, day: r.day, steps: r.steps, source: "garmin", updated_at: now }));
   if (steps.length) await admin.from("step_logs").upsert(steps, { onConflict: "user_id,day" });
 
