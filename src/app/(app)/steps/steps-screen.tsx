@@ -115,10 +115,10 @@ export function StepsScreen({ data, today, initialDay }: { data: { day: string; 
         ) : <p style={{ fontSize: 16, color: "var(--muted)" }}>Days older than 60 days can&apos;t be changed.</p>}
         {error ? <p className="err">{error}</p> : null}
         {!isToday ? (
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <button type="button" className="pill" onClick={() => setDay(today)} style={{ height: 42, fontSize: 16 }}>Back to today</button>
+          <div style={{ display: "grid", gridAutoFlow: "column", gridAutoColumns: "minmax(0,1fr)", gap: 8 }}>
+            <button type="button" className="btn2" onClick={() => setDay(today)} style={{ width: "100%", height: 48, borderRadius: 12, fontSize: 16, color: "var(--navy)" }}>Back to today</button>
             {cur != null && editable ? (
-              <button type="button" className="pill" disabled={pending} onClick={() => void store(null)} style={{ height: 42, fontSize: 16, color: "var(--crimson)", borderColor: "var(--crimson)" }}>Delete this day</button>
+              <button type="button" className="btn2" disabled={pending} onClick={() => void store(null)} style={{ width: "100%", height: 48, borderRadius: 12, fontSize: 16, color: "var(--crimson)" }}>Delete entry</button>
             ) : null}
           </div>
         ) : null}
