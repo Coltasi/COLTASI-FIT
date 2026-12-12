@@ -77,6 +77,7 @@ describe("logging sets", () => {
     props.exercises[0] = { ...props.exercises[0], name: "Triceps Dips" };
     render(<SessionView {...props} />);
     expect(screen.queryByLabelText("Set 1 weight in kg")).toBeNull();
+    expect(screen.getAllByText("BW").length).toBeGreaterThan(0);
     fireEvent.change(screen.getByLabelText("Set 1 reps"), { target: { value: "9" } });
     click(/Set 1 not done/);
     expect(lastOp()).toMatchObject({ a: "set", kg: null, reps: 9, done: true });

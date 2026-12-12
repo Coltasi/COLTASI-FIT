@@ -36,7 +36,6 @@ export function ExerciseCard({ ex, units, sessionId, role, lastHeavyName, onMove
   const rates = !ex.skill && role !== "primer";
   const bells = !ex.skill && isBellLift(ex.name);
   const repsOnly = !ex.skill && isRepsOnly(ex.name);
-  const cols = repsOnly ? "32px minmax(0,1fr) 44px" : "32px minmax(0,1fr) minmax(0,1fr) 44px";
   const lastFor = (s: SSet) => ex.last?.sets[s.set_no - 1];
   const logged = ex.sets.some((s) => s.done);
 
@@ -113,9 +112,9 @@ export function ExerciseCard({ ex, units, sessionId, role, lastHeavyName, onMove
         </p>
       ) : <p className="cap" style={{ marginTop: 4 }}>First time logging this one.</p>}
 
-      <div style={{ display: "grid", gridTemplateColumns: cols, gap: 8, alignItems: "center", margin: "14px 0 6px" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "32px minmax(0,1fr) minmax(0,1fr) 44px", gap: 8, alignItems: "center", margin: "14px 0 6px" }}>
         <span className="lab" style={{ fontSize: 15 }}>Set</span>
-        {repsOnly ? null : <span className="lab" style={{ fontSize: 15, textAlign: "center" }}>{ex.skill ? "" : unit(units)}</span>}
+        <span className="lab" style={{ fontSize: 15, textAlign: "center" }}>{ex.skill ? "" : repsOnly ? "Weight" : unit(units)}</span>
         <span className="lab" style={{ fontSize: 15, textAlign: "center" }}>{ex.skill ? "Secs held" : "Reps"}</span>
         <span />
       </div>
@@ -126,10 +125,12 @@ export function ExerciseCard({ ex, units, sessionId, role, lastHeavyName, onMove
           const active = s.id === current;
           const won = s.done ? beat(s.weight_kg, s.reps, lastFor(s), units) : null;
           return (
-            <div key={s.id} className={flash === s.id ? "beat-flash" : undefined} style={{ display: "grid", gridTemplateColumns: cols, gap: 8, alignItems: "center", position: "relative", borderRadius: 12 }}>
+            <div key={s.id} className={flash === s.id ? "beat-flash" : undefined} style={{ display: "grid", gridTemplateColumns: "32px minmax(0,1fr) minmax(0,1fr) 44px", gap: 8, alignItems: "center", position: "relative", borderRadius: 12 }}>
               <span className="num" style={{ color: active ? "var(--rust)" : "var(--muted)" }}>{s.set_no}</span>
               {won ? <span className="beat-badge" aria-label={`Beat last time by ${won}`}>{won}</span> : null}
-              {repsOnly ? null : ex.skill ? <span /> : (
+              {ex.skill ? <span /> : repsOnly ? (
+                <span className="num" style={{ textAlign: "center", color: s.done ? "var(--muted)" : "var(--navy)" }}>BW</span>
+              ) : (
                 <label><span className="sr-only">Set {s.set_no} weight in {unit(units)}</span>
                   <input inputMode="decimal" value={v.w} placeholder={ph.w} style={fld(active, s.done)}
                     onChange={(e) => setVals({ ...vals, [s.id]: { ...v, w: e.target.value.replace(",", ".") } })} />
@@ -149,7 +150,7 @@ export function ExerciseCard({ ex, units, sessionId, role, lastHeavyName, onMove
                 </button>
               )}
               {rates && s.done && s.effort ? (
-                <span aria-hidden="true" style={{ gridColumn: -2, marginTop: -6, fontSize: 15, lineHeight: "16px", fontWeight: 700, textAlign: "center", color: EFFORT_LOOK[s.effort].word }}>{SET_EFFORT_LABEL[s.effort]}</span>
+                <span aria-hidden="true" style={{ gridColumn: 4, marginTop: -6, fontSize: 15, lineHeight: "16px", fontWeight: 700, textAlign: "center", color: EFFORT_LOOK[s.effort].word }}>{SET_EFFORT_LABEL[s.effort]}</span>
               ) : null}
             </div>
           );
