@@ -80,10 +80,16 @@ export function summary(e: SEx, units: Units): { text: string; beat: boolean } {
 export const BELLS_KG = [8, 12, 16, 20, 24, 30];
 export const isBellLift = (name: string) => /kettlebell|\bkb\b|goblet|swing|turkish|farmer|snatch|windmill|halo/i.test(name);
 
+/** Bodyweight lifts where only reps are logged: no weight box, nothing added. */
+const REPS_ONLY = new Set(["Australian Pull-Ups", "Triceps Dips", "Push-Ups", "Scapular Pull-Ups", "TRX Rows", "Dead Hang"].map(exerciseKey));
+export const isRepsOnly = (name: string) => REPS_ONLY.has(exerciseKey(name));
+
 /** How a logged set compares with the same set last time: more weight wins, then more reps at the same weight. */
 export function beat(kg: number | null, reps: number | null, last: { weight_kg: number | null; reps: number | null } | undefined, units: Units): string | null {
   if (!last || reps == null) return null;
-  const lk = last.weight_kg, lr = last.reps;
+  // 0 kg and no weight both mean bodyweight.
+  const lk = last.weight_kg || null, lr = last.reps;
+  kg = kg || null;
   if (kg != null && lk != null && kg > lk + 0.01) return `+${w(kg - lk, units)} ${unit(units)}`;
   const sameWeight = (kg == null && lk == null) || (kg != null && lk != null && Math.abs(kg - lk) < 0.01);
   if (sameWeight && lr != null && reps > lr) return `+${reps - lr} rep${reps - lr > 1 ? "s" : ""}`;

@@ -72,6 +72,16 @@ describe("logging sets", () => {
     expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Incline Dumbbell Press");
   });
 
+  it("bodyweight lifts log reps only, with no weight box", () => {
+    const props = workout();
+    props.exercises[0] = { ...props.exercises[0], name: "Triceps Dips" };
+    render(<SessionView {...props} />);
+    expect(screen.queryByLabelText("Set 1 weight in kg")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Set 1 reps"), { target: { value: "9" } });
+    click(/Set 1 not done/);
+    expect(lastOp()).toMatchObject({ a: "set", kg: null, reps: 9, done: true });
+  });
+
   it("adds a set", () => {
     render(<SessionView {...workout()} />);
     click("+ Add set");
