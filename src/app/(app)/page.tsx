@@ -7,7 +7,7 @@ import { EVENING_COLS, eveningDone, type EveningRow } from "@/lib/mind";
 import { InstallCard } from "@/components/install-card";
 import { IconChevron } from "@/components/icons";
 import { getContext, getProgram, getWeekState } from "@/lib/data";
-import { addDays, daysBetween, fmtMDY, fmtShort } from "@/lib/dates";
+import { addDays, daysBetween, fmtHeaderDate, fmtShort } from "@/lib/dates";
 import { isWeighDay } from "@/lib/weigh";
 import { startSession } from "./train/actions";
 import { PhoneStartForm } from "@/components/phone-start";
@@ -128,7 +128,6 @@ export default async function OverviewPage() {
   const tProt = profile.protein_g ?? null;
 
   // Morning check-in: mood and supplements (sleep comes from Garmin, optional in the form) in one place, plus the weigh-in on Mon and Thu.
-  const dow = new Date(today + "T12:00:00Z").getUTCDay();
   const weighDay = isWeighDay(today);
   const weighedToday = wi?.measured_on === today;
   const checkParts = [
@@ -143,7 +142,6 @@ export default async function OverviewPage() {
   const skippedNow = !!skip && !week.inProgress && !doneToday;
   const coachLine = skippedNow ? pep[0] : punchSig ?? pep[0];
   const firstName = (profile.display_name ?? "").trim().split(/\s+/)[0] || null;
-  const DAYNAME = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   const cardTitle = week.inProgress ? week.inProgress.title : doneToday ? doneToday[doneToday.length - 1].title : day ? day.name : "Rest and recover";
   const cardSub = day && !week.inProgress && !doneToday ? `${day.exercises.length} lifts` : null;
 
@@ -180,7 +178,7 @@ export default async function OverviewPage() {
 
   return (
     <main className="screen" style={{ gap: 24 }}>
-      <PageHeader gear aboveGap={14} above={`${DAYNAME[dow]} ${fmtMDY(today)}`} title={firstName ? `Hello, ${firstName}` : "Hello"} />
+      <PageHeader gear aboveGap={14} above={fmtHeaderDate(today)} title={firstName ? `Hello, ${firstName}` : "Hello"} />
 
       <StoicCard line={stoicFor(today)} />
 

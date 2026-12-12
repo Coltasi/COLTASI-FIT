@@ -43,3 +43,11 @@ export const fmtMonth = (iso: string) => fmt(iso, { month: "short" });
 
 /** Rewrites any YYYY-MM-DD inside a piece of text as MM-DD-YYYY (Coach reads store raw dates). */
 export const mdyText = (text: string) => text.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, "$2-$3-$1");
+
+/** "December 12th, 2026": the Today header only. */
+export function fmtHeaderDate(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  const month = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-US", { month: "long", timeZone: "UTC" });
+  const suffix = d >= 11 && d <= 13 ? "th" : (["th", "st", "nd", "rd"][d % 10] ?? "th");
+  return `${month} ${d}${suffix}, ${y}`;
+}
