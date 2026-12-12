@@ -22,7 +22,7 @@ const STORE_KEY = "coltasi.bodycomp.selected";
 /** "All" overlays the three as change in mass since one shared starting scan, so they share an honest axis. */
 const ALL_COLOR = "var(--navy-fill)";
 const LINES = [
-  { key: "weight", label: "Weight", color: "#ffffff" },
+  { key: "weight", label: "Weight", color: "rgba(255,255,255,.55)" },
   { key: "fat", label: "Fat", color: "#ff9a6b" },
   { key: "muscle", label: "Muscle", color: "#6fdcb4" },
 ] as const;
@@ -34,6 +34,19 @@ type RangeKey = (typeof RANGES)[number]["k"];
 const GOOD = "#7fe0bd", BAD = "#ffb3a6";
 const goodColor = (d: number, goodDown: boolean | null) =>
   goodDown == null || Math.abs(d) < 0.05 ? "rgba(255,255,255,.75)" : (d < 0) === goodDown ? GOOD : BAD;
+
+/** A smooth line through the points that never bulges past a real reading (monotone cubic). */
+function smoothPath(p: [number, number][]) {
+  const slope = p.slice(1).map((q, i) => (q[1] - p[i][1]) / (q[0] - p[i][0] || 1));
+  const tan = p.map((_, i) => {
+    const a = slope[i - 1] ?? slope[i], b = slope[i] ?? slope[i - 1];
+    return a * b > 0 ? (2 * a * b) / (a + b) : 0;
+  });
+  return p.slice(1).reduce((d, [x, y], i) => {
+    const [x0, y0] = p[i], h = (x - x0) / 3;
+    return `${d} C${(x0 + h).toFixed(1)},${(y0 + tan[i] * h).toFixed(1)} ${(x - h).toFixed(1)},${(y - tan[i + 1] * h).toFixed(1)} ${x.toFixed(1)},${y.toFixed(1)}`;
+  }, `M${p[0][0].toFixed(1)},${p[0][1].toFixed(1)}`);
+}
 
 /** Body: pick a metric, see one big number with its change, one chart, and a time range under it. */
 export function BodyCompChart({ series: raw, units, weightNote, initial }: {
@@ -133,8 +146,8 @@ export function BodyCompChart({ series: raw, units, weightNote, initial }: {
   const deltas = hasAll ? LINES.flatMap((l) => allDates.map((d) => delta(l.key, d))) : [];
   const aLo = Math.min(-1, Math.floor(Math.min(0, ...deltas))), aHi = Math.max(1, Math.ceil(Math.max(0, ...deltas)));
   const aSpan = hasAll ? daysBetween(allDates[0], allDates.at(-1)!) || 1 : 1;
-  const AH = 220, aBottom = AH - 22;
-  const ax = (d: string) => left + (daysBetween(allDates[0], d) / aSpan) * (right - left);
+  const AH = 200, aBottom = AH - 30;
+  const ax = (d: string) => left + (daysBetween(allDates[0], d) / aSpan) * (W - 2 * left);
   const ay = (v: number) => aBottom - ((v - aLo) / (aHi - aLo)) * (aBottom - top);
   const allMonths: { d: string; l: string }[] = [];
   for (const d of allDates) {
@@ -172,18 +185,18 @@ export function BodyCompChart({ series: raw, units, weightNote, initial }: {
       {showAll ? (
         <>
           <div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 8 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", textAlign: "center" }}>
               {LINES.map((l) => (
                 <div key={l.key}>
-                  <p style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 16, color: "#fff" }}>
-                    <span aria-hidden="true" style={{ width: 14, height: 5, borderRadius: 3, background: l.color, flexShrink: 0 }} />{l.label}
+                  <p className="num" style={{ fontSize: 30, fontWeight: 800, color: "#fff", lineHeight: 1.2 }}>{signed(delta(l.key, allActive))}</p>
+                  <p style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, fontSize: 16, color: "#fff" }}>
+                    <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: "50%", background: l.color, flexShrink: 0 }} />{l.label}
                   </p>
-                  <p className="num" style={{ fontSize: 28, fontWeight: 800, color: "#fff", lineHeight: 1.2 }}>{signed(delta(l.key, allActive))}</p>
                 </div>
               ))}
             </div>
-            <p style={{ fontSize: 16, marginTop: 6, color: "rgba(255,255,255,.85)" }}>
-              {unit(units)} change, {fmtShort(allDates[0])} to {fmtShort(allActive)}
+            <p style={{ fontSize: 16, marginTop: 14, textAlign: "center", color: "rgba(255,255,255,.7)" }}>
+              {unit(units)} since {fmtShort(allDates[0])}{pick ? ` to ${fmtShort(allActive)}` : ""}
             </p>
           </div>
           <svg ref={svgRef} viewBox={`0 0 ${W} ${AH}`} width="100%" role="img"
@@ -191,22 +204,17 @@ export function BodyCompChart({ series: raw, units, weightNote, initial }: {
             onPointerDown={onPointerAll}
             onPointerMove={(e) => { if (e.buttons || e.pointerType === "mouse") onPointerAll(e); }}
             style={{ display: "block", touchAction: "pan-y", cursor: "crosshair" }}>
-            {[aHi, 0, aLo].map((t) => (
-              <g key={t}>
-                <line x1={0} x2={right} y1={ay(t)} y2={ay(t)} stroke={t === 0 ? "rgba(255,255,255,.45)" : "rgba(255,255,255,.15)"} />
-                <text x={W} y={ay(t) + 5} textAnchor="end" fontSize={15} fill="rgba(255,255,255,.75)" fontFamily="Inter Variable, Inter, sans-serif">{t > 0 ? `+${t}` : t}</text>
-              </g>
-            ))}
-            <line x1={ax(allActive)} x2={ax(allActive)} y1={top} y2={aBottom} stroke="rgba(255,255,255,.5)" strokeDasharray="3 3" />
+            <line x1={left} x2={W - left} y1={ay(0)} y2={ay(0)} stroke="rgba(255,255,255,.3)" strokeDasharray="2 5" />
+            {pick ? <line x1={ax(allActive)} x2={ax(allActive)} y1={top} y2={aBottom} stroke="rgba(255,255,255,.35)" /> : null}
             {LINES.map((l) => (
               <g key={l.key}>
-                <polyline points={allDates.map((d) => `${ax(d).toFixed(1)},${ay(delta(l.key, d)).toFixed(1)}`).join(" ")}
-                  fill="none" stroke={l.color} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
-                <circle cx={ax(allActive)} cy={ay(delta(l.key, allActive))} r={5} fill={l.color} />
+                <path d={smoothPath(allDates.map((d) => [ax(d), ay(delta(l.key, d))]))}
+                  fill="none" stroke={l.color} strokeWidth={l.key === "weight" ? 2.5 : 4} strokeLinecap="round" />
+                <circle cx={ax(allActive)} cy={ay(delta(l.key, allActive))} r={l.key === "weight" ? 4 : 6} fill={l.key === "weight" ? "#fff" : l.color} />
               </g>
             ))}
             {allMonths.map((m) => (
-              <text key={m.d} x={Math.min(Math.max(ax(m.d), 16), right - 12)} y={AH - 2} textAnchor="middle" fontSize={15} fill="rgba(255,255,255,.75)" fontFamily="Inter Variable, Inter, sans-serif">{m.l}</text>
+              <text key={m.d} x={Math.min(Math.max(ax(m.d), 16), W - 16)} y={AH - 4} textAnchor="middle" fontSize={15} fill="rgba(255,255,255,.65)" fontFamily="Inter Variable, Inter, sans-serif">{m.l}</text>
             ))}
           </svg>
         </>
