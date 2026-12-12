@@ -27,12 +27,12 @@ export function AskBox() {
           ) : null}
         </div>
       ) : null}
-      <form ref={formRef} action={action} style={{ position: "fixed", left: 0, right: 0, bottom: "calc(80px + env(safe-area-inset-bottom))", padding: "10px 20px 12px", background: "var(--bg)", borderTop: "1px solid var(--line)", zIndex: 20 }}>
+      <form ref={formRef} action={action} style={{ position: "fixed", left: 0, right: 0, bottom: "calc(80px + env(safe-area-inset-bottom))", padding: "10px 20px 36px", background: "var(--bg)", borderTop: "1px solid var(--line)", zIndex: 20 }}>
         <div style={{ maxWidth: 444, margin: "0 auto", display: "flex", flexDirection: "column", gap: 10 }}>
           <div style={{ display: "flex", gap: 8 }}>
             <label style={{ flexGrow: 1 }}>
               <span className="sr-only">Ask Coach</span>
-              <input ref={inputRef} name="q" className="fld" placeholder="Ask anything about your fitness…" autoComplete="off" />
+              <input ref={inputRef} name="q" className="fld" placeholder="Ask Coach anything…" autoComplete="off" />
             </label>
             <button type="submit" aria-label="Send" disabled={pending}
               style={{ width: 48, height: 48, borderRadius: 14, border: 0, background: "var(--rust)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}>
