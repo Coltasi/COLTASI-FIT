@@ -25,7 +25,7 @@ function Dose({ e, units }: { e: Extra; units: Units }) {
       {cells.map(([l, v]) => (
         <div key={l} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
           <span style={{ fontSize: 15, color: "var(--muted)" }}>{l}</span>
-          <span className="disp num" style={{ fontSize: 18, color: "var(--navy)", whiteSpace: "nowrap" }}>{v}</span>
+          <span className="disp num" style={{ fontSize: 18, color: "var(--navy)", whiteSpace: l === "Reps" ? "normal" : "nowrap" }}>{v}</span>
         </div>
       ))}
     </div>

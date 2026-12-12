@@ -5,8 +5,8 @@ import { IconCheck, IconMinus, IconPlus } from "@/components/icons";
 import { AB_FINISHER_NAME, clampSets, pickSurprise, type AbMove, type AbPick } from "@/lib/finisher";
 import { enqueue } from "@/lib/offline/outbox";
 
-/** Sets is narrow, the last column (a date) widest, so MM-DD-YYYY never wraps. */
-export const cols = (n: number) => (n === 3 ? "minmax(0, 0.6fr) minmax(0, 1fr) minmax(0, 1.2fr)" : "minmax(0, 0.6fr) minmax(0, 1.6fr)");
+/** The outer columns fit their content; the middle one takes what's left and wraps, so long reps never run into the date. */
+export const cols = (n: number) => (n === 3 ? "auto minmax(0, 1fr) auto" : "minmax(0, 0.6fr) minmax(0, 1.6fr)");
 const mdy = (iso: string) => `${iso.slice(5, 7)}-${iso.slice(8, 10)}-${iso.slice(0, 4)}`;
 
 /**
@@ -85,7 +85,7 @@ export function AbFinisher({ sessionId, initial, pool, skip, onDone, onChange }:
           {cells.map(([l, v]) => (
             <div key={l} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
               <span style={{ fontSize: 15, color: "var(--muted)" }}>{l}</span>
-              <span className="disp num" style={{ fontSize: 18, color: "var(--navy)", whiteSpace: "nowrap" }}>{v}</span>
+              <span className="disp num" style={{ fontSize: 18, color: "var(--navy)", whiteSpace: l === "Reps" ? "normal" : "nowrap" }}>{v}</span>
             </div>
           ))}
         </div>
