@@ -27,6 +27,8 @@ const LINES = [
   { key: "muscle", label: "Muscle", color: "#6fdcb4" },
 ] as const;
 const MODE_KEY = "coltasi.bodycomp.modes";
+const ALL_UNIT_KEY = "coltasi.bodycomp.allunit";
+type AllUnit = "kg" | "lb" | "pct";
 const RANGES = [{ k: "1m", l: "1M", days: 31 }, { k: "3m", l: "3M", days: 91 }, { k: "1y", l: "1Y", days: 365 }] as const;
 type RangeKey = (typeof RANGES)[number]["k"];
 
@@ -58,6 +60,8 @@ export function BodyCompChart({ series: raw, units, weightNote, initial }: {
   const [range, setRange] = useState<RangeKey>("3m");
   const [selKey, setSelKey] = useState<MetricKey | "all">(initial ?? "weight");
   const [pick, setPick] = useState<string | null>(null);
+  /** Unit for the All view. Starts from the Settings unit. */
+  const [allUnit, setAllUnit] = useState<AllUnit>(units === "imperial" ? "lb" : "kg");
   const [modes, setModes] = useState<Record<MetricKey, Mode>>(() => Object.fromEntries(METRICS.map((m) => [m.key, m.mode])) as Record<MetricKey, Mode>);
   const svgRef = useRef<SVGSVGElement>(null);
 
@@ -66,6 +70,8 @@ export function BodyCompChart({ series: raw, units, weightNote, initial }: {
       const saved = localStorage.getItem(STORE_KEY);
       // eslint-disable-next-line react-hooks/set-state-in-effect -- restoring a per-device preference after hydration
       if (!initial && saved && (saved === "all" || METRICS.some((m) => m.key === saved))) setSelKey(saved as MetricKey | "all");
+      const u = localStorage.getItem(ALL_UNIT_KEY);
+      if (u === "kg" || u === "lb" || u === "pct") setAllUnit(u);
       const m = JSON.parse(localStorage.getItem(MODE_KEY) ?? "null") as Partial<Record<MetricKey, Mode>> | null;
       if (m) setModes((cur) => ({ ...cur, ...Object.fromEntries(Object.entries(m).filter(([k, v]) => METRICS.some((x) => x.key === k && x.toggle) && (v === "kg" || v === "pct"))) }));
     } catch { /* storage unavailable: keep default */ }
@@ -141,7 +147,13 @@ export function BodyCompChart({ series: raw, units, weightNote, initial }: {
     setPick(best.d);
   };
   // All view geometry: every line is "change since the first date shown".
-  const delta = (k: MetricKey & keyof typeof masses, d: string) => conv(masses[k].get(d)! - masses[k].get(allDates[0])!);
+  // %: fat and muscle are points of body weight (as on their own tabs); weight is % change.
+  const delta = (k: keyof typeof masses, d: string) => {
+    const d0 = allDates[0], now = masses[k].get(d)!, then = masses[k].get(d0)!;
+    if (allUnit !== "pct") return (now - then) * (allUnit === "lb" ? 2.20462 : 1);
+    if (k === "weight") return (now / then - 1) * 100;
+    return (now / masses.weight.get(d)! - then / masses.weight.get(d0)!) * 100;
+  };
   const allActive = pick && allDates.includes(pick) ? pick : allDates.at(-1)!;
   const deltas = hasAll ? LINES.flatMap((l) => allDates.map((d) => delta(l.key, d))) : [];
   const aLo = Math.min(-1, Math.floor(Math.min(0, ...deltas))), aHi = Math.max(1, Math.ceil(Math.max(0, ...deltas)));
@@ -195,12 +207,20 @@ export function BodyCompChart({ series: raw, units, weightNote, initial }: {
                 </div>
               ))}
             </div>
-            <p style={{ fontSize: 16, marginTop: 14, textAlign: "center", color: "rgba(255,255,255,.7)" }}>
-              {unit(units)} since {fmtShort(allDates[0])}{pick ? ` to ${fmtShort(allActive)}` : ""}
+            <div role="radiogroup" aria-label="Show as" style={{ display: "grid", gridTemplateColumns: "repeat(3, 64px)", justifyContent: "center", margin: "16px auto 0", width: "fit-content", background: "rgba(255,255,255,.14)", borderRadius: 12, padding: 3 }}>
+              {(["kg", "lb", "pct"] as const).map((v) => (
+                <button key={v} type="button" role="radio" aria-checked={allUnit === v}
+                  onClick={() => { setAllUnit(v); try { localStorage.setItem(ALL_UNIT_KEY, v); } catch { /* ignore */ } }}
+                  style={{ height: 40, borderRadius: 10, border: 0, cursor: "pointer", font: "inherit", fontSize: 16, fontWeight: 700,
+                    background: allUnit === v ? "#fff" : "transparent", color: allUnit === v ? ALL_COLOR : "#fff" }}>{v === "pct" ? "%" : v}</button>
+              ))}
+            </div>
+            <p style={{ fontSize: 16, marginTop: 12, textAlign: "center", color: "rgba(255,255,255,.7)" }}>
+              Change since {fmtShort(allDates[0])}{pick ? ` to ${fmtShort(allActive)}` : ""}
             </p>
           </div>
           <svg ref={svgRef} viewBox={`0 0 ${W} ${AH}`} width="100%" role="img"
-            aria-label={`Change in weight, fat and muscle in ${unit(units)}. Tap to see a date.`}
+            aria-label={`Change in weight, fat and muscle in ${allUnit === "pct" ? "percent" : allUnit}. Tap to see a date.`}
             onPointerDown={onPointerAll}
             onPointerMove={(e) => { if (e.buttons || e.pointerType === "mouse") onPointerAll(e); }}
             style={{ display: "block", touchAction: "pan-y", cursor: "crosshair" }}>
