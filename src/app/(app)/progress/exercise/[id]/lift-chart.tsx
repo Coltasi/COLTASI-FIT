@@ -88,7 +88,7 @@ export function LiftChart({ points, units }: { points: LiftPoint[]; units: Units
         <span className="cap">× {p.reps.map((r) => r ?? "?").join(", ")}</span>
         {prev ? (
           <span style={{ fontSize: 15, fontWeight: 700, color: p.top > prev.top ? "var(--kingfisher-text)" : p.top < prev.top ? "var(--rust)" : "var(--muted)" }}>
-            {signed(conv(p.top) - conv(prev.top))} vs {fmtShort(prev.date)}
+            {p.top === prev.top ? "Same as" : `${signed(conv(p.top) - conv(prev.top))} ${unit(units)} vs`} {fmtShort(prev.date)}
           </span>
         ) : null}
         {p.pr ? <span className="tag ember">PR</span> : null}

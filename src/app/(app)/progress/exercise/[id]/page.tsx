@@ -8,6 +8,25 @@ import { LiftChart } from "./lift-chart";
 import { liftChange } from "@/components/coach-plan";
 import type { LiftSignal } from "@/lib/coach-signals";
 
+function StatRow({ color, ink = "#fff", label, note, value }: { ink?: string; color: string; label: string; note: string; value: string }) {
+  return (
+    <div style={{ background: color, color: ink, borderRadius: 16, padding: "14px 16px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+      <div style={{ minWidth: 0 }}>
+        <p style={{ fontSize: 17, fontWeight: 700 }}>{label}</p>
+        <p style={{ fontSize: 15, marginTop: 2 }}>{note}</p>
+      </div>
+      <p className="num" style={{ fontSize: 28, whiteSpace: "nowrap", color: ink }}>{value}</p>
+    </div>
+  );
+}
+
+/** The card sits on the lift's own page, so drop the lift name from the start of the Coach line. */
+function withoutName(line: string, name: string) {
+  if (!line.toLowerCase().startsWith(`${name.toLowerCase()}:`)) return line;
+  const rest = line.slice(name.length + 1).trim();
+  return rest.charAt(0).toUpperCase() + rest.slice(1);
+}
+
 export default async function ExercisePage({ params, searchParams }: PageProps<"/progress/exercise/[id]">) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const fromOverview = sp.from === "overview";
@@ -60,42 +79,41 @@ export default async function ExercisePage({ params, searchParams }: PageProps<"
         </div>
       ) : (
         <section className="feature">
-          <p className="eyebrow">{bw ? "Bodyweight · best set" : `Recorded best · ${fmtShort(bestS!.date)}`}</p>
-          <p className="feature-title" style={{ fontSize: 36 }}>{bw ? `${bestReps} reps` : `${w(best!, units)} ${u}`}</p>
-          <p style={{ fontSize: 16, color: "var(--on-navy-muted)" }}>
-            {bw ? `${sessions.length} ${sessions.length === 1 ? "session" : "sessions"} logged. Progress here is reps, not weight.`
-              : firstS && firstS.date !== bestS!.date ? `First logged at ${w(firstS.top, units)} ${u} on ${fmtShort(firstS.date)}` : "Your first logged session"}
-          </p>
+          <p className="eyebrow">{bw ? "Most reps in one set" : "Heaviest weight so far"}</p>
+          <p className="feature-title" style={{ fontSize: 48 }}>{bw ? `${bestReps} reps` : `${w(best!, units)} ${u}`}</p>
+          {bw ? (
+            <p style={{ fontSize: 16, color: "var(--on-navy-muted)" }}>Bodyweight lift, so progress is reps, not weight.</p>
+          ) : (
+            <>
+              <p style={{ fontSize: 16, color: "var(--on-navy-muted)" }}>Lifted on <span style={{ whiteSpace: "nowrap" }}>{fmtShort(bestS!.date)}</span></p>
+              {firstS && best! > firstS.top ? (
+                <p style={{ alignSelf: "flex-start", background: "var(--lagoon)", color: "var(--ink-fixed)", borderRadius: 14, padding: "6px 12px", fontSize: 15, fontWeight: 700 }}>
+                  Up {w(best! - firstS.top, units)} {u} since your first session
+                </p>
+              ) : null}
+            </>
+          )}
         </section>
       )}
 
       {sessions.length ? (
-        <div className="tiles" style={{ gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 10 }}>
-          <div className="tile" style={{ padding: "14px 12px" }}>
-            <span className="lab">Latest</span>
-            <span className="big" style={{ fontSize: 24 }}>{bw ? `${Math.max(0, ...latestS!.sets.map((z) => z.reps ?? 0))}` : latestS?.top != null ? w(latestS.top, units) : "–"}</span>
-            <span className="cap">{bw ? "best reps" : u} · {fmtShort(latestS!.date)}</span>
-          </div>
-          <div className="tile" style={{ padding: "14px 12px" }}>
-            <span className="lab">{bw ? "Total reps" : "Est. max"}</span>
-            <span className="big" style={{ fontSize: 24 }}>{bw ? repsOf(latestS!) : e1rm ? w(Math.round(e1rm * 2) / 2, units) : "–"}</span>
-            <span className="cap">{bw ? "last session" : "1 rep, estimate"}</span>
-          </div>
-          <div className="tile" style={{ padding: "14px 12px" }}>
-            <span className="lab">Sessions</span>
-            <span className="big" style={{ fontSize: 24 }}>{sessions.length}</span>
-            <span className="cap">{prDates.size} {prDates.size === 1 ? "new best" : "new bests"}</span>
-          </div>
+        <div style={{ display: "grid", gap: 10 }}>
+          <StatRow color="#1b6f89" label="Last workout" note={fmtShort(latestS!.date)}
+            value={bw ? `${Math.max(0, ...latestS!.sets.map((z) => z.reps ?? 0))} reps` : latestS?.top != null ? `${w(latestS.top, units)} ${u}` : "–"} />
+          <StatRow color="#b44824" label={bw ? "Total reps" : "One-rep max"} note={bw ? "Last workout, all sets" : "Estimate of your single heaviest lift"}
+            value={bw ? `${repsOf(latestS!)}` : e1rm ? `${w(Math.round(e1rm * 2) / 2, units)} ${u}` : "–"} />
+          <StatRow color="#f1ddcf" ink="#17315a" label="Times trained" note={bw ? "Workouts with this lift" : `Set a new best ${prDates.size} ${prDates.size === 1 ? "time" : "times"}`}
+            value={`${sessions.length}`} />
         </div>
       ) : null}
 
       {call ? (
-        <div className="card cream" style={{ padding: "14px 16px", display: "flex", gap: 10 }}>
+        <div className="card" style={{ padding: "14px 16px", display: "flex", gap: 10, background: "var(--tint-ember)", borderColor: "var(--ember)" }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/brand/coltasi-bird.svg" alt="" width={28} height={28} style={{ flexShrink: 0 }} />
           <div>
             <p className="ln">Coach: {change ? change.text : "repeat last time's weight"}</p>
-            <p style={{ fontSize: 15, lineHeight: 1.45, marginTop: 4 }}>{call.line}</p>
+            <p style={{ fontSize: 15, lineHeight: 1.45, marginTop: 4 }}>{withoutName(call.line, ex.name)}</p>
           </div>
         </div>
       ) : null}
@@ -110,15 +128,15 @@ export default async function ExercisePage({ params, searchParams }: PageProps<"
       {sessions.length ? (
         <section>
           <h2 className="sec" style={{ marginBottom: 4 }}>Session history</h2>
-          <div style={{ display: "grid", gridTemplateColumns: "76px minmax(0,1fr) 70px", gap: 8, padding: "8px 0", borderBottom: "1px solid var(--line-strong)" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "98px minmax(0,1fr) 64px", gap: 8, padding: "8px 8px", borderBottom: "1px solid var(--line-strong)" }}>
             <span className="lab">Date</span><span className="lab">Reps per set</span><span className="lab" style={{ textAlign: "right" }}>{bw ? "Total" : `Top ${u}`}</span>
           </div>
           {[...sessions].reverse().map((s, i) => (
-            <div key={i} style={{ display: "grid", gridTemplateColumns: "76px minmax(0,1fr) 70px", gap: 8, alignItems: "center", padding: "12px 0", borderBottom: "1px solid var(--line-strong)" }}>
-              <span style={{ fontSize: 15, fontWeight: 600 }}>{fmtShort(s.date)}</span>
+            <div key={i} style={{ display: "grid", gridTemplateColumns: "98px minmax(0,1fr) 64px", gap: 8, alignItems: "center", padding: "12px 8px", borderBottom: "1px solid var(--line-strong)", background: prDates.has(s.date) ? "var(--tint-ember)" : undefined }}>
+              <span style={{ fontSize: 15, fontWeight: 600, whiteSpace: "nowrap" }}>{fmtShort(s.date)}</span>
               <span style={{ fontSize: 15, color: "var(--muted)", fontVariantNumeric: "tabular-nums" }}>
                 {s.sets.map((z) => z.reps ?? "?").join(", ")}
-                {prDates.has(s.date) ? <span className="tag jade" style={{ marginLeft: 8 }}>New best</span> : null}
+                {prDates.has(s.date) ? <span className="tag" style={{ display: "table", marginTop: 4, background: "var(--rust)", color: "#fff", whiteSpace: "nowrap" }}>New best</span> : null}
               </span>
               <span className="num" style={{ fontSize: 17, textAlign: "right" }}>{bw ? repsOf(s) : s.top != null ? w(s.top, units) : "–"}</span>
             </div>
