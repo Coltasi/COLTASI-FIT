@@ -5,7 +5,7 @@ import { SCALES, SIDE_EFFECTS, needsSupport, toFive, type CheckInRow, type Scale
 import { useSave } from "@/lib/offline/use-save";
 
 /** Worst to best. For anxiety and low mood the order flips, so a calm 1 is green. */
-const SHADES = ["#b43d3d", "#c4561f", "#a87407", "#5c8a3a", "#27836b"];
+const SHADES = ["var(--crimson)", "var(--ember)", "var(--kingfisher)", "color-mix(in srgb, var(--jade) 80%, #fff)", "var(--jade)"];
 
 /** One score: five colour-coded buttons, the meaning of each end underneath. */
 export function Scale({ k, label, lo, hi, value, onChange }: { k: ScaleKey; label: string; lo: string; hi: string; value: number | null; onChange: (v: number) => void }) {
