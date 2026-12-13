@@ -7,7 +7,7 @@ import { StackTicks, type TickItem } from "../mind/stack-ticks";
 import { useSave } from "@/lib/offline/use-save";
 import { holdWake } from "@/lib/offline/me";
 import { needsSupport } from "@/lib/mind";
-import { PAIN_AREAS, PAIN_LABEL, NOTE_MAX } from "@/lib/check-in";
+import { painAreasFrom, PAIN_LABEL, NOTE_MAX } from "@/lib/check-in";
 
 const WAKE = [
   { v: "energetic", l: "Energetic", c: "var(--jade)", t: "var(--tint-jade)" },
@@ -51,9 +51,9 @@ export function MorningForm({ night, today, sleep, mind, last, stack, offline = 
   const [journal, setJournal] = useState(mind?.journaling ?? false);
   // Body: only today's answers, never carried over from a previous day.
   const [sick, setSick] = useState(mind?.sick ?? false);
-  const [pains, setPains] = useState<string[]>(mind?.pain_areas ?? []);
-  const [noPain, setNoPain] = useState(false);
-  const togglePain = (p: string) => { setNoPain(false); setPains((xs) => (xs.includes(p) ? xs.filter((x) => x !== p) : [...xs, p])); };
+  // Typed in his own words; the areas are read from the text. An older check-in with only areas shows their names.
+  const [note, setNote] = useState(() => mind?.body_note ?? (mind?.pain_areas ?? []).map((p) => PAIN_LABEL[p as keyof typeof PAIN_LABEL]).join(", "));
+  const pains = painAreasFrom(note, sick);
   const painNames = pains.filter((p) => p !== "other").map((p) => PAIN_LABEL[p as keyof typeof PAIN_LABEL].toLowerCase());
   const coachLine = sick
     ? `Rest today, or keep it very light. Your next session runs lighter${painNames.length ? `, and go easy on anything that loads your ${painNames.join(" or ")}` : ""}. Missed days this week won't count against you.`
@@ -78,10 +78,9 @@ export function MorningForm({ night, today, sleep, mind, last, stack, offline = 
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (missing.length) return;
-    const note = String(new FormData(e.currentTarget).get("body_note") ?? "").trim() || null;
     const row = {
       mood: vals.mood!, energy: vals.energy!, anxiety: vals.anxiety!, depression: vals.depression!, appetite: vals.appetite!, sex_drive: vals.sex_drive,
-      breathwork: breath, journaling: journal, sick, pain_areas: pains, body_note: sick || pains.length ? note : null,
+      breathwork: breath, journaling: journal, sick, pain_areas: pains, body_note: sick || pains.length ? note.trim() || null : null,
     };
     const support = needsSupport({ notes: mind?.notes ?? null, depression: row.depression });
     // Hours left to Garmin: hold the wake-up answer in case the night isn't there yet.
@@ -125,27 +124,26 @@ export function MorningForm({ night, today, sleep, mind, last, stack, offline = 
             <span style={{ position: "absolute", top: 3, left: sick ? 23 : 3, width: 24, height: 24, borderRadius: "50%", background: "#fff", transition: "left .15s" }} />
           </span>
         </button>
-        <p style={{ fontSize: 16, fontWeight: 700, color: "var(--navy)", marginTop: 4 }}>Anything hurting?</p>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-          <button type="button" aria-pressed={noPain && !pains.length} onClick={() => { setPains([]); setNoPain(true); }} style={painChip(noPain && !pains.length)}>None</button>
-          {PAIN_AREAS.map((p) => <button key={p} type="button" aria-pressed={pains.includes(p)} onClick={() => togglePain(p)} style={painChip(pains.includes(p))}>{PAIN_LABEL[p]}</button>)}
-        </div>
-        {sick || pains.length ? (
-          <>
-            <textarea name="body_note" className="fld" maxLength={NOTE_MAX} defaultValue={mind?.body_note ?? ""} placeholder="Note (optional): sinus flare, day 2" aria-label="Note for the Coach" />
-            <div style={{ background: "var(--navy-fill)", color: "#fff", borderRadius: 14, padding: "14px 16px", fontSize: 16, lineHeight: 1.45 }}>
-              <span style={{ fontWeight: 800 }}>Coach: </span>{coachLine}
-            </div>
-          </>
+        <label style={{ display: "flex", flexDirection: "column", gap: 8, fontSize: 16, fontWeight: 700, color: "var(--navy)", marginTop: 4 }}>
+          Anything bothering you?
+          <textarea className="fld" rows={2} maxLength={NOTE_MAX} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Optional: left knee, or sinus flare" />
+        </label>
+        {coachLine ? (
+          <div style={{ background: "var(--navy-fill)", color: "#fff", borderRadius: 14, padding: "14px 16px", fontSize: 16, lineHeight: 1.45 }}>
+            <span style={{ fontWeight: 800 }}>Coach: </span>{coachLine}
+          </div>
         ) : null}
       </section>
 
-      {stack.length ? (
-        <section className="card" style={{ padding: "14px 16px", display: "flex", flexDirection: "column", gap: 4 }}>
-          <h2 className="sec" style={{ fontSize: 17 }}>Supplements</h2>
-          <StackTicks items={stack} day={today} />
-        </section>
-      ) : null}
+      {([["medication", "Medication"], ["supplement", "Supplements"]] as const).map(([kind, title]) => {
+        const items = stack.filter((i) => i.kind === kind);
+        return items.length ? (
+          <section key={kind} className="card" style={{ padding: "14px 16px", display: "flex", flexDirection: "column", gap: 4 }}>
+            <h2 className="sec" style={{ fontSize: 17 }}>{title}</h2>
+            <StackTicks items={items} day={today} />
+          </section>
+        ) : null;
+      })}
 
       <section className="card" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 10 }}>
         <h2 className="sec" style={{ fontSize: 17 }}>Did you…</h2>
@@ -196,11 +194,6 @@ export function MorningForm({ night, today, sleep, mind, last, stack, offline = 
     </form>
   );
 }
-
-const painChip = (on: boolean): CSSProperties => ({
-  minHeight: 44, padding: "0 14px", borderRadius: 12, fontSize: 16, fontWeight: 700, cursor: "pointer", fontFamily: "inherit",
-  background: on ? "var(--rust)" : "var(--surface)", color: on ? "#fff" : "var(--navy)", border: on ? "1.5px solid var(--rust)" : "1.5px solid var(--line-strong)",
-});
 
 const round: CSSProperties = {
   width: 52, height: 52, borderRadius: "50%", border: "1px solid var(--line-strong)", background: "var(--surface)",

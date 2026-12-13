@@ -14,6 +14,26 @@ export const PAIN_LABEL: Record<PainArea, string> = {
 
 export const NOTE_MAX = 1000;
 
+const AREA_WORDS: [PainArea, RegExp][] = [
+  ["upper_back", /\b(upper|mid|middle)[- ]?back\b|\bshoulder ?blades?\b|\btraps?\b/g],
+  ["lower_back", /\blow(er)?[- ]?back\b|\blumbar\b|\bsciatica\b|\b(my|sore|tight|bad|stiff) back\b|\bback (pain|ache|is|hurts|sore|tight|stiff)\b|\bbackache\b|^back\b(?! of)/g],
+  ["neck", /\bneck\b/g], ["shoulder", /\b(shoulders?|delts?|rotator)\b/g], ["elbow", /\belbows?\b/g],
+  ["wrist", /\bwrists?\b/g], ["hip", /\bhips?\b/g], ["knee", /\bknees?\b/g], ["ankle", /\bankles?\b/g],
+];
+
+/** Turns a typed "anything hurting?" answer into the areas the Coach tracks over time. Unrecognised text is "other", unless it's only about being sick. */
+export function painAreasFrom(text: string, sick = false): PainArea[] {
+  let t = text.trim().toLowerCase();
+  if (!t || /^(no|none|nope|nothing|all good|fine|n\/a)[.!]*$/.test(t)) return [];
+  const found: PainArea[] = [];
+  for (const [area, re] of AREA_WORDS) {
+    const rest = t.replace(re, " ");
+    if (rest !== t) found.push(area);
+    t = rest;
+  }
+  return found.length ? found : sick ? [] : ["other"];
+}
+
 /** Reads the check-in fields from the Finish form. Anything unrecognised is dropped. */
 export function parseCheckIn(fd: FormData | undefined) {
   if (!fd) return { feel: null, pain_areas: [] as PainArea[], notes: null, effort: null };
