@@ -7,7 +7,7 @@ import { activeBreak, getBreaks } from "@/lib/breaks";
 import { getEnergy } from "@/lib/energy";
 import { callClaudeDetailed } from "@/lib/coach";
 import { logFood, logSaved } from "./actions";
-import { ideaTotals, isBreakfastHour, usualBreakfasts, type Idea, type IdeaFood } from "@/lib/meal-idea";
+import { bestFirst, ideaTotals, isBreakfastHour, SLACK_G, usualBreakfasts, type Goal, type Idea, type IdeaFood } from "@/lib/meal-idea";
 
 type SavedRow = { id: string; name: string; kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; base_g: number | null; last_amount: number | null };
 
@@ -22,18 +22,18 @@ const r5 = (g: number) => Math.max(5, Math.round(g / 5) * 5);
 export async function suggestMeal(avoid: string[], turn = 0): Promise<Idea | { error: string }> {
   const { supabase, today, profile, tz } = await getContext();
   const [{ data: rows }, { data: saved }, breaks, energy] = await Promise.all([
-    supabase.from("food_logs").select("kcal, protein_g").eq("day", today),
+    supabase.from("food_logs").select("kcal, protein_g, carbs_g, fat_g").eq("day", today),
     supabase.from("saved_foods").select("id, name, kcal, protein_g, carbs_g, fat_g, base_g, last_amount").order("use_count", { ascending: false }).limit(80),
     getBreaks(supabase),
     getEnergy(supabase, today, profile.sex, profile.target_rate_kg_week == null ? null : Number(profile.target_rate_kg_week), profile.burn_kcal ?? null),
   ]);
-  const eaten = (rows ?? []).reduce((s, r) => s + Number(r.kcal), 0);
-  const eatenP = (rows ?? []).reduce((s, r) => s + Number(r.protein_g), 0);
+  const sum = (k: "kcal" | "protein_g" | "carbs_g" | "fat_g") => (rows ?? []).reduce((s, r) => s + Number(r[k] ?? 0), 0);
+  const eaten = { kcal: sum("kcal"), fat: sum("fat_g"), carbs: sum("carbs_g"), protein: sum("protein_g") };
   const brk = activeBreak(breaks, today);
   const tK = brk ? (energy.tdee ? Math.round(energy.tdee) : profile.tdee_kcal ?? null) : profile.target_kcal ?? null;
-  const tP = profile.protein_g ?? null;
-  const kcalLeft = tK != null ? Math.round(tK - eaten) : null;
-  const proteinLeft = tP != null ? Math.max(0, Math.round(tP - eatenP)) : null;
+  const target = { kcal: tK, fat: profile.fat_g ?? null, carbs: profile.carbs_g ?? null, protein: profile.protein_g ?? null };
+  const left = (k: "kcal" | "fat" | "carbs" | "protein") => (target[k] == null ? null : Math.max(0, Math.round(target[k]! - eaten[k])));
+  const kcalLeft = left("kcal"), proteinLeft = left("protein"), fatLeft = left("fat"), carbsLeft = left("carbs");
   if (kcalLeft != null && kcalLeft < 150) return { error: "You're at your calories for today. Nothing more to plan." };
 
   const hour = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone: tz }).format(new Date()));
@@ -42,15 +42,17 @@ export async function suggestMeal(avoid: string[], turn = 0): Promise<Idea | { e
   const lastMeal = hour >= 17;
   const aimK = kcalLeft == null ? (breakfast ? 500 : 700) : Math.round(breakfast ? Math.min(kcalLeft * 0.3, 700) : lastMeal ? kcalLeft * 0.9 : Math.min(kcalLeft * 0.55, 1000));
   const aimP = proteinLeft == null ? (breakfast ? 35 : 50) : Math.round(breakfast ? proteinLeft * 0.3 : lastMeal ? proteinLeft : proteinLeft * 0.55);
-
-  // Never over the calories left: trim the gram amounts evenly if the picks overshoot.
-  const fit = (parts: IdeaFood[][]) => {
-    if (kcalLeft == null) return parts;
-    const t = ideaTotals(parts.map((o) => o[0]));
-    if (t.kcal <= kcalLeft) return parts;
-    const f = kcalLeft / t.kcal;
-    return parts.map((opts) => opts.map((o) => o.unit === "g" ? { ...o, amount: r5(o.amount * f) } : o));
+  const share = breakfast ? 0.3 : lastMeal ? 1 : 0.55;
+  const goal: Goal = {
+    max: { kcal: kcalLeft, fat: fatLeft == null ? null : fatLeft + SLACK_G, carbs: carbsLeft == null ? null : carbsLeft + SLACK_G },
+    aim: { kcal: aimK, protein: aimP, fat: fatLeft == null ? 25 : fatLeft * share, carbs: carbsLeft == null ? 70 : carbsLeft * share },
+    maxScale: breakfast ? 1 : 1.5,
   };
+  const unknown = (x: { carbs_g: number | null; fat_g: number | null }) => x.carbs_g == null || x.fat_g == null;
+  const idea = (parts: IdeaFood[][]): Idea => ({
+    parts, goal, eaten, target,
+    gaps: (rows ?? []).some(unknown) || parts.some((o) => unknown(o[0].per)),
+  });
 
   // Breakfast is built from what's actually been eaten in the mornings: no AI, nothing invented.
   if (breakfast) {
@@ -66,10 +68,10 @@ export async function suggestMeal(avoid: string[], turn = 0): Promise<Idea | { e
     const known = ((labels ?? []) as SavedRow[]).map((f) => savedFood(f, "", 1));
     const combos = usualBreakfasts(known, mornings, aimP);
     const parts = combos.length ? combos[turn % combos.length] : fallbackBreakfast(avoid);
-    return { parts: fit(parts), kcalLeft, proteinLeft };
+    return idea(bestFirst(parts, goal).parts);
   }
 
-  const foods = (saved ?? []) as SavedRow[];
+  const foods = ((saved ?? []) as SavedRow[]).filter((f) => !unknown(f));
   const list = foods.map((f) => {
     const per = f.base_g ? `per ${Number(f.base_g)} g` : "per serving";
     const usual = f.last_amount ? ` | usually ${Number(f.last_amount)}${f.base_g ? " g" : " serving"}` : "";
@@ -79,6 +81,8 @@ export async function suggestMeal(avoid: string[], turn = 0): Promise<Idea | { e
   const prompt =
     `Suggest ONE savoury meal (lunch or dinner style, not a snack or dessert) for someone cutting fat while keeping muscle.\n` +
     `Aim: about ${aimK} kcal and at least ${aimP} g protein${kcalLeft != null ? `, never more than ${kcalLeft} kcal` : ""}.\n` +
+    (goal.max.fat != null ? `Never more than ${goal.max.fat} g fat.\n` : "") +
+    (goal.max.carbs != null ? `Never more than ${goal.max.carbs} g carbs.\n` : "") +
     `Build it from 2 to 4 parts (e.g. a protein, a carb, vegetables). Use the foods they've saved below wherever they fit a real meal; ` +
     `you may add a common staple they haven't saved (e.g. broccoli, rice, salmon) when the saved list can't make a proper meal, giving typical values per 100 g as eaten.\n` +
     `For each part give 2 or 3 options that could replace each other, best first.\n` +
@@ -102,7 +106,13 @@ export async function suggestMeal(avoid: string[], turn = 0): Promise<Idea | { e
   if (!parts.length) parts = fallbackMeal(foods, aimK, aimP, avoid);
   if (!parts.length) return { error: "Save a few foods you eat (a protein, a carb) and I can build ideas from them." };
 
-  return { parts: fit(parts), kcalLeft, proteinLeft };
+  let best = bestFirst(parts, goal);
+  // Still past a limit: see whether a leaner plate from saved foods and staples does better.
+  if (best.cost >= 1000) {
+    const lean = bestFirst(fallbackMeal(foods, aimK, aimP, avoid), goal);
+    if (lean.cost < best.cost) best = lean;
+  }
+  return idea(best.parts);
 }
 
 /** Logs every food in the chosen idea as its own entry: saved foods by their label, new ones as typed-in entries. */
