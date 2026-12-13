@@ -12,7 +12,7 @@ import { praise } from "@/lib/praise";
 import { kg, liftSignal, sleepSignal, splitDue, type DayDue, type LiftSignal, type Night, type Perf, type SleepSignal } from "@/lib/coach-signals";
 import type { FoodRow, HistoryRow, Num, NightRow, WeighRow } from "@/lib/rows";
 import { activeBreak, getActiveBreak, getBreaks, TRAVEL_BELLS } from "@/lib/breaks";
-import { mindSignal, type MindSignal } from "@/lib/mind";
+import { avgFive, mindSignal, type MindSignal } from "@/lib/mind";
 
 export const COACH_MODEL = "claude-haiku-4-5-20251001";
 
@@ -523,7 +523,7 @@ async function polish(s: Signals, base: Read): Promise<{ read: Read; model: stri
     drinksLastNight: s.drinks?.lastNight ?? null,
     weight: s.kind === "session" ? null : s.weight?.lines ?? null,
     fuel: s.fuel ?? null,
-    mind: s.mind ? { checkInsThisWeek: s.mind.checkIns7, moodAvg: s.mind.moodAvg7, moodAvgLastWeek: s.mind.moodAvgPrev7, energyAvg: s.mind.energyAvg7, anxietyAvg: s.mind.anxietyAvg7, lowMoodDaysInARow: s.mind.lowStreak, newSupplements: s.mind.newSupplements.map((x) => x.name), evenings: s.mind.evening } : null,
+    mind: s.mind ? { checkInsThisWeek: s.mind.checkIns7, moodAvg: avgFive(s.mind.moodAvg7), moodAvgLastWeek: avgFive(s.mind.moodAvgPrev7), energyAvg: avgFive(s.mind.energyAvg7), anxietyAvg: avgFive(s.mind.anxietyAvg7), lowMoodDaysInARow: s.mind.lowStreak, newSupplements: s.mind.newSupplements.map((x) => x.name), evenings: s.mind.evening } : null,
     draftHeadline: base.headline,
     draftRecovery: base.recovery,
   };
@@ -541,7 +541,7 @@ async function polish(s: Signals, base: Read): Promise<{ read: Read; model: stri
       "If a lift is in `lighter` and they didn't explain it in checkIn, ask about it kindly, e.g. \"I noticed you went lighter on Seated Row today. Everything okay?\". If lifts are in `heavier`, call out the best one. " +
       "You are given conclusions that are already worked out. Never compare numbers yourself, never add numbers that are not in the facts, never change a call (up, hold, back_off, ease, push). " +
       "`fuel` is their last 7 full days of food: proteinHit of fullDays met the protein target, and wellUnder means they averaged 20% or more under their calorie target. If wellUnder, tell them plainly that eating that far under can cost muscle in a cut and to eat closer to target, especially on training days; protein over target is good, never a problem. If proteinHit is under half of fullDays, one short push on protein. Otherwise leave food alone. " +
-      "`mind` is their daily mood check-in, scored 1 to 10. If lowMoodDaysInARow is 3 or more, be gentle: no pushing, no \"lock in\", no \"you can do better\"; tell them a lighter session still counts. If mood is up on last week, you may mention it briefly. Never comment on medication or doses: that is their doctor's call. " +
+      "`mind` is their daily mood check-in, scored 1 to 5. If lowMoodDaysInARow is 3 or more, be gentle: no pushing, no \"lock in\", no \"you can do better\"; tell them a lighter session still counts. If mood is up on last week, you may mention it briefly. Never comment on medication or doses: that is their doctor's call. " +
       "`mind.evenings` is their evening check-in for the last week, newest first: did they enjoy something, connect with someone, speak up for what they wanted, and how they handled stress, each on a four-step scale, with their own notes. Read it like a trainer who cares about the whole person: if it links to their training, sleep or effort (a stressful day before a flat session, better days after training), say so in one short line. Never grade it, never treat a low answer as a failure, never diagnose. " +
       "Priorities: training first, then sleep and recovery, then body weight. " +
       (s.kind === "session"

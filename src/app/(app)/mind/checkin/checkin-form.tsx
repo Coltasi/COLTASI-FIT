@@ -1,23 +1,34 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { SCALES, SIDE_EFFECTS, needsSupport, tone, type CheckInRow, type ScaleKey } from "@/lib/mind";
+import { SCALES, SIDE_EFFECTS, needsSupport, toFive, type CheckInRow, type ScaleKey } from "@/lib/mind";
 import { useSave } from "@/lib/offline/use-save";
 
-/** One 1–10 scale: big number on the right, a thick slider, the meaning of each end underneath. */
+/** Worst to best. For anxiety and low mood the order flips, so a calm 1 is green. */
+const SHADES = ["#b43d3d", "#c4561f", "#a87407", "#5c8a3a", "#27836b"];
+
+/** One score: five colour-coded buttons, the meaning of each end underneath. */
 export function Scale({ k, label, lo, hi, value, onChange }: { k: ScaleKey; label: string; lo: string; hi: string; value: number | null; onChange: (v: number) => void }) {
-  const t = value == null ? null : tone(k, value);
+  const goodHigh = SCALES.find((s) => s.k === k)!.goodHigh;
+  const picked = value == null ? null : toFive(value);
   return (
-    <label style={{ display: "grid", gap: 8, padding: "6px 0" }}>
-      <span style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-        <span style={{ fontSize: 17, fontWeight: 700 }}>{label}</span>
-        <b className="disp" style={{ fontSize: 22, minWidth: 44, textAlign: "center", padding: "2px 10px", borderRadius: 10, color: t ? t.fg : "var(--mist)", background: t ? t.bg : "transparent" }}>{value ?? "–"}</b>
-      </span>
-      <input type="range" name={k} min={1} max={10} step={1} value={value ?? 5} onChange={(e) => onChange(Number(e.target.value))}
-        onPointerDown={() => value == null && onChange(5)} className="mind-range" aria-valuetext={value == null ? "Not set" : `${value} of 10`}
-        style={{ ["--p" as string]: `${(((value ?? 5) - 1) / 9) * 100}%`, ["--c" as string]: t ? t.fg : "var(--mist)", opacity: value == null ? 0.45 : 1 }} />
+    <div role="group" aria-label={label} style={{ display: "grid", gap: 8, padding: "6px 0" }}>
+      <span style={{ fontSize: 17, fontWeight: 700 }}>{label}</span>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(0,1fr))", gap: 6 }}>
+        {[1, 2, 3, 4, 5].map((n) => {
+          const c = SHADES[goodHigh ? n - 1 : 5 - n], on = picked === n;
+          return (
+            // Tapping the picked number again keeps the stored score (an older 7 stays a 7).
+            <button key={n} type="button" aria-pressed={on} onClick={() => { if (!on) onChange(n * 2); }}
+              style={{ minHeight: 52, borderRadius: 12, fontSize: 19, fontWeight: 800, cursor: "pointer", fontFamily: "inherit",
+                background: on ? c : `color-mix(in srgb, ${c} 16%, var(--surface))`, color: on ? "#fff" : "var(--navy)", border: `2px solid ${on ? c : "transparent"}` }}>
+              {n}
+            </button>
+          );
+        })}
+      </div>
       <span style={{ display: "flex", justifyContent: "space-between", fontSize: 15, color: "var(--muted)" }}><span>{lo}</span><span>{hi}</span></span>
-    </label>
+    </div>
   );
 }
 

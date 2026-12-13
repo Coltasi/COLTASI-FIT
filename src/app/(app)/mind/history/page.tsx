@@ -1,7 +1,7 @@
 import { BackHeader } from "@/components/ui";
 import { getContext } from "@/lib/data";
 import { fmtDay } from "@/lib/dates";
-import { SCALES, isGood, tone, type CheckInRow } from "@/lib/mind";
+import { SCALES, isGood, toFive, tone, type CheckInRow } from "@/lib/mind";
 
 export default async function MindHistoryPage() {
   const { supabase } = await getContext();
@@ -25,7 +25,7 @@ export default async function MindHistoryPage() {
               const v = c[s.k] as number, t = tone(s.k, v);
               return (
                 <div key={s.k} style={{ background: t.bg, borderRadius: 12, padding: "8px 10px", minWidth: 0 }}>
-                  <p className="disp" style={{ fontSize: 24, color: t.fg }}>{v}</p>
+                  <p className="disp" style={{ fontSize: 24, color: t.fg }}>{toFive(v)}</p>
                   <p style={{ fontSize: 15, fontWeight: 600, color: t.fg }}>{s.k === "depression" ? "Low mood" : s.l}</p>
                 </div>
               );

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { addDays, daysBetween, fmtShort } from "@/lib/dates";
+import { avgFive } from "@/lib/mind";
 
 export type MindDay = { day: string; mood: number; energy: number; anxiety: number };
 type Key = "mood" | "energy" | "anxiety";
@@ -13,11 +14,10 @@ const TABS: { k: Key; l: string }[] = [{ k: "mood", l: "Mood" }, { k: "energy", 
 /** Green when the day was good: mood and energy 6 or more, anxiety 4 or less. */
 const good = (k: Key, v: number) => (k === "anxiety" ? v <= 4 : v >= 6);
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
-const r1 = (v: number) => String(Math.round(v * 10) / 10);
 
 /**
  * Mind trend: mood, energy or anxiety over the same 1W–1Y ranges as Progress.
- * Daily bars up to 1M, weekly averages beyond. Green is a good day, red isn't. Scale is always 1–10.
+ * Daily bars up to 1M, weekly averages beyond. Green is a good day, red isn't. Shown out of 5.
  */
 export function MindChart({ data, today }: { data: MindDay[]; today: string }) {
   const [tab, setTab] = useState<Key>("mood");
@@ -56,17 +56,17 @@ export function MindChart({ data, today }: { data: MindDay[]; today: string }) {
       {rows.length ? (
         <>
           <div className="stat">
-            <b style={{ color: avg == null ? undefined : good(tab, avg) ? "var(--jade)" : "var(--crimson)" }}>{avg == null ? "–" : `${r1(avg)} / 10`}</b>
-            <span>avg {label.toLowerCase()}{avg != null && avgPrev != null ? `, ${avg >= avgPrev ? "up" : "down"} from ${r1(avgPrev)}` : ""}</span>
+            <b style={{ color: avg == null ? undefined : good(tab, avg) ? "var(--jade)" : "var(--crimson)" }}>{avg == null ? "–" : `${avgFive(avg)} / 5`}</b>
+            <span>avg {label.toLowerCase()}{avg != null && avgPrev != null ? `, ${avg >= avgPrev ? "up" : "down"} from ${avgFive(avgPrev)}` : ""}</span>
           </div>
-          <div style={{ position: "relative", height: 110 }} role="img" aria-label={`${label} ${weekly ? "per week on average" : "per day"} since ${fmtShort(from)}, out of 10. Green is a good day, red isn't.`}>
+          <div style={{ position: "relative", height: 110 }} role="img" aria-label={`${label} ${weekly ? "per week on average" : "per day"} since ${fmtShort(from)}, out of 5. Green is a good day, red isn't.`}>
             <div style={{ display: "grid", gridTemplateColumns: `repeat(${bars.length}, minmax(0,1fr))`, gap: bars.length > 20 ? 3 : 6, alignItems: "end", height: "100%" }}>
               {bars.map((b) => (
                 <div key={b.key} style={{ height: b.v ? `${Math.max(6, b.v * 10)}%` : 3, borderRadius: 3, background: b.v == null ? "var(--line-soft)" : good(tab, b.v) ? "var(--jade)" : "var(--crimson)" }} />
               ))}
             </div>
           </div>
-          <p className="cap">{fmtShort(from)} to {fmtShort(today)}{weekly ? ", one bar per week" : ""}. Out of 10.</p>
+          <p className="cap">{fmtShort(from)} to {fmtShort(today)}{weekly ? ", one bar per week" : ""}. Out of 5.</p>
         </>
       ) : (
         <div style={{ background: "var(--field)", borderRadius: 12, padding: "22px 16px", textAlign: "center", display: "grid", gap: 6 }}>

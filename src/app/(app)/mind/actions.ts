@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { currentUser } from "@/lib/supabase/user";
-import { EVENING_COLS, EVENING_Q, eveningDone, eveningLabel, eveningNeedsSupport, type EveningRow } from "@/lib/mind";
+import { EVENING_COLS, EVENING_Q, eveningDone, eveningLabel, eveningNeedsSupport, type EveningRow, toFive } from "@/lib/mind";
 import { addDays } from "@/lib/dates";
 import { SUPPORT_LINE, callClaude } from "@/lib/coach";
 
@@ -42,7 +42,7 @@ export async function reflectEvening(day: string): Promise<{ note: string | null
   const facts = {
     tonight: words(tonight!),
     earlierThisWeek: eves.filter((e) => e.day !== day).map(words),
-    morningMood: moods ?? [], sleep: sleeps ?? [], workouts: sessions ?? [],
+    morningMood: (moods ?? []).map((m) => ({ ...m, mood: toFive(m.mood), energy: toFive(m.energy), anxiety: toFive(m.anxiety) })), sleep: sleeps ?? [], workouts: sessions ?? [],
   };
   const text = await callClaude({
     max_tokens: 220,

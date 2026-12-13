@@ -2,7 +2,7 @@ import Link from "next/link";
 import { BackHeader } from "@/components/ui";
 import { getContext } from "@/lib/data";
 import { addDays, fmtLong } from "@/lib/dates";
-import { TIMING_LABEL, doseText, needsSupport, lowDay, tone, EVENING_COLS, eveningWeek as weekOf, type CheckInRow, type EveningRow, type ScaleKey, type StackItem } from "@/lib/mind";
+import { TIMING_LABEL, doseText, needsSupport, lowDay, tone, EVENING_COLS, eveningWeek as weekOf, type CheckInRow, type EveningRow, type ScaleKey, type StackItem, toFive } from "@/lib/mind";
 import { EveningCard } from "./evening-card";
 import { MindChart, type MindDay } from "./mind-chart";
 import { StackTicks } from "./stack-ticks";
@@ -48,7 +48,7 @@ export default async function MindPage({ searchParams }: { searchParams: Promise
               return (
                 <div key={l} style={{ background: t.bg, borderRadius: 12, padding: "10px 12px" }}>
                   <p style={{ fontSize: 15, fontWeight: 700, color: t.fg }}>{l}</p>
-                  <p className="disp" style={{ fontSize: 28, color: t.fg }}>{v}</p>
+                  <p className="disp" style={{ fontSize: 28, color: t.fg }}>{toFive(v)}</p>
                 </div>
               );
             })}

@@ -71,7 +71,7 @@ export function CoachReadVisual({ punch, body, units, lifts, workouts, sleep, st
           </span>
         ) : <Muted>Log your steps</Muted>}
       </Line>
-      <Line href="/mind" label="Mood" value={aMood != null ? aMood.toFixed(1) : "–"} tone={aMood == null ? null : aMood >= 6}>
+      <Line href="/mind" label="Mood" value={aMood != null ? (aMood / 2).toFixed(1) : "–"} tone={aMood == null ? null : aMood >= 6}>
         <span style={{ display: "flex", gap: 5, alignItems: "center" }} aria-hidden>
           {mood.map((x) => (
             <span key={x.d} style={{ width: 12, height: 12, flexShrink: 0, borderRadius: "50%", background: x.v == null ? "transparent" : x.v >= 6 ? GOOD : BAD, boxShadow: x.v == null ? "inset 0 0 0 1.5px rgba(255,255,255,.3)" : "none" }} />
