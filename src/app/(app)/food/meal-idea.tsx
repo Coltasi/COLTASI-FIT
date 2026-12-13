@@ -27,9 +27,9 @@ export function MealIdea() {
   const [loading, startLoad] = useTransition();
   const [logging, startLog] = useTransition();
 
-  const load = () => startLoad(async () => {
+  const load = (turn = spin) => startLoad(async () => {
     setErr(null);
-    const r = await suggestMeal(seen);
+    const r = await suggestMeal(seen, turn);
     if ("error" in r) { setErr(r.error); return; }
     setIdea(r);
     setPick(r.parts.map(() => 0));
@@ -40,7 +40,7 @@ export function MealIdea() {
   if (!idea) {
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        <button type="button" onClick={load} disabled={loading}
+        <button type="button" onClick={() => load()} disabled={loading}
           style={{ height: 56, borderRadius: 16, border: "2px solid var(--kingfisher)", background: "var(--surface)", color: "var(--navy)",
             fontSize: 18, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", gap: 10, cursor: "pointer", opacity: loading ? 0.7 : 1 }}>
           <Spark />{loading ? "Thinking up a meal…" : "Meal idea"}
@@ -109,7 +109,7 @@ export function MealIdea() {
           })}>
           {logging ? "Logging…" : "Log this"}
         </button>
-        <button type="button" disabled={logging || loading} onClick={() => { setSpin((s) => s + 1); load(); }}
+        <button type="button" disabled={logging || loading} onClick={() => { setSpin(spin + 1); load(spin + 1); }}
           style={{ flex: 1, height: 50, borderRadius: 14, border: "2px solid var(--kingfisher)", background: "#1e4a7e", color: "#fff", fontSize: 17, fontWeight: 800,
             display: "flex", alignItems: "center", justifyContent: "center", gap: 8, cursor: "pointer", whiteSpace: "nowrap" }}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#7fd0ee" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden
