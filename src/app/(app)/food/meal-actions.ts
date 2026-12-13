@@ -6,7 +6,7 @@ import { activeBreak, getBreaks } from "@/lib/breaks";
 import { getEnergy } from "@/lib/energy";
 import { callClaudeDetailed } from "@/lib/coach";
 import { logFood, logSaved } from "./actions";
-import { ideaTotals, type Idea, type IdeaFood } from "@/lib/meal-idea";
+import { fitsBreakfast, ideaTotals, isBreakfastHour, type Idea, type IdeaFood } from "@/lib/meal-idea";
 
 type SavedRow = { id: string; name: string; kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; base_g: number | null; last_amount: number | null };
 
@@ -36,12 +36,13 @@ export async function suggestMeal(avoid: string[]): Promise<Idea | { error: stri
   if (kcalLeft != null && kcalLeft < 150) return { error: "You're at your calories for today. Nothing more to plan." };
 
   const hour = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone: tz }).format(new Date()));
-  // Before late afternoon there's usually another meal after this one, so take roughly half of what's left.
+  const breakfast = isBreakfastHour(hour);
+  // Breakfast leaves lunch and dinner to come; before late afternoon there's usually one more meal; after that it's the last.
   const lastMeal = hour >= 17;
-  const aimK = kcalLeft == null ? 700 : Math.round(lastMeal ? kcalLeft * 0.9 : Math.min(kcalLeft * 0.55, 1000));
-  const aimP = proteinLeft == null ? 50 : Math.round(lastMeal ? proteinLeft : proteinLeft * 0.55);
+  const aimK = kcalLeft == null ? (breakfast ? 500 : 700) : Math.round(breakfast ? Math.min(kcalLeft * 0.3, 700) : lastMeal ? kcalLeft * 0.9 : Math.min(kcalLeft * 0.55, 1000));
+  const aimP = proteinLeft == null ? (breakfast ? 35 : 50) : Math.round(breakfast ? proteinLeft * 0.3 : lastMeal ? proteinLeft : proteinLeft * 0.55);
 
-  const foods = (saved ?? []) as SavedRow[];
+  const foods = ((saved ?? []) as SavedRow[]).filter((f) => !breakfast || fitsBreakfast(f.name));
   const list = foods.map((f) => {
     const per = f.base_g ? `per ${Number(f.base_g)} g` : "per serving";
     const usual = f.last_amount ? ` | usually ${Number(f.last_amount)}${f.base_g ? " g" : " serving"}` : "";
@@ -49,12 +50,14 @@ export async function suggestMeal(avoid: string[]): Promise<Idea | { error: stri
   }).join("\n");
 
   const prompt =
-    `Suggest ONE savoury meal (lunch or dinner style, not a snack or dessert) for someone cutting fat while keeping muscle.\n` +
+    (breakfast
+      ? `Suggest ONE breakfast (sweet or savoury, food people really eat in the morning; never a lunch or dinner dish such as fish with rice) for someone cutting fat while keeping muscle.\n`
+      : `Suggest ONE savoury meal (lunch or dinner style, not a snack or dessert) for someone cutting fat while keeping muscle.\n`) +
     `Aim: about ${aimK} kcal and at least ${aimP} g protein${kcalLeft != null ? `, never more than ${kcalLeft} kcal` : ""}.\n` +
-    `Build it from 2 to 4 parts (e.g. a protein, a carb, vegetables). Use the foods they've saved below wherever they fit a real meal; ` +
-    `you may add a common staple they haven't saved (e.g. broccoli, rice, salmon) when the saved list can't make a proper meal, giving typical values per 100 g as eaten.\n` +
+    `Build it from 2 to 4 parts (e.g. ${breakfast ? "eggs or yogurt, oats or toast, fruit" : "a protein, a carb, vegetables"}). Use the foods they've saved below wherever they fit a real meal; ` +
+    `you may add a common staple they haven't saved (e.g. ${breakfast ? "eggs, Greek yogurt, oats, berries" : "broccoli, rice, salmon"}) when the saved list can't make a proper meal, giving typical values per 100 g as eaten.\n` +
     `For each part give 2 or 3 options that could replace each other, best first.\n` +
-    `Make it ${STYLES[Math.floor(Math.random() * STYLES.length)]}.\n` +
+    `Make it ${pickOne(breakfast ? BREAKFAST_STYLES : STYLES)}.\n` +
     (avoid.length ? `This is another idea after earlier ones: build it around different foods than these: ${avoid.slice(-12).join(", ")}.\n` : "") +
     `\nSaved foods:\n${list || "(none yet)"}\n\n` +
     `Reply with JSON only, in exactly this shape (one inner list per part, options inside it):\n` +
@@ -68,11 +71,12 @@ export async function suggestMeal(avoid: string[]): Promise<Idea | { error: stri
   if (!text && !why) why = "empty";
   if (!text) ({ text, why } = await callClaudeDetailed({ max_tokens: 1500, messages: [{ role: "user", content: prompt }] })); // one retry
   let parts = text ? parseParts(text, foods) : [];
+  if (breakfast) parts = parts.map((opts) => opts.filter((o) => fitsBreakfast(o.name))).filter((opts) => opts.length > 0);
   // Record why an idea came from the backup, so failures can be looked into (own rows only).
   await supabase.from("ai_log").insert({ kind: "meal_idea", ok: parts.length > 0, detail: parts.length ? null : (why ?? `unreadable reply: ${(text ?? "").slice(0, 700)}`) });
   // The AI failed or gave nothing usable: build one from the saved foods so there's always an idea.
-  if (!parts.length) parts = fallbackMeal(foods, aimK, aimP, avoid);
-  if (!parts.length) return { error: "Save a few foods you eat for lunch or dinner (a protein, a carb) and I can build ideas from them." };
+  if (!parts.length) parts = (breakfast ? fallbackBreakfast : fallbackMeal)(foods, aimK, aimP, avoid);
+  if (!parts.length) return { error: "Save a few foods you eat (a protein, a carb) and I can build ideas from them." };
 
   // Never over the calories left: trim the gram amounts evenly if the picks overshoot.
   if (kcalLeft != null) {
@@ -106,6 +110,9 @@ export async function logIdea(foods: IdeaFood[]): Promise<{ error: string | null
 
 /** A different kind of meal each time "Another idea" is tapped, so ideas don't converge on one plate. */
 const STYLES = ["a simple plate (protein, carb, vegetables)", "a bowl", "a wrap or sandwich", "a big salad", "a stir-fry", "a soup or stew", "an omelette or egg-based meal"];
+
+const BREAKFAST_STYLES = ["a yogurt bowl", "eggs on toast", "porridge or overnight oats", "an omelette or scramble", "a smoothie with something to chew on the side", "a savoury toast plate"];
+const pickOne = (xs: string[]) => xs[Math.floor(Math.random() * xs.length)];
 
 const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
 
@@ -183,6 +190,27 @@ function fallbackMeal(foods: SavedRow[], aimK: number, aimP: number, avoid: stri
   const left = aimK - (m[0].per.kcal * m[0].amount) / m[0].per.base - (veg[0].per.kcal * veg[0].amount) / 100;
   const sizeStarch = (f: IdeaFood) => ({ ...f, amount: f.unit === "g" ? r5(Math.min(300, Math.max(60, (left * f.per.base) / f.per.kcal))) : f.amount });
   return [m, starch.map(sizeStarch), veg];
+}
+
+const BREAKFAST_MAINS: IdeaFood[] = [
+  { name: "Greek yogurt, 0% fat", short: "yogurt", savedId: null, unit: "g", amount: 250, per: { kcal: 59, protein_g: 10, carbs_g: 3.6, fat_g: 0.4, base: 100 } },
+  { name: "Eggs", short: "eggs", savedId: null, unit: "g", amount: 180, per: { kcal: 143, protein_g: 12.6, carbs_g: 0.7, fat_g: 9.5, base: 100 } },
+  { name: "Cottage cheese", short: "cottage cheese", savedId: null, unit: "g", amount: 250, per: { kcal: 85, protein_g: 12, carbs_g: 3.5, fat_g: 2, base: 100 } },
+];
+const BREAKFAST_CARBS: IdeaFood[] = [
+  { name: "Oats", short: "oats", savedId: null, unit: "g", amount: 50, per: { kcal: 379, protein_g: 13, carbs_g: 67, fat_g: 6.5, base: 100 } },
+  { name: "Wholemeal toast", short: "toast", savedId: null, unit: "g", amount: 80, per: { kcal: 250, protein_g: 11, carbs_g: 43, fat_g: 3.5, base: 100 } },
+];
+const FRUIT: IdeaFood[] = [
+  { name: "Mixed berries", short: "berries", savedId: null, unit: "g", amount: 150, per: { kcal: 45, protein_g: 1, carbs_g: 10, fat_g: 0.3, base: 100 } },
+  { name: "Banana", short: "banana", savedId: null, unit: "g", amount: 120, per: { kcal: 89, protein_g: 1.1, carbs_g: 23, fat_g: 0.3, base: 100 } },
+];
+
+/** No AI, before noon: a protein, a breakfast carb and fruit. */
+function fallbackBreakfast(_foods: SavedRow[], _aimK: number, _aimP: number, avoid: string[] = []): IdeaFood[][] {
+  const shown = new Set(avoid.map((a) => a.toLowerCase()));
+  const fresh = (xs: IdeaFood[]) => [...xs.filter((f) => !shown.has(f.name.toLowerCase())), ...xs.filter((f) => shown.has(f.name.toLowerCase()))];
+  return [fresh(BREAKFAST_MAINS), fresh(BREAKFAST_CARBS), fresh(FRUIT)];
 }
 
 function uniq(xs: IdeaFood[]): IdeaFood[] {

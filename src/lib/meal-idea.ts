@@ -13,3 +13,10 @@ export function ideaTotals(parts: IdeaFood[]) {
   return { kcal: Math.round(kcal), protein: Math.round(protein) };
 }
 
+
+/** Breakfast ideas until noon on the phone's clock; lunch and dinner ideas from noon on. */
+export const isBreakfastHour = (hour: number) => hour < 12;
+
+/** Foods that don't belong at breakfast, whether saved or suggested. */
+const NOT_BREAKFAST = /\b(cod|hake|tuna|beef|steak|pork|loin|mince|lentils?|rice(?![ -](cake|pudding))|pasta|potato(es)?|quinoa|couscous|noodles?|broccoli|curry|stew|sushi|chicken breast|turkey breast|salmon fillet)\b/i;
+export const fitsBreakfast = (name: string) => !NOT_BREAKFAST.test(name);
