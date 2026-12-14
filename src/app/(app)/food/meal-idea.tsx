@@ -153,7 +153,7 @@ function readSeen(): string[] {
   try { const v = JSON.parse(localStorage.getItem(SEEN_KEY) ?? "[]"); return Array.isArray(v) ? v : []; } catch { return []; }
 }
 function writeSeen(titles: string[]) {
-  try { localStorage.setItem(SEEN_KEY, JSON.stringify(titles.slice(-40))); } catch {}
+  try { localStorage.setItem(SEEN_KEY, JSON.stringify(titles.slice(-80))); } catch {}
 }
 
 function Refresh({ spinning }: { spinning: boolean }) {

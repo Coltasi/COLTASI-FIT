@@ -19,6 +19,15 @@ describe("meal idea dishes", () => {
     expect(dishTitle("{0} garlic {1}", foods)).toContain(foods[0].short.slice(1));
     expect(dishTitle(d.title, foods)).not.toMatch(/[{}]/);
   });
+  it("changes protein from one idea to the next", () => {
+    const seen: string[] = [], mains: string[] = [];
+    for (let i = 0; i < 15; i++) {
+      const d = pickDish(false, goal, seen);
+      seen.push(d.title);
+      mains.push(d.parts[0][0].name);
+    }
+    mains.slice(1).forEach((m, i) => expect(m).not.toBe(mains[i]));
+  });
   it("never suggests anything raw", () => {
     for (const breakfast of [true, false]) {
       const names = pickDish(breakfast, goal, []).parts.flat().map((f) => f.name);

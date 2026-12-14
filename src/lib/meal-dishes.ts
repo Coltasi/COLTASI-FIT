@@ -72,10 +72,53 @@ const FOODS = {
   pb: ["Peanut butter", 600, 25, 20, 50],
   salmonsmoked: ["Smoked salmon", 170, 22, 0, 9],
   ham: ["Lean cooked ham", 110, 19, 1, 3.5],
+  lamb: ["Grilled lean lamb", 205, 28, 0, 10],
+  duck: ["Seared duck breast, skinless", 180, 27, 0, 8],
+  seabass: ["Pan-fried sea bass", 150, 23, 0, 6],
+  monkfish: ["Roast monkfish", 97, 19, 0, 2],
+  swordfish: ["Grilled swordfish", 170, 24, 0, 8],
+  squid: ["Griddled squid", 120, 20, 3, 3],
+  mussels: ["Steamed mussels", 110, 18, 5, 3],
+  gnocchi: ["Cooked gnocchi", 160, 4, 33, 1],
+  orzo: ["Cooked orzo", 150, 5, 30, 1],
+  bulgur: ["Cooked bulgur", 90, 3, 19, 0.3],
+  udon: ["Cooked udon noodles", 130, 3, 27, 0.5],
+  ricenoodles: ["Cooked rice noodles", 108, 1.8, 24, 0.2],
+  naan: ["Naan bread", 290, 9, 50, 6],
+  corntortilla: ["Corn tortillas", 218, 6, 45, 3],
+  bun: ["Burger bun", 270, 9, 49, 4],
+  pizzabase: ["Thin pizza base", 270, 9, 52, 3],
+  polenta: ["Soft polenta", 85, 2, 17, 1],
+  squash: ["Roast butternut squash", 60, 1.2, 12, 1],
+  aubergine: ["Roast aubergine", 60, 1, 7, 3.5],
+  pakchoi: ["Garlic pak choi", 40, 1.6, 3, 2.5],
+  edamame: ["Edamame", 121, 12, 9, 5],
+  kimchi: ["Kimchi", 30, 2, 4, 0.5],
+  cucumber: ["Smashed cucumber", 40, 1, 4, 2],
+  mango: ["Mango salsa", 55, 0.8, 12, 0.3],
+  guac: ["Guacamole", 155, 2, 8, 14],
+  tzatziki: ["Tzatziki", 70, 4, 4, 4],
+  chimichurri: ["Chimichurri", 280, 2, 4, 28],
+  romesco: ["Romesco sauce", 280, 6, 10, 24],
+  gochujang: ["Gochujang glaze", 200, 4, 42, 2],
+  peanut: ["Peanut satay sauce", 260, 9, 14, 19],
+  greencurry: ["Thai green curry sauce", 120, 2, 6, 10],
+  tikka: ["Tikka masala sauce", 100, 2.5, 9, 6],
+  miso: ["Miso ginger dressing", 180, 4, 20, 9],
+  hoisin: ["Hoisin sauce", 220, 3, 44, 3],
+  soy: ["Soy and ginger sauce", 80, 6, 12, 0],
+  bbq: ["Barbecue sauce", 170, 1, 40, 0.5],
+  lemon: ["Lemon herb dressing", 220, 0.5, 4, 23],
+  marinara: ["Pizza tomato sauce", 50, 1.5, 8, 1.5],
+  mozzarella: ["Light mozzarella", 170, 20, 2, 9],
+  cheddar: ["Reduced-fat cheddar", 310, 27, 1, 22],
+  olives: ["Olives", 145, 1, 4, 15],
+  chorizo: ["Chorizo", 380, 22, 2, 32],
+  pickled: ["Pickled red onion", 45, 1, 10, 0.1],
 } satisfies Record<string, [string, number, number, number, number]>;
 
 /** The word each food takes in a dish title. */
-const WORD: Partial<Record<keyof typeof FOODS, string>> = { chicken: "chicken", thigh: "chicken", turkey: "turkey", beef: "beef", steak: "steak", pork: "pork", cod: "cod", hake: "hake", salmon: "salmon", tuna: "tuna", prawns: "prawn", tofu: "tofu", yogurt: "yogurt", cottage: "cottage cheese", rice: "rice", potatoes: "potatoes", mash: "mash", sweetpot: "sweet potato", noodles: "noodles", couscous: "couscous", quinoa: "quinoa", beans: "white beans", chickpeas: "chickpea" };
+const WORD: Partial<Record<keyof typeof FOODS, string>> = { chicken: "chicken", thigh: "chicken", turkey: "turkey", beef: "beef", steak: "steak", pork: "pork", cod: "cod", hake: "hake", salmon: "salmon", tuna: "tuna", prawns: "prawn", lamb: "lamb", duck: "duck", seabass: "sea bass", monkfish: "monkfish", swordfish: "swordfish", ham: "ham", tofu: "tofu", yogurt: "yogurt", cottage: "cottage cheese", rice: "rice", potatoes: "potatoes", mash: "mash", sweetpot: "sweet potato", noodles: "noodles", couscous: "couscous", quinoa: "quinoa", beans: "white beans", chickpeas: "chickpea" };
 
 /** In a title, {0} and {1} are the first and second part, so it still reads right after a swap. */
 type Dish = [title: string, parts: [keyof typeof FOODS, number][][]];
@@ -105,6 +148,40 @@ const LUNCH_DINNER: Dish[] = [
   ["{0} quinoa salad with feta", [[["chicken", 150], ["tuna", 130]], [["quinoa", 160]], [["tomcuc", 180]], [["feta", 30]]]],
   ["Sticky tofu {1}", [[["tofu", 220]], [["noodles", 170], ["rice", 170]], [["stirveg", 220]], [["teriyaki", 30]]]],
   ["{0} and tomato pasta", [[["tuna", 140], ["prawns", 180]], [["pasta", 190]], [["tomsauce", 180]]]],
+  ["{0} bibimbap", [[["beef", 150], ["tofu", 180]], [["rice", 150]], [["stirveg", 150]], [["kimchi", 80]], [["gochujang", 20]]]],
+  ["Thai green curry with {0}", [[["chicken", 160], ["prawns", 200]], [["rice", 140]], [["greencurry", 150]], [["greens", 150]]]],
+  ["{0} satay noodles", [[["chicken", 160], ["tofu", 200]], [["ricenoodles", 180]], [["stirveg", 180]], [["peanut", 30]]]],
+  ["Miso {0} with udon and pak choi", [[["salmon", 140], ["cod", 220]], [["udon", 180]], [["pakchoi", 180]], [["miso", 20]]]],
+  ["Hoisin {0} noodles", [[["duck", 150], ["pork", 150]], [["noodles", 170]], [["stirveg", 200]], [["hoisin", 25]]]],
+  ["Soy ginger {0} with edamame rice", [[["seabass", 170], ["hake", 170]], [["rice", 140]], [["edamame", 80]], [["pakchoi", 150]], [["soy", 30]]]],
+  ["{0} tikka masala with naan", [[["chicken", 170], ["prawns", 200]], [["naan", 80], ["rice", 140]], [["tikka", 130]], [["cucumber", 100]]]],
+  ["Gochujang {0} with smashed cucumber", [[["thigh", 170], ["pork", 170]], [["rice", 160]], [["cucumber", 200]], [["gochujang", 30]]]],
+  ["{0} poke bowl", [[["tuna", 130], ["salmon", 130]], [["rice", 150]], [["edamame", 80]], [["mango", 80]], [["soy", 25]]]],
+  ["{0} pho-style noodle soup", [[["steak", 150], ["chicken", 150]], [["ricenoodles", 180]], [["pakchoi", 180]], [["soy", 20]]]],
+  ["{0} paella", [[["prawns", 150], ["chicken", 150]], [["rice", 180]], [["mussels", 100]], [["passata", 100]], [["peppers", 100]], [["oil", 8]]]],
+  ["Grilled {0} with romesco and potatoes", [[["swordfish", 160], ["monkfish", 220]], [["potatoes", 220]], [["asparagus", 150]], [["romesco", 30]]]],
+  ["Griddled squid with white beans", [[["squid", 220]], [["beans", 180], ["potatoes", 220]], [["salad", 100]], [["lemon", 15]]]],
+  ["{0} and chorizo stew", [[["chicken", 150], ["cod", 220]], [["chorizo", 25]], [["chickpeas", 150]], [["passata", 150]], [["spinach", 80]]]],
+  ["Mussels in tomato broth with toast", [[["mussels", 300]], [["bread", 100]], [["passata", 150]], [["salad", 80]]]],
+  ["Sea bass with roast aubergine and orzo", [[["seabass", 170], ["cod", 220]], [["orzo", 170]], [["aubergine", 150]], [["lemon", 12]]]],
+  ["Lamb koftas with tzatziki and bulgur", [[["lamb", 150], ["beef", 150]], [["bulgur", 200]], [["tomcuc", 180]], [["tzatziki", 70]]]],
+  ["{0} shawarma wrap", [[["chicken", 160], ["lamb", 160]], [["pitta", 100]], [["salad", 100]], [["pickled", 40]], [["yogsauce", 50]]]],
+  ["{0} souvlaki with potatoes", [[["pork", 170], ["chicken", 170]], [["potatoes", 230]], [["tomcuc", 180]], [["tzatziki", 70]]]],
+  ["Moroccan {0} with bulgur and squash", [[["lamb", 150], ["chicken", 150]], [["bulgur", 190]], [["squash", 200]], [["yogsauce", 40]]]],
+  ["{0} fattoush with feta", [[["chicken", 160], ["steak", 160]], [["pitta", 70]], [["tomcuc", 220]], [["feta", 30]], [["lemon", 12]]]],
+  ["Stuffed aubergine with {0}", [[["lamb", 140], ["turkey", 140]], [["aubergine", 250]], [["couscous", 150]], [["passata", 100]], [["feta", 25]]]],
+  ["{0} meatballs with orzo", [[["turkey", 170], ["beef", 170]], [["orzo", 180]], [["tomsauce", 180]], [["parmesan", 10]]]],
+  ["Gnocchi with {0} and spinach", [[["chicken", 160], ["prawns", 200]], [["gnocchi", 200]], [["spinach", 120]], [["tomsauce", 120]], [["parmesan", 10]]]],
+  ["{0} margherita pizza", [[["ham", 90], ["prawns", 130]], [["pizzabase", 130]], [["marinara", 80]], [["mozzarella", 80]], [["salad", 80]]]],
+  ["{0} with soft polenta and mushrooms", [[["steak", 160], ["pork", 160]], [["polenta", 250]], [["mushrooms", 180]], [["greens", 120]]]],
+  ["Chimichurri {0} with sweet potato", [[["steak", 170], ["chicken", 170]], [["sweetpot", 230]], [["salad", 100]], [["chimichurri", 20]]]],
+  ["Duck with squash and green beans", [[["duck", 170], ["pork", 170]], [["squash", 220]], [["potatoes", 150]], [["greens", 150]], [["oil", 5]]]],
+  ["{0} burger with slaw", [[["beef", 160], ["turkey", 160]], [["bun", 90]], [["slaw", 140]], [["cheddar", 20]], [["bbq", 20]]]],
+  ["Barbecue {0} with potatoes and slaw", [[["thigh", 170], ["pork", 170]], [["potatoes", 230]], [["slaw", 160]], [["bbq", 30]]]],
+  ["Carnitas-style {0} tacos", [[["pork", 160], ["chicken", 160]], [["corntortilla", 100]], [["slaw", 100]], [["salsa", 60]], [["guac", 40]]]],
+  ["{0} tacos with mango salsa", [[["prawns", 200], ["cod", 220]], [["corntortilla", 100]], [["mango", 100]], [["slaw", 100]], [["guac", 40]]]],
+  ["{0} quesadilla", [[["chicken", 140], ["beef", 140]], [["tortilla", 110]], [["cheddar", 30]], [["peppers", 120]], [["salsa", 60]]]],
+  ["{0} chilli with rice", [[["beef", 160], ["turkey", 160]], [["rice", 140]], [["blackbeans", 120]], [["passata", 150]], [["yogsauce", 40]]]],
 ];
 
 const BREAKFAST: Dish[] = [
@@ -118,6 +195,16 @@ const BREAKFAST: Dish[] = [
   ["Ham and mushroom eggs", [[["eggs", 120]], [["ham", 80]], [["mushrooms", 120]], [["bread", 70]]]],
   ["Banana peanut butter shake", [[["whey", 35]], [["milk", 300]], [["banana", 120]], [["pb", 12]]]],
   ["Baked eggs in spiced tomatoes", [[["eggs", 170]], [["passata", 200]], [["bread", 80], ["pitta", 80]], [["feta", 20]]]],
+  ["Shakshuka with feta", [[["eggs", 120]], [["passata", 200]], [["feta", 30]], [["bread", 80], ["pitta", 80]], [["whites", 100]]]],
+  ["Breakfast burrito", [[["eggs", 150]], [["tortilla", 90]], [["blackbeans", 80]], [["salsa", 50]], [["cheddar", 15]]]],
+  ["Turkish eggs with yogurt and toast", [[["eggs", 120]], [["yogurt", 200]], [["bread", 80]], [["whites", 100]]]],
+  ["Ham and cheese egg muffin", [[["eggs", 120]], [["ham", 80]], [["bun", 80]], [["cheddar", 20]]]],
+  ["Smoked salmon and avocado bagel plate", [[["salmonsmoked", 100]], [["bread", 90]], [["avocado", 50]], [["cottage", 100]]]],
+  ["Mango protein yogurt pot", [[["yogurt", 300]], [["mango", 120]], [["granola", 40]], [["whey", 15]]]],
+  ["Banana berry smoothie bowl", [[["yogurt", 200]], [["whey", 25]], [["banana", 100]], [["berries", 100]], [["granola", 30]]]],
+  ["Peanut butter and banana overnight oats", [[["oats", 55]], [["yogurt", 150]], [["banana", 90]], [["pb", 15]], [["whey", 15]]]],
+  ["Cottage cheese pancakes with berries", [[["oats", 45]], [["cottage", 150]], [["eggs", 60]], [["berries", 120]], [["honey", 10]]]],
+  ["Huevos rancheros", [[["eggs", 150]], [["corntortilla", 80]], [["salsa", 80]], [["blackbeans", 100]], [["avocado", 30]]]],
 ];
 
 function toFood(key: keyof typeof FOODS, amount: number): IdeaFood {
@@ -125,9 +212,20 @@ function toFood(key: keyof typeof FOODS, amount: number): IdeaFood {
   return { name, short: WORD[key] ?? key, amount, unit: "g", savedId: null, per: { kcal, protein_g, carbs_g, fat_g, base: 100 } };
 }
 
+/** Fish, poultry and so on, so two cuts of the same thing don't count as variety. */
+const FAMILY: Partial<Record<keyof typeof FOODS, string>> = {
+  chicken: "poultry", thigh: "poultry", turkey: "poultry", duck: "poultry", beef: "red", steak: "red", lamb: "red", pork: "pork", ham: "pork",
+  cod: "white fish", hake: "white fish", seabass: "white fish", monkfish: "white fish", salmon: "oily fish", salmonsmoked: "oily fish",
+  tuna: "oily fish", swordfish: "oily fish", prawns: "shellfish", squid: "shellfish", mussels: "shellfish",
+};
+const familyOf = (title: string) => {
+  const main = [...LUNCH_DINNER, ...BREAKFAST].find((d) => d[0] === title)?.[1][0][0][0];
+  return main && (FAMILY[main] ?? main);
+};
+
 /**
  * One dish that fits what's left today and hasn't been shown lately. `seen` is oldest first.
- * Picks at random among the better fits; once they've all been shown, the one shown longest ago comes back.
+ * Picks at random among the better fits, avoiding the protein of the last two ideas; once they've all been shown, the one shown longest ago comes back.
  */
 export function pickDish(breakfast: boolean, goal: Goal, seen: string[], random: () => number = Math.random) {
   const ranked = (breakfast ? BREAKFAST : LUNCH_DINNER)
@@ -146,5 +244,9 @@ export function pickDish(breakfast: boolean, goal: Goal, seen: string[], random:
   let pool = better.filter((d) => last(d.title) < 0);
   if (!pool.length) pool = fits.filter((d) => last(d.title) < 0);
   if (!pool.length) pool = [[...fits].sort((a, b) => last(a.title) - last(b.title))[0]];
+  // Change protein from the last two ideas where there's a choice (breakfast is mostly eggs and dairy, so only the last).
+  const recent = seen.slice(breakfast ? -1 : -2).map(familyOf);
+  const different = pool.filter((d) => !recent.includes(familyOf(d.title)));
+  if (different.length) pool = different;
   return pool[Math.floor(random() * pool.length)];
 }
