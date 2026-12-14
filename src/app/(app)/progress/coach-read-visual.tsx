@@ -11,13 +11,15 @@ export type LiftTile = "up" | "hold" | "down";
 export type RowHref = "/progress/body" | "/progress/lifting" | "/train/history" | "/progress/habits" | "/progress/habits?tab=sleep" | "/progress/habits?tab=steps" | "/mind" | "/food?view=week" | "/food#plate";
 
 /** Progress: the Coach's week as one punchy line, then one tappable row per area (picture + number), then the next move. */
-export function CoachReadVisual({ punch, body, units, lifts, workouts, sleep, steps, mood, food, next }: {
+export function CoachReadVisual({ punch, body, units, lifts, liftNote, workouts, sleep, steps, mood, food, next }: {
   punch: string;
   /** Latest weigh-in and its change over about a week (the headline); muscle change since the last scan in words. */
   body: { weightKg: number | null; weightChangeKg: number | null; weightDays: number | null; fat: number | null; fatDown: boolean | null; muscle: "up" | "holding" | "down" | null } | null;
   units: Units;
   lifts: LiftTile[];
-  workouts: { done: number; of: number; good: boolean };
+  /** What to do about lifts next time, in words. */
+  liftNote: string | null;
+  workouts: { done: number; good: boolean };
   sleep: DayVal[]; steps: DayVal[]; mood: DayVal[];
   /** Per finished day this week: protein hit or not (null = not a full day). Avg kcal against the target. */
   food: { protein: (boolean | null)[]; avgKcal: number | null; targetKcal: number | null; note?: string | null };
@@ -38,16 +40,16 @@ export function CoachReadVisual({ punch, body, units, lifts, workouts, sleep, st
       <p className="eyebrow" style={{ display: "flex", alignItems: "center", gap: 8 }}><CoachMark size={22} />Coach · last 7 days</p>
       <p className="disp" style={{ fontSize: 28, lineHeight: 1.15, fontWeight: 800, marginTop: 8, marginBottom: 12 }}>{punch}</p>
 
-      <Line href="/progress/lifting" label="Lifts" value={lifts.length ? (ups ? `↑ ${ups}` : downs ? `↓ ${downs}` : "=") : "–"} tone={lifts.length ? (ups > 0 ? true : downs > 0 ? false : null) : null}>
+      <Line href="/progress/lifting" label="Lifts" note={liftNote} value={lifts.length ? (ups ? `↑ ${ups}` : "=") : "–"} tone={ups > 0 ? true : null}>
         {lifts.length ? (
-          <span style={{ display: "flex", gap: 5, alignItems: "center", flexWrap: "wrap" }} aria-label={`${ups} going up, ${downs} backing off`}>
+          <span style={{ display: "flex", gap: 5, alignItems: "center", flexWrap: "wrap" }} aria-label={`${ups} heavier, ${downs} to reset`}>
             {lifts.map((l, i) => <span key={i} style={{ width: 12, height: 12, flexShrink: 0, borderRadius: "50%", background: l === "up" ? GOOD : l === "down" ? BAD : EMPTY }} />)}
           </span>
         ) : <Muted>After your next workout</Muted>}
       </Line>
-      <Line href="/train/history" label="Workouts" value={`${workouts.done} of ${workouts.of}`} tone={workouts.good}>
-        <span style={{ display: "flex", gap: 5 }} aria-hidden>
-          {Array.from({ length: workouts.of }, (_, i) => <span key={i} style={{ width: 16, height: 16, flexShrink: 0, borderRadius: 5, background: i < workouts.done ? GOOD : EMPTY }} />)}
+      <Line href="/train/history" label="Workouts" value={String(workouts.done)} tone={workouts.good}>
+        <span style={{ display: "flex", gap: 5, flexWrap: "wrap" }} aria-hidden>
+          {Array.from({ length: workouts.done }, (_, i) => <span key={i} style={{ width: 16, height: 16, flexShrink: 0, borderRadius: 5, background: GOOD }} />)}
         </span>
       </Line>
       <Line href="/progress/habits?tab=sleep" label="Sleep" value={aSleep != null ? `${aSleep.toFixed(1)} h` : "–"} tone={aSleep == null ? null : aSleep >= 7}>

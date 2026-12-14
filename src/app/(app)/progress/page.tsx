@@ -42,7 +42,12 @@ export default async function ProgressPage() {
   const lastSession = rs.find((r) => r.kind === "session" && Array.isArray(r.signals?.lifts));
   const liftSigs = (lastSession?.signals?.lifts ?? []) as LiftSignal[];
   const punch = latest?.signals?.punch ?? (latest ? (headline(latest.headline).head ?? latest.headline).split(/(?<=[.!?])\s/)[0] : "Log a workout and the Coach will check in.");
-  const tiles: LiftTile[] = liftSigs.map((l) => (l.call === "up" ? "up" : l.call === "back_off" ? "down" : "hold"));
+  // "Up" means heavier than the time before, the same thing the Coach's headline counts. The next-session calls go in words underneath.
+  const heavier = (l: LiftSignal) => (l.change?.kg ?? 0) > 0 && l.change?.from != null && l.top != null;
+  const tiles: LiftTile[] = liftSigs.map((l) => (heavier(l) ? "up" : l.call === "back_off" ? "down" : "hold"));
+  const ready = liftSigs.filter((l) => l.call === "up" && !heavier(l)).length;
+  const reset = liftSigs.filter((l) => l.call === "back_off").length;
+  const liftNote = [reset ? `${reset} to reset next time` : null, ready ? `${ready} ready to go heavier` : null].filter(Boolean).join(" · ") || null;
   const nextLift = liftSigs.map((l) => ({ l, c: liftChange(l, units) })).find((x) => x.c);
 
   // The last 7 days. Sleep is filed under the night before (night_of = day - 1).
@@ -93,7 +98,8 @@ export default async function ProgressPage() {
         body={body}
         units={units}
         lifts={tiles}
-        workouts={{ done, of: splitDays, good: done >= expected }}
+        liftNote={liftNote}
+        workouts={{ done, good: done >= expected }}
         sleep={series(sleepBy)} steps={stepSeries} mood={series(moodBy)}
         food={{ protein: proteinDots, avgKcal, targetKcal: tK, note: analyzePlate((plateRows ?? []) as PlateRow[], { today, targetKcal: tK, targetProtein: tP }).short }}
         next={nextLift ? { text: `${nextLift.l.name} ${nextLift.c!.short}` } : null}
