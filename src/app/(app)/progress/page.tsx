@@ -99,14 +99,11 @@ export default async function ProgressPage() {
         next={nextLift ? { text: `${nextLift.l.name} ${nextLift.c!.short}` } : null}
       />
 
-      <section aria-label="Ask Coach" style={{ display: "grid", gap: 10 }}>
-        <h2 className="lab">Ask Coach</h2>
-        <AskBox />
-      </section>
-
       <div className="prows">
         <Row href="/coach" title="Coach reads" sub="Every read, with the why behind each change" />
       </div>
+
+      <AskBox />
     </main>
   );
 }
