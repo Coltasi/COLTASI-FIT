@@ -1,3 +1,4 @@
+import { isAssisted, score, topKg } from "@/lib/load";
 import Link from "next/link";
 import { BackHeader, Section } from "@/components/ui";
 import { getContext, getProgram } from "@/lib/data";
@@ -28,8 +29,9 @@ export default async function LiftingPage({ searchParams }: PageProps<"/progress
   const prs = hist
     .map((h) => {
       let best = -Infinity, bestDate = "";
-      for (const x of h.sessions) if (x.top != null && x.top > best) { best = x.top; bestDate = x.date; }
-      return { id: h.exercise_id, name: h.name, best, bestDate };
+      const a = isAssisted(h.name);
+      for (const x of h.sessions) if (x.top != null && score(x.top, a) > best) { best = score(x.top, a); bestDate = x.date; }
+      return { id: h.exercise_id, name: h.name, best: score(best, a), bestDate };
     })
     .filter((p) => p.bestDate)
     .sort((a, b) => (a.bestDate < b.bestDate ? 1 : a.bestDate > b.bestDate ? -1 : 0))
@@ -46,10 +48,10 @@ export default async function LiftingPage({ searchParams }: PageProps<"/progress
       {filter === "All" && latestPr ? (
         <Link prefetch={false} href={`/progress/exercise/${latestPr.id}`} className="feature" style={{ color: "var(--on-navy)" }}>
           <p className="eyebrow">Latest recorded best · {fmtShort(latestPr.bestDate)}</p>
-          <p className="feature-title">{latestPr.name} · {w(latestPr.best, units)} {unit(units)}</p>
+          <p className="feature-title">{latestPr.name} · {w(latestPr.best, units)} {unit(units)}{isAssisted(latestPr.name) ? " help" : ""}</p>
           {prFirst != null && prFirst !== latestPr.best ? <p style={{ fontSize: 16, color: "var(--on-navy-muted)" }}>First logged at {w(prFirst, units)} {unit(units)}</p> : null}
           {prs.length > 1 ? (
-            <p style={{ fontSize: 15, color: "var(--on-navy-muted)" }}>Also recent: {prs.slice(1).map((p) => `${p.name} ${w(p.best, units)} ${unit(units)}`).join(", ")}</p>
+            <p style={{ fontSize: 15, color: "var(--on-navy-muted)" }}>Also recent: {prs.slice(1).map((p) => `${p.name} ${w(p.best, units)} ${unit(units)}${isAssisted(p.name) ? " help" : ""}`).join(", ")}</p>
           ) : null}
         </Link>
       ) : null}
@@ -71,7 +73,8 @@ export default async function LiftingPage({ searchParams }: PageProps<"/progress
           <div className="list">
             {groups.get(g)!.map((h) => {
               const tops = h.sessions.map((s) => s.top).filter((x): x is number => x != null);
-              const best = tops.length ? Math.max(...tops) : null;
+              const a = isAssisted(h.name);
+              const best = topKg(tops, a);
               const lastS = h.sessions.at(-1);
               const latestTop = lastS?.top ?? null;
               const sub = best != null
@@ -83,8 +86,8 @@ export default async function LiftingPage({ searchParams }: PageProps<"/progress
                     <p className="t" style={{ fontSize: 16 }}>{h.name}</p>
                     <p className="s">{sub}</p>
                   </div>
-                  {tops.length >= 3 ? <Sparkline values={tops.slice(-8)} width={64} height={28} /> : <span className="cap" style={{ width: 64, textAlign: "center", flexShrink: 0 }}>{tops.length ? "Early" : ""}</span>}
-                  <p className="v" style={{ minWidth: 70 }}>{best != null ? `${w(best, units)} ${unit(units)}` : `${h.sessions.length}×`}</p>
+                  {tops.length >= 3 ? <Sparkline values={tops.slice(-8).map((t) => score(t, a))} width={64} height={28} /> : <span className="cap" style={{ width: 64, textAlign: "center", flexShrink: 0 }}>{tops.length ? "Early" : ""}</span>}
+                  <p className="v" style={{ minWidth: 70 }}>{best != null ? `${w(best, units)} ${unit(units)}${a ? " help" : ""}` : `${h.sessions.length}×`}</p>
                 </Link>
               );
             })}

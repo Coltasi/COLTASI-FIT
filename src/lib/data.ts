@@ -1,3 +1,4 @@
+import { isAssisted, topKg } from "@/lib/load";
 import { cache } from "react";
 import { isLift, mergedInto } from "@/lib/library";
 import { redirect } from "next/navigation";
@@ -137,10 +138,10 @@ export async function getLastTimes(supabase: Supa, exerciseIds: string[], exclud
     const sets = (r.session_sets ?? []).filter((s) => s.done).sort((a, b) => a.set_no - b.set_no);
     if (!sets.length) continue;
     // 0 kg means no added weight: it never counts as a top set.
-    const weights = sets.map((s) => Number(s.weight_kg)).filter((x) => x > 0);
+    const assisted = isAssisted(exRows.find((e) => e.id === r.exercise_id)?.name ?? "");
     byGroup.set(k, {
       date: r.sessions.session_date,
-      top: weights.length ? Math.max(...weights) : null,
+      top: topKg(sets.map((s) => s.weight_kg), assisted),
       sets: sets.map((s) => ({ weight_kg: s.weight_kg == null ? null : Number(s.weight_kg), reps: s.reps })),
     });
   }

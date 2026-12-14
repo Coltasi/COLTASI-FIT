@@ -1,3 +1,4 @@
+import { isAssisted, score } from "@/lib/load";
 import { BackHeader } from "@/components/ui";
 import { IconDown, IconPen } from "@/components/icons";
 import { reopenSession } from "../../actions";
@@ -31,10 +32,11 @@ export function LoggedView({ id, saved, title, date, status, units, lifts, check
 
   const top = (l: (typeof lifts)[number]) => {
     if (l.skill) { const best = Math.max(...l.sets.map((z) => z.reps ?? 0)); return `Best hold ${best} s`; }
-    const withKg = l.sets.filter((z) => z.weight_kg != null && z.weight_kg > 0);
+    const assisted = isAssisted(l.name);
+    const withKg = l.sets.filter((z) => z.weight_kg != null && (assisted || z.weight_kg > 0));
     if (!withKg.length) { const best = Math.max(...l.sets.map((z) => z.reps ?? 0)); return `Bodyweight · best ${best} reps`; }
-    const t = withKg.reduce((a, z) => ((z.weight_kg ?? 0) > (a.weight_kg ?? 0) || ((z.weight_kg ?? 0) === (a.weight_kg ?? 0) && (z.reps ?? 0) > (a.reps ?? 0)) ? z : a));
-    return `Top set ${w(t.weight_kg!, units)} ${unit(units)} × ${t.reps ?? "?"}`;
+    const t = withKg.reduce((a, z) => (score(z.weight_kg ?? 0, assisted) > score(a.weight_kg ?? 0, assisted) || ((z.weight_kg ?? 0) === (a.weight_kg ?? 0) && (z.reps ?? 0) > (a.reps ?? 0)) ? z : a));
+    return `Top set ${w(t.weight_kg!, units)} ${unit(units)}${assisted ? " help" : ""} × ${t.reps ?? "?"}`;
   };
   const OUT = {
     1: { t: "↑ Beat last time", c: "jade" },

@@ -1,4 +1,5 @@
 /** One lift in a workout, and the plain calculations about it. No screen code here. */
+import { isAssisted, score } from "@/lib/load";
 import type { Candidate, LastTime } from "@/lib/data";
 import { exerciseKey } from "@/lib/exercise-match";
 import { GUIDES } from "@/lib/exercise-guides";
@@ -67,13 +68,14 @@ export function summary(e: SEx, units: Units): { text: string; beat: boolean } {
   const done = e.sets.filter((s) => s.done);
   const n = `${done.length} ${done.length === 1 ? "set" : "sets"}`;
   if (e.skill) return { text: `${n} · best hold ${Math.max(0, ...done.map((s) => s.reps ?? 0))} s`, beat: false };
-  const loaded = done.filter((s) => (s.weight_kg ?? 0) > 0);
+  const assisted = isAssisted(e.name);
+  const loaded = done.filter((s) => (assisted ? s.weight_kg != null : (s.weight_kg ?? 0) > 0));
   if (!loaded.length) return { text: `${n} · best ${Math.max(0, ...done.map((s) => s.reps ?? 0))} reps`, beat: false };
-  const top = loaded.reduce((a, s) => ((s.weight_kg ?? 0) > (a.weight_kg ?? 0) || ((s.weight_kg ?? 0) === (a.weight_kg ?? 0) && (s.reps ?? 0) > (a.reps ?? 0)) ? s : a));
+  const top = loaded.reduce((a, s) => (score(s.weight_kg ?? 0, assisted) > score(a.weight_kg ?? 0, assisted) || ((s.weight_kg ?? 0) === (a.weight_kg ?? 0) && (s.reps ?? 0) > (a.reps ?? 0)) ? s : a));
   const lastTop = e.last?.top ?? null;
   const lastTopReps = lastTop != null ? Math.max(0, ...(e.last?.sets ?? []).filter((z) => z.weight_kg === lastTop).map((z) => z.reps ?? 0)) : 0;
-  const beat = lastTop != null && ((top.weight_kg ?? 0) > lastTop + 0.01 || (Math.abs((top.weight_kg ?? 0) - lastTop) < 0.01 && (top.reps ?? 0) > lastTopReps));
-  return { text: `${n} · top set ${w(top.weight_kg!, units)} ${unit(units)} × ${top.reps ?? "?"}`, beat };
+  const beat = lastTop != null && (score(top.weight_kg ?? 0, assisted) > score(lastTop, assisted) + 0.01 || (Math.abs((top.weight_kg ?? 0) - lastTop) < 0.01 && (top.reps ?? 0) > lastTopReps));
+  return { text: `${n} · top set ${w(top.weight_kg!, units)} ${unit(units)}${assisted ? " help" : ""} × ${top.reps ?? "?"}`, beat };
 }
 
 /** Bells you own (kg). Tap one to fill the current set's weight on kettlebell lifts. */
@@ -85,8 +87,13 @@ const REPS_ONLY = new Set(["Australian Pull-Ups", "Triceps Dips", "Push-Ups", "S
 export const isRepsOnly = (name: string) => REPS_ONLY.has(exerciseKey(name));
 
 /** How a logged set compares with the same set last time: more weight wins, then more reps at the same weight. */
-export function beat(kg: number | null, reps: number | null, last: { weight_kg: number | null; reps: number | null } | undefined, units: Units): string | null {
+export function beat(kg: number | null, reps: number | null, last: { weight_kg: number | null; reps: number | null } | undefined, units: Units, assisted = false): string | null {
   if (!last || reps == null) return null;
+  if (assisted) {
+    if (kg == null || last.weight_kg == null) return null;
+    if (kg < last.weight_kg - 0.01) return `${w(last.weight_kg - kg, units)} ${unit(units)} less help`;
+    return Math.abs(kg - last.weight_kg) < 0.01 && last.reps != null && reps > last.reps ? `+${reps - last.reps} rep${reps - last.reps > 1 ? "s" : ""}` : null;
+  }
   // 0 kg and no weight both mean bodyweight.
   const lk = last.weight_kg || null, lr = last.reps;
   kg = kg || null;

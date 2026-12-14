@@ -1,3 +1,4 @@
+import { isAssisted, topKg } from "@/lib/load";
 import type { Supa } from "@/lib/data";
 import { getExerciseRows } from "@/lib/exercise-rows";
 import { fetchAll } from "@/lib/fetch-all";
@@ -24,11 +25,10 @@ export async function getLiftHistory(supabase: Supa, exerciseId?: string): Promi
     const sets = (r.session_sets ?? []).filter((s) => s.done).sort((a, b) => a.set_no - b.set_no)
       .map((s) => ({ weight_kg: s.weight_kg == null ? null : Number(s.weight_kg), reps: s.reps }));
     if (!sets.length) continue;
-    const ws = sets.map((s) => Number(s.weight_kg)).filter((x) => x > 0); // 0 kg = bodyweight
     const k = keyOf(r.exercise_id);
     const rep = byKey.get(k)?.rep;
     if (!map.has(k)) map.set(k, { exercise_id: exerciseId ?? rep?.id ?? r.exercise_id, name: rep?.name ?? r.exercises?.name ?? "", sessions: [] });
-    map.get(k)!.sessions.push({ date: r.sessions.session_date, top: ws.length ? Math.max(...ws) : null, sets });
+    map.get(k)!.sessions.push({ date: r.sessions.session_date, top: topKg(sets.map((s) => s.weight_kg), isAssisted(map.get(k)!.name)), sets });
   }
   return [...map.values()];
 }

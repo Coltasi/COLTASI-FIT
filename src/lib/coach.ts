@@ -1,3 +1,4 @@
+import { isAssisted } from "@/lib/load";
 import { SKIP_DAY_LABEL, isPlanned, isSkipReason, type DayOff } from "./skip-day";
 import { fmtMDY } from "@/lib/dates";
 import { getContext, getProgram, type Supa } from "@/lib/data";
@@ -450,7 +451,7 @@ function ruleNote(s: Signals, up: LiftSignal[], stalled: LiftSignal[]): string |
   if (pain) first.push(pain);
   if (first.length >= 2) return first.slice(0, 2).join(" ");
   if (s.holiday && !offDay) first.push(`Holiday workout done. ${praise(s.today + "hol")}. Keeping the habit alive is the whole job right now.`);
-  if (heavier.length) first.push(`${praise(s.today + (s.sessionTitle ?? ""))}. ${heavier[0].lift} went up to ${kg(heavier[0].to as number)}${heavier.length > 1 ? `, and ${heavier.length - 1} more lift${heavier.length > 2 ? "s" : ""} went heavier too` : ""}.`);
+  if (heavier.length) first.push(`${praise(s.today + (s.sessionTitle ?? ""))}. ${heavier[0].lift} ${isAssisted(heavier[0].lift) ? "is down to" : "went up to"} ${kg(heavier[0].to as number)}${isAssisted(heavier[0].lift) ? " of help" : ""}${heavier.length > 1 ? `, and ${heavier.length - 1} more lift${heavier.length > 2 ? "s" : ""} went heavier too` : ""}.`);
   else if (up.length) first.push(`Great session. You're ready to go up on ${up[0].name}. You've got this.`);
   if (dr && !offDay) first.unshift(`You showed up after ${dr.lastNight} drink${dr.lastNight === 1 ? "" : "s"} last night. Good.${lighter.length ? ` It showed on ${lighter[0].lift}.` : ""}`);
   else if (lighter.length && !offDay) first.push(`I noticed you went lighter on ${lighter[0].lift} today. Everything okay?`);
@@ -515,6 +516,7 @@ async function polish(s: Signals, base: Read): Promise<{ read: Read; model: stri
     workout: s.sessionTitle,
     liftCalls: s.lifts.map((l) => ({ lift: l.name, call: l.call, instruction: l.line })),
     ...(s.kind === "session" ? moves(s) : {}),
+    assistedLifts: s.lifts.filter((l) => isAssisted(l.name)).map((l) => `${l.name}: the kg is machine help, so less is better`),
     skipped: s.skipped ?? [],
     daysSkipped: (s.dayOff ?? []).map((d) => ({ date: d.date, workout: d.day, reason: SKIP_DAY_LABEL[d.reason], note: d.note })),
     checkIn: s.checkIn ? { feel: s.checkIn.feel ? FEEL_LABEL[s.checkIn.feel] : null, pains: s.checkIn.pains, note: s.checkIn.note, painRepeats: s.checkIn.repeats } : null,

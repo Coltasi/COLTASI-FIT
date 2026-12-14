@@ -5,6 +5,7 @@
  */
 
 /** effort: how hard the set felt, if it was rated (easy = 3+ reps left, hard = 1-2, failed = 0). */
+import { isAssisted, score, topKg } from "./load";
 import { isBosu, isGetUp } from "./placement";
 
 export type SetRow = { weight_kg: number | null; reps: number | null; effort?: "easy" | "hard" | "failed" | null };
@@ -52,17 +53,17 @@ export function rangeForSet(range: string | null, i: number): { lo: number; hi: 
 }
 
 /** Sets that count: reps logged, and weight logged unless the lift is bodyweight. */
-function working(sets: SetRow[], bodyweight: boolean) {
-  return sets.filter((s) => (s.reps ?? 0) > 0 && (bodyweight || Number(s.weight_kg ?? 0) > 0));
+function working(sets: SetRow[], bodyweight: boolean, assisted = false) {
+  return sets.filter((s) => (s.reps ?? 0) > 0 && (bodyweight || (assisted ? s.weight_kg != null : Number(s.weight_kg ?? 0) > 0)));
 }
 
 type Summary = { date: string; top: number | null; reps: number[]; repsAtTop: number; hitTop: boolean; score: number; allEasy: boolean; anyHard: boolean };
 
-function summarise(p: Perf, bodyweight: boolean, range: string | null): Summary | null {
-  const ws = working(p.sets, bodyweight);
+function summarise(p: Perf, bodyweight: boolean, range: string | null, assisted: boolean): Summary | null {
+  const ws = working(p.sets, bodyweight, assisted);
   if (!ws.length) return null;
   const reps = ws.map((s) => s.reps as number);
-  const top = bodyweight ? null : Math.max(...ws.map((s) => Number(s.weight_kg)));
+  const top = bodyweight ? null : topKg(ws.map((s) => s.weight_kg), assisted);
   const repsAtTop = ws.filter((s) => bodyweight || Number(s.weight_kg) === top).reduce((a, s) => a + (s.reps as number), 0);
   const hitTop = range != null && ws.every((s, i) => {
     const r = rangeForSet(range, i);
@@ -71,24 +72,29 @@ function summarise(p: Perf, bodyweight: boolean, range: string | null): Summary 
   const rated = ws.filter((s) => s.effort);
   const allEasy = rated.length > 0 && rated.every((s) => s.effort === "easy");
   const anyHard = ws.some((s) => s.effort === "hard" || s.effort === "failed");
-  return { date: p.date, top, reps, repsAtTop, hitTop, score: (top ?? 0) * 1000 + repsAtTop, allEasy, anyHard };
+  return { date: p.date, top, reps, repsAtTop, hitTop, score: score(top ?? 0, assisted) * 1000 + repsAtTop, allEasy, anyHard };
 }
 
 const STEP: Record<string, number> = { dumbbell: 2, barbell: 2.5, cable: 2.5, machine: 2.5 };
 
-function stepUp(top: number, modality: string | null, kettlebells: number[]): number | null {
+function stepUp(top: number, modality: string | null, kettlebells: number[], assisted = false): number | null {
+  // Harder on an assisted machine means taking help away.
+  if (assisted) return top > 0 ? r1(Math.max(0, top - 2.5)) : null;
   if (modality === "kettlebell") return kettlebells.filter((k) => k > top).sort((a, b) => a - b)[0] ?? null;
   return r1(top + (STEP[modality ?? ""] ?? 2));
 }
-function stepDown(top: number, modality: string | null, kettlebells: number[]): number {
+function stepDown(top: number, modality: string | null, kettlebells: number[], assisted = false): number {
+  if (assisted) return r1(top + 2.5);
   if (modality === "kettlebell") return kettlebells.filter((k) => k < top).sort((a, b) => b - a)[0] ?? top;
   const step = STEP[modality ?? ""] ?? 2;
   return Math.max(step, Math.floor((top * 0.9) / step) * step);
 }
 
 export function liftSignal(l: LiftInput, kettlebells: number[], easeOff: boolean, easeWhy: "sleep" | "sick" = "sleep"): LiftSignal | null {
-  const bodyweight = l.modality === "bodyweight" || !l.history.some((p) => p.sets.some((s) => Number(s.weight_kg ?? 0) > 0 && (s.reps ?? 0) > 0));
-  const S = l.history.map((p) => summarise(p, bodyweight, l.repRange)).filter((x): x is Summary => x != null);
+  // Negative pull-ups are filed as bodyweight, but the logged kg is real (it's help), so it counts.
+  const assisted = isAssisted(l.name) && l.history.some((p) => p.sets.some((s) => s.weight_kg != null && (s.reps ?? 0) > 0));
+  const bodyweight = !assisted && (l.modality === "bodyweight" || !l.history.some((p) => p.sets.some((s) => Number(s.weight_kg ?? 0) > 0 && (s.reps ?? 0) > 0)));
+  const S = l.history.map((p) => summarise(p, bodyweight, l.repRange, assisted)).filter((x): x is Summary => x != null);
   if (!S.length) return null;
   const last = S[S.length - 1];
   const prev = S.length > 1 ? S[S.length - 2] : null;
@@ -98,7 +104,7 @@ export function liftSignal(l: LiftInput, kettlebells: number[], easeOff: boolean
   const target = hiAll != null ? `${hiAll} on every set` : range ? "the top of each set's range" : "one more rep per set";
 
   const change = prev
-    ? { from: prev.top, to: last.top, kg: last.top != null && prev.top != null ? r1(last.top - prev.top) : null, repsFrom: prev.reps }
+    ? { from: prev.top, to: last.top, /* positive = harder, so less help counts as up */ kg: last.top != null && prev.top != null ? r1(score(last.top, assisted) - score(prev.top, assisted)) : null, repsFrom: prev.reps }
     : null;
 
   let call: Call = "hold";
@@ -110,13 +116,13 @@ export function liftSignal(l: LiftInput, kettlebells: number[], easeOff: boolean
   // Balance work (Bosu, Turkish Get-Ups) is about control, not grinding reps: no "go heavier" pushes from effort.
   const balance = isBosu(l.name) || isGetUp(l.name);
   // Rated Easy two sessions running: the weight is too light, whatever the reps say.
-  const easyUp = prev && !bodyweight && !balance && last.allEasy && prev.allEasy ? stepUp(last.top as number, l.modality, kettlebells) : null;
+  const easyUp = prev && !bodyweight && !balance && last.allEasy && prev.allEasy ? stepUp(last.top as number, l.modality, kettlebells, assisted) : null;
   if (!prev) call = "new";
   else if (easyUp != null && !(last.hitTop && prev.hitTop && last.top === prev.top)) {
     call = "up"; upWhy = "easy"; nextKg = easyUp;
   } else if (last.hitTop && prev.hitTop && last.top === prev.top) {
     call = "up";
-    nextKg = bodyweight ? null : stepUp(last.top as number, l.modality, kettlebells);
+    nextKg = bodyweight ? null : stepUp(last.top as number, l.modality, kettlebells, assisted);
     if (!bodyweight && nextKg == null) call = "hold"; // already on the heaviest kettlebell
   } else {
     // Trailing sessions that didn't beat the best before them (heavier, or more reps at the same weight).
@@ -129,13 +135,13 @@ export function liftSignal(l: LiftInput, kettlebells: number[], easeOff: boolean
     const same = (a: Summary, b: Summary) => a.top === b.top && a.reps.length === b.reps.length && a.reps.every((r, i) => r === b.reps[i]);
     for (let i = S.length - 1; i >= 1 && same(S[i], S[i - 1]); i--) flatFor = flatFor ? flatFor + 1 : 2;
     const flatUp = !bodyweight && !balance && flatFor >= 3 && new Set(last.reps).size === 1
-      && !S.slice(-flatFor).some((x) => x.anyHard) ? stepUp(last.top as number, l.modality, kettlebells) : null;
+      && !S.slice(-flatFor).some((x) => x.anyHard) ? stepUp(last.top as number, l.modality, kettlebells, assisted) : null;
     if (flatUp != null) {
       call = "up"; upWhy = "flat"; nextKg = flatUp; stalledFor = 0;
     } else if (stalledFor >= 3 && !(change?.kg != null && change.kg > 0)) {
       // Never tell someone who just went heavier to back off: a heavier top set with fewer reps is progress in the making.
       call = "back_off";
-      nextKg = bodyweight ? null : stepDown(last.top as number, l.modality, kettlebells);
+      nextKg = bodyweight ? null : stepDown(last.top as number, l.modality, kettlebells, assisted);
     } else stalledFor = 0;
   }
 
@@ -143,10 +149,10 @@ export function liftSignal(l: LiftInput, kettlebells: number[], easeOff: boolean
   if (balance && call === "up") { call = "hold"; nextKg = null; upWhy = null; }
 
   const repsTxt = last.reps.join(", ");
-  const w = last.top != null ? kg(last.top) : "bodyweight";
+  const w = last.top != null ? `${kg(last.top)}${assisted ? " of help" : ""}` : "bodyweight";
   const diff =
     change?.kg != null && change.kg !== 0 && change.from != null
-      ? ` (${change.kg > 0 ? "up" : "down"} ${kg(Math.abs(change.kg))} from ${kg(change.from)} last time)`
+      ? ` (${assisted ? (change.kg > 0 ? "less help, down" : "more help, up") : change.kg > 0 ? "up" : "down"} ${kg(Math.abs(change.kg))} from ${kg(change.from)} last time)`
       : "";
   let line: string;
   if (call === "up" && easeOff) {

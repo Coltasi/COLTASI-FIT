@@ -1,5 +1,6 @@
 "use client";
 
+import { isAssisted } from "@/lib/load";
 import { useEffect, useState } from "react";
 import { IconCheck, IconDown } from "@/components/icons";
 import { unit, w, type Units } from "@/lib/units";
@@ -24,7 +25,7 @@ const isTimed = (ex: SEx) => /\d\s*(s|sec|secs|seconds)\b/i.test(ex.plan);
 
 /** Lifts you can ramp up for: weighted lifts in today's workout (no skill blocks, bells, timed holds or bodyweight). */
 export function rampCandidates(exs: SEx[]): SEx[] {
-  return exs.filter((e) => !e.skill && !e.skipped && !isBellLift(e.name) && !isTimed(e) && !(e.last && rampKg(e) == null));
+  return exs.filter((e) => !e.skill && !e.skipped && !isBellLift(e.name) && !isAssisted(e.name) && !isTimed(e) && !(e.last && rampKg(e) == null));
 }
 
 type RampState = { liftId: string | null; ticks: boolean[] };

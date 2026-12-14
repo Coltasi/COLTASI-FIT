@@ -1,5 +1,6 @@
 "use client";
 
+import { isAssisted } from "@/lib/load";
 import Link from "next/link";
 import { useState, useTransition, type ReactNode } from "react";
 import { IconPen, IconPlus } from "@/components/icons";
@@ -58,7 +59,7 @@ export function SessionView(props: LiveProps) {
       ); })()
     : <Row key={e.id} done={false} name={e.name} onClick={() => setOpenId(e.id)}
         tag={Tags({ items: [e.added ? <AddedTag key="a" /> : null, roles.get(e.id) === "misplaced" ? <span key="m" className="tag ember">Move after your heavy lifts</span> : e.coach ? <CoachTag key="c" call={e.coach} /> : null] })}
-        sub={`${e.plan}${e.last?.top != null ? ` · last ${w(e.last.top, units)} ${unit(units)}` : ""}${e.subFor ? ` · for ${e.subFor}` : ""}`} />;
+        sub={`${e.plan}${e.last?.top != null ? ` · last ${w(e.last.top, units)} ${unit(units)}${isAssisted(e.name) ? " help" : ""}` : ""}${e.subFor ? ` · for ${e.subFor}` : ""}`} />;
 
   // Workout length: extras past 60 minutes swap a lift out instead of piling on.
   const estMin = estimateMinutes({ lifts: exs.map((e) => ({ name: e.name, sets: e.sets.length, skipped: !!e.skipped })), warmupMin: warmMin, finisher: session.finisher, cooldown: session.cooldown });

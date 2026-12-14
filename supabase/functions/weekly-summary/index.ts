@@ -45,9 +45,16 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 
 // ---------- data ----------
 type Top = { kind: "kg" | "reps"; value: number; label: string };
-function topOf(sets: any[]): Top | null {
+// Mirror of src/lib/load.ts: on these the kg is machine help, so less is harder.
+const isAssisted = (name: string) => /negative pull|assisted (pull|dip)/i.test(name);
+
+function topOf(sets: any[], assisted = false): Top | null {
   const done = sets.filter((s) => s.done);
   if (!done.length) return null;
+  if (assisted) {
+    const help = done.filter((s) => s.weight_kg != null).map((s) => Number(s.weight_kg));
+    if (help.length) return { kind: "kg", value: -Math.min(...help), label: `${r1(Math.min(...help))} kg help` };
+  }
   const maxKg = Math.max(...done.map((s) => Number(s.weight_kg ?? 0)));
   if (maxKg > 0) return { kind: "kg", value: maxKg, label: `${r1(maxKg)} kg` };
   const maxReps = Math.max(...done.map((s) => Number(s.reps ?? 0)));
@@ -101,7 +108,7 @@ async function buildFor(userId: string, monday: string) {
   const volume = (list: any[]) => {
     const set = new Set(list.map((s) => s.id));
     let v = 0;
-    for (const e of exRows) if (set.has(e.session_id)) for (const s of setsBySe.get(e.id) ?? []) if (s.done) v += Number(s.weight_kg ?? 0) * Number(s.reps ?? 0);
+    for (const e of exRows) if (set.has(e.session_id) && !isAssisted(e.exercises?.name ?? "")) for (const s of setsBySe.get(e.id) ?? []) if (s.done) v += Number(s.weight_kg ?? 0) * Number(s.reps ?? 0);
     return v;
   };
   const volThis = volume(thisWeek), volLast = volume(lastWeek);
@@ -109,7 +116,7 @@ async function buildFor(userId: string, monday: string) {
   // Lift movement: this week's top set vs the most recent earlier session with that exercise.
   const byExercise = new Map<string, { name: string; entries: { date: string; top: Top }[] }>();
   for (const e of exRows) {
-    const top = topOf(setsBySe.get(e.id) ?? []);
+    const top = topOf(setsBySe.get(e.id) ?? [], isAssisted(e.exercises?.name ?? ""));
     const date = sessDate.get(e.session_id);
     if (!top || !date) continue;
     const k = e.exercise_id;

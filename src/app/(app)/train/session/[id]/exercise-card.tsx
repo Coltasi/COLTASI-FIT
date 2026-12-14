@@ -1,5 +1,6 @@
 "use client";
 
+import { isAssisted } from "@/lib/load";
 import Link from "next/link";
 import { useMemo, useState, type CSSProperties } from "react";
 import { IconCheck } from "@/components/icons";
@@ -59,7 +60,7 @@ export function ExerciseCard({ ex, units, sessionId, role, lastHeavyName, onMove
     const reps = rStr ? Number(rStr) : null;
     const done = !s.done;
     if (done) setVals({ ...vals, [s.id]: { w: wStr, r: rStr } });
-    if (done && beat(kg, reps, lastFor(s), units)) { setFlash(s.id); setTimeout(() => setFlash((f) => (f === s.id ? null : f)), 1400); }
+    if (done && beat(kg, reps, lastFor(s), units, isAssisted(ex.name))) { setFlash(s.id); setTimeout(() => setFlash((f) => (f === s.id ? null : f)), 1400); }
     onPatch(ex.id, s.id, { done, weight_kg: kg, reps, ...(done ? {} : { effort: null }) });
     void enqueue({ a: "set", sessionId, setId: s.id, kg, reps, done, at: new Date().toISOString() });
   }
@@ -114,7 +115,7 @@ export function ExerciseCard({ ex, units, sessionId, role, lastHeavyName, onMove
 
       <div style={{ display: "grid", gridTemplateColumns: "32px minmax(0,1fr) minmax(0,1fr) 44px", gap: 8, alignItems: "center", margin: "14px 0 6px" }}>
         <span className="lab" style={{ fontSize: 15 }}>Set</span>
-        <span className="lab" style={{ fontSize: 15, textAlign: "center" }}>{ex.skill ? "" : repsOnly ? "Weight" : unit(units)}</span>
+        <span className="lab" style={{ fontSize: 15, textAlign: "center" }}>{ex.skill ? "" : repsOnly ? "Weight" : isAssisted(ex.name) ? `Help ${unit(units)}` : unit(units)}</span>
         <span className="lab" style={{ fontSize: 15, textAlign: "center" }}>{ex.skill ? "Secs held" : "Reps"}</span>
         <span />
       </div>
@@ -123,7 +124,7 @@ export function ExerciseCard({ ex, units, sessionId, role, lastHeavyName, onMove
           const v = vals[s.id] ?? { w: "", r: "" };
           const ph = placeholder(s);
           const active = s.id === current;
-          const won = s.done ? beat(s.weight_kg, s.reps, lastFor(s), units) : null;
+          const won = s.done ? beat(s.weight_kg, s.reps, lastFor(s), units, isAssisted(ex.name)) : null;
           return (
             <div key={s.id} className={flash === s.id ? "beat-flash" : undefined} style={{ display: "grid", gridTemplateColumns: "32px minmax(0,1fr) minmax(0,1fr) 44px", gap: 8, alignItems: "center", position: "relative", borderRadius: 12 }}>
               <span className="num" style={{ color: active ? "var(--rust)" : "var(--muted)" }}>{s.set_no}</span>

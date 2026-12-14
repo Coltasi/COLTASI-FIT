@@ -1,3 +1,4 @@
+import { isAssisted, score, topKg } from "@/lib/load";
 import { notFound } from "next/navigation";
 import { BackHeader } from "@/components/ui";
 import { getContext } from "@/lib/data";
@@ -40,13 +41,14 @@ export default async function ExercisePage({ params, searchParams }: PageProps<"
   const sessions = hist?.sessions ?? [];
   type Top = { date: string; top: number; sets: { weight_kg: number | null; reps: number | null }[] };
   const tops = sessions.filter((s) => s.top != null) as Top[];
-  const best = tops.length ? Math.max(...tops.map((s) => s.top)) : null;
+  const assisted = isAssisted(ex.name);
+  const best = topKg(tops.map((s) => s.top), assisted);
   const bestS = best != null ? tops.find((s) => s.top === best)! : null;
   const firstS = tops[0] ?? null;
   const latestS = sessions.at(-1) ?? null;
   let runningBest = -Infinity;
   const prDates = new Set<string>();
-  for (const s of tops) if (s.top > runningBest) { if (runningBest !== -Infinity) prDates.add(s.date); runningBest = s.top; }
+  for (const s of tops) if (score(s.top, assisted) > runningBest) { if (runningBest !== -Infinity) prDates.add(s.date); runningBest = score(s.top, assisted); }
   // Logged, but never with a weight: a bodyweight lift. Progress there is reps, not load.
   const bw = best == null && sessions.length > 0;
   const repsOf = (s: { sets: { reps: number | null }[] }) => s.sets.reduce((n, z) => n + (z.reps ?? 0), 0);
@@ -54,7 +56,7 @@ export default async function ExercisePage({ params, searchParams }: PageProps<"
 
   // Estimated one-rep max (Epley) from the heaviest set of 1 to 12 reps. Labelled an estimate, loaded lifts only.
   let e1rm: number | null = null;
-  for (const s of tops) for (const z of s.sets) {
+  for (const s of assisted ? [] : tops) for (const z of s.sets) {
     const kgv = Number(z.weight_kg), r = z.reps ?? 0;
     if (kgv > 0 && r >= 1 && r <= 12) e1rm = Math.max(e1rm ?? 0, kgv * (1 + r / 30));
   }
@@ -79,16 +81,16 @@ export default async function ExercisePage({ params, searchParams }: PageProps<"
         </div>
       ) : (
         <section className="feature">
-          <p className="eyebrow">{bw ? "Most reps in one set" : "Heaviest weight so far"}</p>
+          <p className="eyebrow">{bw ? "Most reps in one set" : assisted ? "Least help so far" : "Heaviest weight so far"}</p>
           <p className="feature-title" style={{ fontSize: 48 }}>{bw ? `${bestReps} reps` : `${w(best!, units)} ${u}`}</p>
           {bw ? (
             <p style={{ fontSize: 16, color: "var(--on-navy-muted)" }}>Bodyweight lift, so progress is reps, not weight.</p>
           ) : (
             <>
               <p style={{ fontSize: 16, color: "var(--on-navy-muted)" }}>Lifted on <span style={{ whiteSpace: "nowrap" }}>{fmtShort(bestS!.date)}</span></p>
-              {firstS && best! > firstS.top ? (
+              {firstS && score(best!, assisted) > score(firstS.top, assisted) ? (
                 <p style={{ alignSelf: "flex-start", background: "var(--lagoon)", color: "var(--ink-fixed)", borderRadius: 14, padding: "6px 12px", fontSize: 15, fontWeight: 700 }}>
-                  Up {w(best! - firstS.top, units)} {u} since your first session
+                  {assisted ? `${w(firstS.top - best!, units)} ${u} less help` : `Up ${w(best! - firstS.top, units)} ${u}`} since your first session
                 </p>
               ) : null}
             </>
@@ -100,8 +102,8 @@ export default async function ExercisePage({ params, searchParams }: PageProps<"
         <div style={{ display: "grid", gap: 10 }}>
           <StatRow color="#1b6f89" label="Last workout" note={fmtShort(latestS!.date)}
             value={bw ? `${Math.max(0, ...latestS!.sets.map((z) => z.reps ?? 0))} reps` : latestS?.top != null ? `${w(latestS.top, units)} ${u}` : "–"} />
-          <StatRow color="#b44824" label={bw ? "Total reps" : "One-rep max"} note={bw ? "Last workout, all sets" : "Estimate of your single heaviest lift"}
-            value={bw ? `${repsOf(latestS!)}` : e1rm ? `${w(Math.round(e1rm * 2) / 2, units)} ${u}` : "–"} />
+          <StatRow color="#b44824" label={bw || assisted ? "Total reps" : "One-rep max"} note={bw || assisted ? "Last workout, all sets" : "Estimate of your single heaviest lift"}
+            value={bw || assisted ? `${repsOf(latestS!)}` : e1rm ? `${w(Math.round(e1rm * 2) / 2, units)} ${u}` : "–"} />
           <StatRow color="#f1ddcf" ink="#17315a" label="Times trained" note={bw ? "Workouts with this lift" : `Set a new best ${prDates.size} ${prDates.size === 1 ? "time" : "times"}`}
             value={`${sessions.length}`} />
         </div>
@@ -119,7 +121,7 @@ export default async function ExercisePage({ params, searchParams }: PageProps<"
       ) : null}
 
       {tops.length > 1 ? (
-        <LiftChart units={units} points={tops.map((s) => ({ date: s.date, top: s.top, reps: s.sets.map((z) => z.reps), pr: prDates.has(s.date) }))} />
+        <LiftChart assisted={assisted} units={units} points={tops.map((s) => ({ date: s.date, top: s.top, reps: s.sets.map((z) => z.reps), pr: prDates.has(s.date) }))} />
       ) : null}
       {sessions.length && sessions.length < 3 ? (
         <p className="cap">Only {sessions.length} {sessions.length === 1 ? "session" : "sessions"} so far. A trend means more after a few more.</p>
@@ -129,7 +131,7 @@ export default async function ExercisePage({ params, searchParams }: PageProps<"
         <section>
           <h2 className="sec" style={{ marginBottom: 4 }}>Session history</h2>
           <div style={{ display: "grid", gridTemplateColumns: "98px minmax(0,1fr) 64px", gap: 8, padding: "8px 8px", borderBottom: "1px solid var(--line-strong)" }}>
-            <span className="lab">Date</span><span className="lab">Reps per set</span><span className="lab" style={{ textAlign: "right" }}>{bw ? "Total" : `Top ${u}`}</span>
+            <span className="lab">Date</span><span className="lab">Reps per set</span><span className="lab" style={{ textAlign: "right" }}>{bw ? "Total" : assisted ? `Help ${u}` : `Top ${u}`}</span>
           </div>
           {[...sessions].reverse().map((s, i) => (
             <div key={i} style={{ display: "grid", gridTemplateColumns: "98px minmax(0,1fr) 64px", gap: 8, alignItems: "center", padding: "12px 8px", borderBottom: "1px solid var(--line-strong)", background: prDates.has(s.date) ? "var(--tint-ember)" : undefined }}>

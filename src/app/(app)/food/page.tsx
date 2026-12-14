@@ -1,3 +1,4 @@
+import { isAssisted } from "@/lib/load";
 import Link from "next/link";
 import { PageHeader } from "@/components/ui";
 import { IconBack, IconChevron, IconCoach, IconPen, IconPlus } from "@/components/icons";
@@ -33,7 +34,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
     supabase.from("food_logs").select("day, kcal, protein_g").gte("day", checkFrom).lt("day", today),
     trendPoints(supabase, today),
     supabase.from("sessions").select("id").eq("status", "done").eq("session_date", today).limit(1),
-    supabase.from("session_exercises").select("exercise_id, sessions!inner(session_date, status), session_sets(weight_kg, done)")
+    supabase.from("session_exercises").select("exercise_id, exercises(name), sessions!inner(session_date, status), session_sets(weight_kg, done)")
       .eq("sessions.status", "done").gte("sessions.session_date", addDays(today, -42)),
     supabase.from("food_logs").select("id, day, name, kcal, protein_g, carbs_g, fat_g, source").gte("day", addDays(today, -13)).lte("day", today),
   ]);
@@ -67,6 +68,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
   const coachLine = day === today ? todayLine({ hour, trained: (doneToday ?? []).length > 0, kcal, targetKcal: tK, protein, targetProtein: tP, holiday: !!brkDay }) : null;
   const liftMap = new Map<string, { top: number | null; date: string }[]>();
   for (const r of (liftRows ?? []) as unknown as { exercise_id: string; sessions: { session_date: string }; session_sets: { weight_kg: number | null; done: boolean }[] | null }[]) {
+    if (isAssisted((r as unknown as { exercises?: { name: string } | null }).exercises?.name ?? "")) continue;
     const ws = (r.session_sets ?? []).filter((x) => x.done).map((x) => Number(x.weight_kg)).filter((x) => x > 0);
     if (!liftMap.has(r.exercise_id)) liftMap.set(r.exercise_id, []);
     liftMap.get(r.exercise_id)!.push({ date: r.sessions.session_date, top: ws.length ? Math.max(...ws) : null });

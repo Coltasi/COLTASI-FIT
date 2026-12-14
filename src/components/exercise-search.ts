@@ -1,3 +1,4 @@
+import { isAssisted } from "@/lib/load";
 import { matchScore } from "@/lib/exercise-match";
 import { fmtShort } from "@/lib/dates";
 import { unit, w, type Units } from "@/lib/units";
@@ -15,6 +16,6 @@ export function searchCandidates(all: Candidate[], query: string, limit = 8): Ca
 
 export function lastLine(c: Candidate, units: Units): string {
   return c.last
-    ? `last ${c.last.top != null ? `${w(c.last.top, units)} ${unit(units)} × ` : ""}${c.last.sets.map((s) => s.reps ?? "?").join(", ")} · ${fmtShort(c.last.date)}`
+    ? `last ${c.last.top != null ? `${w(c.last.top, units)} ${unit(units)}${isAssisted(c.name) ? " help" : ""} × ` : ""}${c.last.sets.map((s) => s.reps ?? "?").join(", ")} · ${fmtShort(c.last.date)}`
     : "no history yet";
 }
