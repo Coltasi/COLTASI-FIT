@@ -21,6 +21,7 @@ export function MealIdea() {
   const [seen, setSeen] = useState<string[]>([]);
   const [spin, setSpin] = useState(0);
   const [err, setErr] = useState<string | null>(null);
+  const [logErr, setLogErr] = useState<string | null>(null);
   const [loading, startLoad] = useTransition();
   const [logging, startLog] = useTransition();
 
@@ -32,6 +33,7 @@ export function MealIdea() {
 
   const load = (turn = spin) => startLoad(async () => {
     setErr(null);
+    setLogErr(null);
     const r = await suggestMeal(seen, turn);
     if ("error" in r) { setErr(r.error); return; }
     setIdea(r);
@@ -59,12 +61,18 @@ export function MealIdea() {
   return (
     <section className="card" aria-label="Meal idea" style={{ padding: 20, display: "flex", flexDirection: "column", opacity: loading ? 0.6 : 1 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-        <h2 className="sec">Meal idea</h2>
-        <button type="button" onClick={() => { setIdea(null); setErr(null); }} aria-label="Close meal idea"
+        <h2 className="sec" style={{ marginRight: "auto" }}>Meal idea</h2>
+        <button type="button" disabled={logging || loading} onClick={() => { setSpin(spin + 1); load(spin + 1); }}
+          style={{ height: 44, padding: "0 12px", marginRight: 14, borderRadius: 12, border: "2px solid var(--kingfisher)", background: "var(--surface)", color: "var(--navy)", fontSize: 16, fontWeight: 700, whiteSpace: "nowrap", cursor: "pointer" }}>
+          {loading ? "Thinking…" : "Another idea"}
+        </button>
+        <button type="button" onClick={() => { setIdea(null); setErr(null); setLogErr(null); }} aria-label="Close meal idea"
           style={{ width: 44, height: 44, margin: "-10px -12px -10px 0", border: 0, background: "transparent", color: "var(--muted)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
           <IconX size={20} />
         </button>
       </div>
+
+      {err ? <p role="alert" style={{ fontSize: 16, fontWeight: 600, color: "var(--crimson)", margin: "8px 0" }}>{err}</p> : null}
 
       {foods.map((f, i) => {
         const can = idea.parts[i].length > 1;
@@ -113,21 +121,17 @@ export function MealIdea() {
       })}
       {idea.gaps ? <p style={{ fontSize: 15, color: "var(--muted)", marginTop: 14 }}>Some foods have no fat or carbs saved, so those totals may be low.</p> : null}
 
-      {err ? <p role="alert" style={{ fontSize: 16, fontWeight: 600, color: "var(--crimson)", marginTop: 14 }}>{err}</p> : null}
+      {logErr ? <p role="alert" style={{ fontSize: 16, fontWeight: 600, color: "var(--crimson)", marginTop: 14 }}>{logErr}</p> : null}
       <button type="button" className="btn" disabled={logging || loading} style={{ marginTop: 22 }}
         onClick={() => startLog(async () => {
-          setErr(null);
+          setLogErr(null);
           const r = await logIdea(foods);
           void refreshFood();
-          if (r.error) { setErr(r.error); return; }
+          if (r.error) { setLogErr(r.error); return; }
           setIdea(null); setSeen([]);
           router.refresh();
         })}>
         {logging ? "Logging…" : "Log this meal"}
-      </button>
-      <button type="button" disabled={logging || loading} onClick={() => { setSpin(spin + 1); load(spin + 1); }}
-        style={{ marginTop: 6, height: 44, border: 0, background: "transparent", color: "var(--navy)", fontSize: 16, fontWeight: 600, cursor: "pointer" }}>
-        {loading ? "Thinking…" : "Another idea"}
       </button>
     </section>
   );
