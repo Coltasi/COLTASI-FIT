@@ -62,9 +62,9 @@ export function MealIdea() {
     <section className="card" aria-label="Meal idea" style={{ padding: 20, display: "flex", flexDirection: "column", opacity: loading ? 0.6 : 1 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
         <h2 className="sec" style={{ marginRight: "auto" }}>Meal idea</h2>
-        <button type="button" disabled={logging || loading} onClick={() => { setSpin(spin + 1); load(spin + 1); }}
-          style={{ height: 44, padding: "0 12px", marginRight: 14, borderRadius: 12, border: "2px solid var(--kingfisher)", background: "var(--surface)", color: "var(--navy)", fontSize: 16, fontWeight: 700, whiteSpace: "nowrap", cursor: "pointer" }}>
-          {loading ? "Thinking…" : "Another idea"}
+        <button type="button" disabled={logging || loading} onClick={() => { setSpin(spin + 1); load(spin + 1); }} aria-label="Another idea"
+          style={{ width: 44, height: 44, margin: "-10px 12px -10px 0", border: 0, background: "transparent", color: "var(--kingfisher)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
+          <Refresh spinning={loading} />
         </button>
         <button type="button" onClick={() => { setIdea(null); setErr(null); setLogErr(null); }} aria-label="Close meal idea"
           style={{ width: 44, height: 44, margin: "-10px -12px -10px 0", border: 0, background: "transparent", color: "var(--muted)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
@@ -141,6 +141,15 @@ function Spark() {
   return (
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--kingfisher)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" />
+    </svg>
+  );
+}
+
+function Refresh({ spinning }: { spinning: boolean }) {
+  return (
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden
+      className={spinning ? "animate-spin" : undefined}>
+      <path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4" />
     </svg>
   );
 }
