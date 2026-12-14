@@ -3,7 +3,7 @@
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { IconX } from "@/components/icons";
-import { fitPlate, ideaTotals, overs, type Idea, type IdeaFood } from "@/lib/meal-idea";
+import { dishTitle, fitPlate, ideaTotals, overs, type Idea, type IdeaFood } from "@/lib/meal-idea";
 import { logIdea, suggestMeal } from "./meal-actions";
 import { refreshFood } from "@/lib/offline/food";
 
@@ -18,8 +18,6 @@ export function MealIdea() {
   const router = useRouter();
   const [idea, setIdea] = useState<Idea | null>(null);
   const [pick, setPick] = useState<number[]>([]);
-  const [seen, setSeen] = useState<string[]>([]);
-  const [spin, setSpin] = useState(0);
   const [err, setErr] = useState<string | null>(null);
   const [logErr, setLogErr] = useState<string | null>(null);
   const [loading, startLoad] = useTransition();
@@ -31,21 +29,21 @@ export function MealIdea() {
     [idea, pick],
   );
 
-  const load = (turn = spin) => startLoad(async () => {
+  const load = () => startLoad(async () => {
     setErr(null);
     setLogErr(null);
-    const r = await suggestMeal(seen, turn);
+    const seen = readSeen();
+    const r = await suggestMeal(seen);
     if ("error" in r) { setErr(r.error); return; }
     setIdea(r);
     setPick(r.parts.map(() => 0));
-    // Remember the main foods shown, so the next idea is built around different ones.
-    setSeen((s) => [...s, ...r.parts.map((o) => o[0].name)].slice(-12));
+    writeSeen([...seen.filter((t) => t !== r.title), r.title]);
   });
 
   if (!idea) {
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        <button type="button" onClick={() => load()} disabled={loading}
+        <button type="button" onClick={load} disabled={loading}
           style={{ height: 56, borderRadius: 16, border: "2px solid var(--kingfisher)", background: "var(--surface)", color: "var(--navy)",
             fontSize: 18, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", gap: 10, cursor: "pointer", opacity: loading ? 0.7 : 1 }}>
           <Spark />{loading ? "Thinking up a meal…" : "Meal idea"}
@@ -62,7 +60,7 @@ export function MealIdea() {
     <section className="card" aria-label="Meal idea" style={{ padding: 20, display: "flex", flexDirection: "column", opacity: loading ? 0.6 : 1 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
         <h2 className="sec" style={{ marginRight: "auto" }}>Meal idea</h2>
-        <button type="button" disabled={logging || loading} onClick={() => { setSpin(spin + 1); load(spin + 1); }} aria-label="Another idea"
+        <button type="button" disabled={logging || loading} onClick={load} aria-label="Another idea"
           style={{ width: 44, height: 44, margin: "-10px 12px -10px 0", border: 0, background: "transparent", color: "var(--kingfisher)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
           <Refresh spinning={loading} />
         </button>
@@ -73,6 +71,8 @@ export function MealIdea() {
       </div>
 
       {err ? <p role="alert" style={{ fontSize: 16, fontWeight: 600, color: "var(--crimson)", margin: "8px 0" }}>{err}</p> : null}
+
+      <p style={{ fontSize: 18, fontWeight: 800, lineHeight: 1.3, margin: "10px 0 6px" }}>{dishTitle(idea.title, foods)}</p>
 
       {foods.map((f, i) => {
         const can = idea.parts[i].length > 1;
@@ -85,6 +85,8 @@ export function MealIdea() {
           </button>
         );
       })}
+
+      <p style={{ fontSize: 15, color: "var(--muted)", marginTop: 8 }}>Weights are as eaten, after cooking.</p>
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0,1fr))", textAlign: "center", marginTop: 12, padding: "14px 0", borderTop: "1px solid var(--line)", borderBottom: "1px solid var(--line)" }}>
         {ROWS.map(([k, label]) => (
@@ -119,7 +121,7 @@ export function MealIdea() {
           </div>
         );
       })}
-      {idea.gaps ? <p style={{ fontSize: 15, color: "var(--muted)", marginTop: 14 }}>Some foods have no fat or carbs saved, so those totals may be low.</p> : null}
+      {idea.gaps ? <p style={{ fontSize: 15, color: "var(--muted)", marginTop: 14 }}>Some foods logged today have no fat or carbs, so those totals may be low.</p> : null}
 
       {logErr ? <p role="alert" style={{ fontSize: 16, fontWeight: 600, color: "var(--crimson)", marginTop: 14 }}>{logErr}</p> : null}
       <button type="button" className="btn" disabled={logging || loading} style={{ marginTop: 22 }}
@@ -128,7 +130,7 @@ export function MealIdea() {
           const r = await logIdea(foods);
           void refreshFood();
           if (r.error) { setLogErr(r.error); return; }
-          setIdea(null); setSeen([]);
+          setIdea(null);
           router.refresh();
         })}>
         {logging ? "Logging…" : "Log this meal"}
@@ -143,6 +145,15 @@ function Spark() {
       <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" />
     </svg>
   );
+}
+
+/** Dishes already shown on this phone, oldest first, so ideas stay new between visits. */
+const SEEN_KEY = "meal-idea-seen";
+function readSeen(): string[] {
+  try { const v = JSON.parse(localStorage.getItem(SEEN_KEY) ?? "[]"); return Array.isArray(v) ? v : []; } catch { return []; }
+}
+function writeSeen(titles: string[]) {
+  try { localStorage.setItem(SEEN_KEY, JSON.stringify(titles.slice(-40))); } catch {}
 }
 
 function Refresh({ spinning }: { spinning: boolean }) {

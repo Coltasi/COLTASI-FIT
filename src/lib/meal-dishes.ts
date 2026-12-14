@@ -1,0 +1,150 @@
+import { bestFirst, fitPlate, type Goal, type IdeaFood } from "@/lib/meal-idea";
+
+/**
+ * Meal ideas come from this list of real dishes, not from what's been logged or saved. No AI, so no cost per tap.
+ * Weights are as eaten (cooked). To add a dish: a title, then each part with its grams and any swaps.
+ */
+
+/** name, then kcal, protein, carbs, fat per 100 g as eaten. */
+const FOODS = {
+  chicken: ["Grilled chicken breast", 165, 31, 0, 3.6],
+  thigh: ["Roast chicken thigh, skinless", 180, 25, 0, 8.5],
+  turkey: ["Grilled turkey breast", 135, 30, 0, 1],
+  beef: ["Lean beef mince, browned", 175, 26, 0, 7.5],
+  steak: ["Seared sirloin steak", 190, 29, 0, 8],
+  pork: ["Grilled pork loin", 170, 29, 0, 6],
+  cod: ["Baked cod", 105, 23, 0, 0.9],
+  hake: ["Pan-fried hake", 115, 22, 0, 2.8],
+  salmon: ["Baked salmon", 206, 22, 0, 12.4],
+  tuna: ["Tinned tuna, drained", 116, 26, 0, 1],
+  prawns: ["Garlic prawns", 120, 23, 1, 2.5],
+  tofu: ["Crispy tofu", 170, 16, 4, 10],
+  eggs: ["Eggs", 143, 12.6, 0.7, 9.5],
+  whites: ["Egg whites", 52, 11, 0.7, 0.2],
+  rice: ["Cooked rice", 130, 2.7, 28, 0.3],
+  potatoes: ["Roast baby potatoes", 100, 2.2, 19, 2],
+  mash: ["Mashed potato", 95, 2, 16, 2.5],
+  sweetpot: ["Roast sweet potato", 105, 2, 22, 1],
+  pasta: ["Cooked pasta", 158, 5.8, 31, 0.9],
+  noodles: ["Cooked egg noodles", 138, 4.5, 25, 2],
+  couscous: ["Cooked couscous", 112, 3.8, 23, 0.2],
+  quinoa: ["Cooked quinoa", 120, 4.4, 21, 1.9],
+  lentils: ["Cooked lentils", 116, 9, 20, 0.4],
+  chickpeas: ["Cooked chickpeas", 164, 9, 27, 2.6],
+  beans: ["Cooked white beans", 125, 8, 22, 0.5],
+  blackbeans: ["Cooked black beans", 132, 9, 23, 0.5],
+  tortilla: ["Wholemeal tortilla", 300, 9, 49, 7],
+  pitta: ["Wholemeal pitta", 260, 10, 50, 2],
+  bread: ["Sourdough toast", 270, 9, 52, 2],
+  broccoli: ["Steamed broccoli", 35, 2.8, 7, 0.4],
+  greens: ["Green beans", 35, 1.8, 7, 0.2],
+  asparagus: ["Grilled asparagus", 30, 2.5, 4, 0.5],
+  spinach: ["Wilted spinach", 30, 3, 4, 0.5],
+  peppers: ["Roast peppers and courgette", 45, 1.3, 6, 1.5],
+  stirveg: ["Stir-fried vegetables", 55, 2.5, 7, 2],
+  salad: ["Green salad", 20, 1.3, 3, 0.2],
+  tomcuc: ["Tomato and cucumber salad", 20, 0.8, 4, 0.2],
+  slaw: ["Red cabbage slaw", 45, 1.4, 7, 1.2],
+  mushrooms: ["Sauteed mushrooms", 55, 3, 4, 3],
+  tomsauce: ["Tomato sauce", 50, 1.6, 8, 1.5],
+  passata: ["Spiced tomatoes", 35, 1.5, 6, 0.4],
+  curry: ["Light curry sauce", 90, 2, 8, 5.5],
+  teriyaki: ["Teriyaki sauce", 130, 3, 28, 0],
+  salsa: ["Salsa", 35, 1.5, 7, 0.2],
+  yogsauce: ["Yogurt garlic sauce", 75, 6, 5, 3.5],
+  pesto: ["Pesto", 450, 5, 7, 44],
+  oil: ["Olive oil", 884, 0, 0, 100],
+  feta: ["Feta", 265, 14, 4, 21],
+  parmesan: ["Parmesan", 400, 36, 3, 27],
+  avocado: ["Avocado", 160, 2, 9, 15],
+  hummus: ["Hummus", 250, 8, 14, 18],
+  yogurt: ["Greek yogurt, 0% fat", 59, 10, 3.6, 0.4],
+  cottage: ["Cottage cheese", 85, 12, 3.5, 2],
+  oats: ["Oats", 379, 13, 67, 6.5],
+  whey: ["Whey protein", 390, 78, 8, 6],
+  milk: ["Semi-skimmed milk", 47, 3.4, 4.8, 1.6],
+  berries: ["Mixed berries", 45, 1, 10, 0.3],
+  banana: ["Banana", 89, 1.1, 23, 0.3],
+  apple: ["Grated apple", 52, 0.3, 14, 0.2],
+  honey: ["Honey", 304, 0.3, 82, 0],
+  granola: ["Granola", 450, 10, 64, 17],
+  almonds: ["Toasted almonds", 600, 21, 20, 52],
+  pb: ["Peanut butter", 600, 25, 20, 50],
+  salmonsmoked: ["Smoked salmon", 170, 22, 0, 9],
+  ham: ["Lean cooked ham", 110, 19, 1, 3.5],
+} satisfies Record<string, [string, number, number, number, number]>;
+
+/** The word each food takes in a dish title. */
+const WORD: Partial<Record<keyof typeof FOODS, string>> = { chicken: "chicken", thigh: "chicken", turkey: "turkey", beef: "beef", steak: "steak", pork: "pork", cod: "cod", hake: "hake", salmon: "salmon", tuna: "tuna", prawns: "prawn", tofu: "tofu", yogurt: "yogurt", cottage: "cottage cheese", rice: "rice", potatoes: "potatoes", mash: "mash", sweetpot: "sweet potato", noodles: "noodles", couscous: "couscous", quinoa: "quinoa", beans: "white beans", chickpeas: "chickpea" };
+
+/** In a title, {0} and {1} are the first and second part, so it still reads right after a swap. */
+type Dish = [title: string, parts: [keyof typeof FOODS, number][][]];
+
+const LUNCH_DINNER: Dish[] = [
+  ["Greek {0} bowl", [[["chicken", 170], ["turkey", 170]], [["rice", 150], ["couscous", 150]], [["tomcuc", 150]], [["yogsauce", 60]]]],
+  ["{0} with tomato and {1}", [[["cod", 220], ["hake", 220]], [["beans", 150], ["potatoes", 220]], [["passata", 150]], [["oil", 8]]]],
+  ["{0} with {1} and asparagus", [[["salmon", 150]], [["potatoes", 220], ["sweetpot", 220]], [["asparagus", 150]]]],
+  ["{0} burrito bowl", [[["beef", 160], ["chicken", 160]], [["rice", 130], ["blackbeans", 150]], [["salsa", 80]], [["salad", 80]], [["avocado", 40]]]],
+  ["{0} garlic {1}", [[["prawns", 200], ["chicken", 200]], [["noodles", 180], ["rice", 180]], [["stirveg", 200]]]],
+  ["Teriyaki {0} {1} bowl", [[["salmon", 140], ["tofu", 180]], [["rice", 160], ["noodles", 160]], [["broccoli", 180]], [["teriyaki", 30]]]],
+  ["{0} fajita wraps", [[["chicken", 160], ["steak", 160]], [["tortilla", 110]], [["peppers", 180]], [["yogsauce", 50]]]],
+  ["{0} with {1} and green beans", [[["steak", 170], ["pork", 170]], [["mash", 220], ["potatoes", 220]], [["greens", 180]]]],
+  ["Beef bolognese", [[["beef", 160]], [["pasta", 180]], [["tomsauce", 180]], [["parmesan", 10]]]],
+  ["{0} and chickpea curry", [[["chicken", 160], ["prawns", 190]], [["rice", 130], ["chickpeas", 100]], [["curry", 150]], [["spinach", 100]]]],
+  ["{0} with sweet potato and slaw", [[["pork", 170], ["turkey", 170]], [["sweetpot", 220]], [["slaw", 150]]]],
+  ["{0} with lemony {1}", [[["hake", 200], ["cod", 200]], [["couscous", 170], ["quinoa", 170]], [["peppers", 200]], [["oil", 8]]]],
+  ["{0} and {1} salad", [[["tuna", 140]], [["beans", 180], ["chickpeas", 180]], [["tomcuc", 200]], [["oil", 10]]]],
+  ["{0} pesto pasta", [[["chicken", 150], ["prawns", 180]], [["pasta", 180]], [["greens", 120]], [["pesto", 15]]]],
+  ["Harissa chicken with couscous", [[["thigh", 170]], [["couscous", 170]], [["peppers", 200]], [["yogsauce", 50]]]],
+  ["{0} pitta with hummus", [[["turkey", 150], ["chicken", 150]], [["pitta", 90]], [["salad", 100]], [["hummus", 40]]]],
+  ["{0} and broccoli stir-fry", [[["steak", 160], ["tofu", 190]], [["noodles", 160], ["rice", 160]], [["broccoli", 200]], [["teriyaki", 30]]]],
+  ["Mushroom omelette and toast", [[["eggs", 120]], [["whites", 150]], [["mushrooms", 120]], [["bread", 80]], [["salad", 80]]]],
+  ["Spiced lentils with {0}", [[["chicken", 140], ["pork", 140]], [["lentils", 200]], [["passata", 120]], [["spinach", 100]]]],
+  ["{0} and tomato {1}", [[["prawns", 200], ["cod", 220]], [["rice", 170], ["quinoa", 170]], [["passata", 150]], [["peppers", 150]], [["oil", 8]]]],
+  ["{0} tacos with slaw", [[["cod", 200], ["prawns", 200]], [["tortilla", 100]], [["slaw", 150]], [["yogsauce", 50]], [["salsa", 60]]]],
+  ["{0} quinoa salad with feta", [[["chicken", 150], ["tuna", 130]], [["quinoa", 160]], [["tomcuc", 180]], [["feta", 30]]]],
+  ["Sticky tofu {1}", [[["tofu", 220]], [["noodles", 170], ["rice", 170]], [["stirveg", 220]], [["teriyaki", 30]]]],
+  ["{0} and tomato pasta", [[["tuna", 140], ["prawns", 180]], [["pasta", 190]], [["tomsauce", 180]]]],
+];
+
+const BREAKFAST: Dish[] = [
+  ["Berry protein oats", [[["oats", 60]], [["whey", 30]], [["milk", 150]], [["berries", 120]]]],
+  ["{0} berry bowl", [[["yogurt", 250], ["cottage", 250]], [["berries", 150]], [["granola", 35]], [["honey", 10]]]],
+  ["Smoked salmon scrambled eggs on toast", [[["eggs", 120]], [["salmonsmoked", 80]], [["bread", 80]]]],
+  ["Spinach and feta egg-white omelette", [[["whites", 200]], [["eggs", 60]], [["spinach", 100]], [["feta", 25]], [["bread", 70]]]],
+  ["Banana peanut butter protein pancakes", [[["oats", 50]], [["whites", 150]], [["banana", 100]], [["pb", 15]]]],
+  ["Cottage cheese avocado toast with eggs", [[["bread", 80]], [["cottage", 120]], [["avocado", 40]], [["eggs", 110]]]],
+  ["Overnight apple oats", [[["oats", 55]], [["yogurt", 180]], [["apple", 120]], [["almonds", 15]]]],
+  ["Ham and mushroom eggs", [[["eggs", 120]], [["ham", 80]], [["mushrooms", 120]], [["bread", 70]]]],
+  ["Banana peanut butter shake", [[["whey", 35]], [["milk", 300]], [["banana", 120]], [["pb", 12]]]],
+  ["Baked eggs in spiced tomatoes", [[["eggs", 170]], [["passata", 200]], [["bread", 80], ["pitta", 80]], [["feta", 20]]]],
+];
+
+function toFood(key: keyof typeof FOODS, amount: number): IdeaFood {
+  const [name, kcal, protein_g, carbs_g, fat_g] = FOODS[key];
+  return { name, short: WORD[key] ?? key, amount, unit: "g", savedId: null, per: { kcal, protein_g, carbs_g, fat_g, base: 100 } };
+}
+
+/**
+ * One dish that fits what's left today and hasn't been shown lately. `seen` is oldest first.
+ * Picks at random among the better fits; once they've all been shown, the one shown longest ago comes back.
+ */
+export function pickDish(breakfast: boolean, goal: Goal, seen: string[], random: () => number = Math.random) {
+  const ranked = (breakfast ? BREAKFAST : LUNCH_DINNER)
+    .map(([title, parts]) => {
+      const options = parts.map((opts) => opts.map(([k, g]) => toFood(k, g)));
+      // Serve the dish as named; only reach for a swap when that can't stay within the day's limits.
+      const cost = fitPlate(options.map((o) => o[0]), goal).cost;
+      return cost < 1000 ? { title, parts: options, cost } : { title, ...bestFirst(options, goal) };
+    })
+    .sort((a, b) => a.cost - b.cost);
+  // A cost of 1000 or more means it goes past a limit for the day.
+  const within = ranked.filter((d) => d.cost < 1000);
+  const fits = within.length ? within : ranked.slice(0, 5);
+  const last = (title: string) => seen.lastIndexOf(title);
+  const better = fits.slice(0, Math.max(10, Math.ceil(fits.length * 0.6)));
+  let pool = better.filter((d) => last(d.title) < 0);
+  if (!pool.length) pool = fits.filter((d) => last(d.title) < 0);
+  if (!pool.length) pool = [[...fits].sort((a, b) => last(a.title) - last(b.title))[0]];
+  return pool[Math.floor(random() * pool.length)];
+}
