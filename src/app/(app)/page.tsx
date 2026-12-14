@@ -192,7 +192,7 @@ export default async function OverviewPage() {
           <IconChevron className="chev" />
         </Link>
       ) : (
-        <section className="feature workout" aria-label="Today's workout" style={{ gap: 12, padding: "14px 14px 16px 18px", borderRadius: 18 }}>
+        <section className="feature workout" aria-label="Today's workout" style={{ gap: 12, padding: "14px 14px 16px 18px", borderRadius: 18, borderLeft: "6px solid var(--navy-fill)" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <span style={{ flex: 1, minWidth: 0 }}>
               <span className="eyebrow" style={{ display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{sessionLabel}</span>
