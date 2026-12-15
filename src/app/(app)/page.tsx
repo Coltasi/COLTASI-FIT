@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { PageHeader } from "@/components/ui";
+import { AskBox } from "./coach/ask-box";
 import { TodayLog } from "./today-log";
 import { StoicCard } from "./stoic-card";
 import { stoicFor } from "@/lib/stoic";
@@ -234,6 +235,7 @@ export default async function OverviewPage() {
           </Link>
         ))}
       </div>
+      <AskBox />
     </main>
   );
 }
