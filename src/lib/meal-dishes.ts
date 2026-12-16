@@ -16,7 +16,6 @@ const FOODS = {
   cod: ["Baked cod", 105, 23, 0, 0.9],
   hake: ["Pan-fried hake", 115, 22, 0, 2.8],
   salmon: ["Baked salmon", 206, 22, 0, 12.4],
-  tuna: ["Tinned tuna, drained", 116, 26, 0, 1],
   prawns: ["Garlic prawns", 120, 23, 1, 2.5],
   tofu: ["Crispy tofu", 170, 16, 4, 10],
   eggs: ["Eggs", 143, 12.6, 0.7, 9.5],
@@ -118,7 +117,7 @@ const FOODS = {
 } satisfies Record<string, [string, number, number, number, number]>;
 
 /** The word each food takes in a dish title. */
-const WORD: Partial<Record<keyof typeof FOODS, string>> = { chicken: "chicken", thigh: "chicken", turkey: "turkey", beef: "beef", steak: "steak", pork: "pork", cod: "cod", hake: "hake", salmon: "salmon", tuna: "tuna", prawns: "prawn", lamb: "lamb", duck: "duck", seabass: "sea bass", monkfish: "monkfish", swordfish: "swordfish", ham: "ham", tofu: "tofu", yogurt: "yogurt", cottage: "cottage cheese", rice: "rice", potatoes: "potatoes", mash: "mash", sweetpot: "sweet potato", noodles: "noodles", couscous: "couscous", quinoa: "quinoa", beans: "white beans", chickpeas: "chickpea" };
+const WORD: Partial<Record<keyof typeof FOODS, string>> = { chicken: "chicken", thigh: "chicken", turkey: "turkey", beef: "beef", steak: "steak", pork: "pork", cod: "cod", hake: "hake", salmon: "salmon", prawns: "prawn", lamb: "lamb", duck: "duck", seabass: "sea bass", monkfish: "monkfish", swordfish: "swordfish", ham: "ham", tofu: "tofu", yogurt: "yogurt", cottage: "cottage cheese", rice: "rice", potatoes: "potatoes", mash: "mash", sweetpot: "sweet potato", noodles: "noodles", couscous: "couscous", quinoa: "quinoa", beans: "white beans", chickpeas: "chickpea" };
 
 /** In a title, {0} and {1} are the first and second part, so it still reads right after a swap. */
 type Dish = [title: string, parts: [keyof typeof FOODS, number][][]];
@@ -136,7 +135,7 @@ const LUNCH_DINNER: Dish[] = [
   ["{0} and chickpea curry", [[["chicken", 160], ["prawns", 190]], [["rice", 130], ["chickpeas", 100]], [["curry", 150]], [["spinach", 100]]]],
   ["{0} with sweet potato and slaw", [[["pork", 170], ["turkey", 170]], [["sweetpot", 220]], [["slaw", 150]]]],
   ["{0} with lemony {1}", [[["hake", 200], ["cod", 200]], [["couscous", 170], ["quinoa", 170]], [["peppers", 200]], [["oil", 8]]]],
-  ["{0} and {1} salad", [[["tuna", 140]], [["beans", 180], ["chickpeas", 180]], [["tomcuc", 200]], [["oil", 10]]]],
+  ["{0} and {1} salad", [[["chicken", 150], ["turkey", 150]], [["beans", 180], ["chickpeas", 180]], [["tomcuc", 200]], [["oil", 10]]]],
   ["{0} pesto pasta", [[["chicken", 150], ["prawns", 180]], [["pasta", 180]], [["greens", 120]], [["pesto", 15]]]],
   ["Harissa chicken with couscous", [[["thigh", 170]], [["couscous", 170]], [["peppers", 200]], [["yogsauce", 50]]]],
   ["{0} pitta with hummus", [[["turkey", 150], ["chicken", 150]], [["pitta", 90]], [["salad", 100]], [["hummus", 40]]]],
@@ -145,9 +144,9 @@ const LUNCH_DINNER: Dish[] = [
   ["Spiced lentils with {0}", [[["chicken", 140], ["pork", 140]], [["lentils", 200]], [["passata", 120]], [["spinach", 100]]]],
   ["{0} and tomato {1}", [[["prawns", 200], ["cod", 220]], [["rice", 170], ["quinoa", 170]], [["passata", 150]], [["peppers", 150]], [["oil", 8]]]],
   ["{0} tacos with slaw", [[["cod", 200], ["prawns", 200]], [["tortilla", 100]], [["slaw", 150]], [["yogsauce", 50]], [["salsa", 60]]]],
-  ["{0} quinoa salad with feta", [[["chicken", 150], ["tuna", 130]], [["quinoa", 160]], [["tomcuc", 180]], [["feta", 30]]]],
+  ["{0} quinoa salad with feta", [[["chicken", 150], ["turkey", 150]], [["quinoa", 160]], [["tomcuc", 180]], [["feta", 30]]]],
   ["Sticky tofu {1}", [[["tofu", 220]], [["noodles", 170], ["rice", 170]], [["stirveg", 220]], [["teriyaki", 30]]]],
-  ["{0} and tomato pasta", [[["tuna", 140], ["prawns", 180]], [["pasta", 190]], [["tomsauce", 180]]]],
+  ["{0} and tomato pasta", [[["prawns", 180], ["chicken", 150]], [["pasta", 190]], [["tomsauce", 180]]]],
   ["{0} bibimbap", [[["beef", 150], ["tofu", 180]], [["rice", 150]], [["stirveg", 150]], [["kimchi", 80]], [["gochujang", 20]]]],
   ["Thai green curry with {0}", [[["chicken", 160], ["prawns", 200]], [["rice", 140]], [["greencurry", 150]], [["greens", 150]]]],
   ["{0} satay noodles", [[["chicken", 160], ["tofu", 200]], [["ricenoodles", 180]], [["stirveg", 180]], [["peanut", 30]]]],
@@ -156,7 +155,7 @@ const LUNCH_DINNER: Dish[] = [
   ["Soy ginger {0} with edamame rice", [[["seabass", 170], ["hake", 170]], [["rice", 140]], [["edamame", 80]], [["pakchoi", 150]], [["soy", 30]]]],
   ["{0} tikka masala with naan", [[["chicken", 170], ["prawns", 200]], [["naan", 80], ["rice", 140]], [["tikka", 130]], [["cucumber", 100]]]],
   ["Gochujang {0} with smashed cucumber", [[["thigh", 170], ["pork", 170]], [["rice", 160]], [["cucumber", 200]], [["gochujang", 30]]]],
-  ["{0} poke bowl", [[["tuna", 130], ["salmon", 130]], [["rice", 150]], [["edamame", 80]], [["mango", 80]], [["soy", 25]]]],
+  ["{0} poke bowl", [[["salmon", 130], ["tofu", 150]], [["rice", 150]], [["edamame", 80]], [["mango", 80]], [["soy", 25]]]],
   ["{0} pho-style noodle soup", [[["steak", 150], ["chicken", 150]], [["ricenoodles", 180]], [["pakchoi", 180]], [["soy", 20]]]],
   ["{0} paella", [[["prawns", 150], ["chicken", 150]], [["rice", 180]], [["mussels", 100]], [["passata", 100]], [["peppers", 100]], [["oil", 8]]]],
   ["Grilled {0} with romesco and potatoes", [[["swordfish", 160], ["monkfish", 220]], [["potatoes", 220]], [["asparagus", 150]], [["romesco", 30]]]],
@@ -216,7 +215,7 @@ function toFood(key: keyof typeof FOODS, amount: number): IdeaFood {
 const FAMILY: Partial<Record<keyof typeof FOODS, string>> = {
   chicken: "poultry", thigh: "poultry", turkey: "poultry", duck: "poultry", beef: "red", steak: "red", lamb: "red", pork: "pork", ham: "pork",
   cod: "white fish", hake: "white fish", seabass: "white fish", monkfish: "white fish", salmon: "oily fish", salmonsmoked: "oily fish",
-  tuna: "oily fish", swordfish: "oily fish", prawns: "shellfish", squid: "shellfish", mussels: "shellfish",
+  swordfish: "oily fish", prawns: "shellfish", squid: "shellfish", mussels: "shellfish",
 };
 const familyOf = (title: string) => {
   const main = [...LUNCH_DINNER, ...BREAKFAST].find((d) => d[0] === title)?.[1][0][0][0];
