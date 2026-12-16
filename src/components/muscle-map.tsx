@@ -2,7 +2,7 @@
 
 import { useId, useMemo, useState } from "react";
 import { ART, VIEWBOX, type ArtItem } from "@/lib/muscle-art";
-import { TAGS, isTracked, missed, nameOf, shadeOf, tally, type LiftSets, type Tagged } from "@/lib/muscle-map";
+import { tagFor, isTracked, missed, nameOf, shadeOf, tally, type LiftSets, type Tagged } from "@/lib/muscle-map";
 
 /** Light to dark. Same hexes in light and dark mode so the map reads the same either way. */
 const RAMP = ["#f2c7a5", "#e8935a", "#d0612f", "#963a1c"];
@@ -56,7 +56,7 @@ export function MuscleMap({ lifts, mode = "session" }: { lifts: LiftSets[]; mode
     });
   };
 
-  const detail = sel ? lifts.filter((l) => { const t = TAGS[l.name]; return t && (t.p.includes(sel) || t.s.includes(sel)); }) : [];
+  const detail = sel ? lifts.filter((l) => { const t = tagFor(l.name); return t && (t.p.includes(sel) || t.s.includes(sel)); }) : [];
 
   return (
     <div className="mm">
@@ -98,7 +98,7 @@ export function MuscleMap({ lifts, mode = "session" }: { lifts: LiftSets[]; mode
                 {detail.map((l, i) => (
                   <li key={i} style={{ display: "flex", justifyContent: "space-between", gap: 12, fontSize: 14 }}>
                     <b style={{ fontWeight: 600 }}>{l.name}</b>
-                    <span style={{ color: "var(--on-navy-muted)", whiteSpace: "nowrap" }}>{TAGS[l.name].p.includes(sel) ? "Primary" : "Secondary"}, {r1(l.sets)}</span>
+                    <span style={{ color: "var(--on-navy-muted)", whiteSpace: "nowrap" }}>{(tagFor(l.name)?.p ?? []).includes(sel) ? "Primary" : "Secondary"}, {r1(l.sets)}</span>
                   </li>
                 ))}
               </ul>

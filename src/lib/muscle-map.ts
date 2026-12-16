@@ -134,6 +134,48 @@ export const TAGS: Record<string, Tag> = {
 export const finisherLifts = (moves: { name: string; sets?: number }[]): LiftSets[] =>
   moves.map((m) => ({ name: m.name, sets: m.sets ?? 3 }));
 
+/**
+ * Fallback for any exercise without an explicit tag: reads the name. First matching rule wins.
+ * Explicit TAGS always take priority, so a wrong guess is fixed by adding a line there.
+ */
+const RULES: [RegExp, Tag][] = [
+  [/leg curl|hamstring curl|nordic/, t("ham_med ham_lat", "gas_med gas_lat")],
+  [/hip thrust|glute bridge|bridge|kickback|abduct/, t("glute_max", "glute_med ham_med ham_lat")],
+  [/deadlift|rdl|good ?morning|hyperext|back extension/, t("glute_max ham_med ham_lat erectors", "adductors ql forearm_f traps_m")],
+  [/calf|calves/, t("gas_med gas_lat soleus")],
+  [/leg extension/, t("vl vm rf")],
+  [/squat|leg press|lunge|step.?up|hack/, t("vl vm rf glute_max", "adductors erectors ham_med ham_lat")],
+  [/adductor/, t("adductors")],
+  [/hammer curl|reverse curl|zottman/, t("brach forearm_f forearm_e", "bi_long bi_short")],
+  [/preacher|spider|concentration/, t("bi_short bi_long", "brach forearm_f")],
+  [/curl/, t("bi_long bi_short", "brach forearm_f")],
+  [/skull|pushdown|push-down|kickback|tricep|triceps|overhead extension|jm press|close.?grip/, t("tri_long tri_lat tri_med", "uchest")],
+  [/dip/, t("lchest tri_lat tri_med", "fdelt")],
+  [/lateral raise|side raise|upright row/, t("sdelt", "traps_u fdelt")],
+  [/rear delt|reverse fly|face pull|band pull.?apart/, t("rdelt traps_m", "traps_l sdelt")],
+  [/front raise|halo/, t("fdelt", "sdelt uchest traps_u")],
+  [/shrug/, t("traps_u", "traps_m forearm_f")],
+  [/incline.*(press|fly)/, t("uchest fdelt", "lchest tri_lat tri_med")],
+  [/decline.*press/, t("lchest", "tri_lat tri_med fdelt")],
+  [/shoulder press|overhead press|military|strict press|arnold|push press|landmine press/, t("fdelt sdelt", "tri_lat tri_med traps_u uchest uabs")],
+  [/bench|chest press|push.?up|floor press|fly|flye|pec/, t("lchest uchest", "fdelt tri_lat tri_med")],
+  [/pull.?up|chin.?up|pulldown|pull-down|lat /, t("lats_u lats_m lats_l", "bi_long bi_short brach rdelt traps_l forearm_f")],
+  [/row/, t("lats_m traps_m rdelt", "bi_long bi_short brach lats_u traps_l erectors forearm_f")],
+  [/pullover/, t("lats_u lats_m", "uchest tri_long")],
+  [/hang|grip|farmer|carry/, t("forearm_f forearm_e", "traps_u lats_u")],
+  [/oblique|wood ?chop|russian twist|side bend|pallof/, t("obl", "uabs serratus")],
+  [/crunch|sit.?up|plank|dead bug|leg raise|knee raise|ab wheel|rollout|hollow|v.?up|toe touch|\bab\b|\babs\b/, t("uabs labs", "serratus hipflex")],
+  [/swing|clean|snatch/, t("glute_max ham_med ham_lat", "erectors fdelt traps_u forearm_f uabs")],
+];
+
+/** Explicit tag if there is one, else a guess from the name, else null. */
+export function tagFor(name: string): Tag | null {
+  if (TAGS[name]) return TAGS[name];
+  const n = name.toLowerCase();
+  for (const [re, tag] of RULES) if (re.test(n)) return tag;
+  return null;
+}
+
 /** Secondary work counts as half a set. */
 export const SECONDARY_WEIGHT = 0.5;
 
@@ -145,7 +187,7 @@ export function tally(lifts: LiftSets[]): Tally {
   const score: Partial<Record<Tagged, number>> = {};
   const unmapped: string[] = [];
   for (const l of lifts) {
-    const tag = TAGS[l.name];
+    const tag = tagFor(l.name);
     if (!tag) { if (!unmapped.includes(l.name)) unmapped.push(l.name); continue; }
     for (const r of tag.p) score[r] = (score[r] ?? 0) + l.sets;
     for (const r of tag.s) score[r] = (score[r] ?? 0) + l.sets * SECONDARY_WEIGHT;

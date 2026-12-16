@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { GUIDES } from "@/lib/exercise-guides";
 import { ART } from "@/lib/muscle-art";
 import { AB_POOL, DEFAULT_AB_MOVES } from "@/lib/finisher";
-import { AREA_OF, DRAWN, DEEP_NAMES, NOT_TRACKED, REGION_NAMES, finisherLifts, TAGS, missed, shadeOf, tally } from "@/lib/muscle-map";
+import { AREA_OF, DRAWN, DEEP_NAMES, NOT_TRACKED, REGION_NAMES, tagFor, finisherLifts, TAGS, missed, shadeOf, tally } from "@/lib/muscle-map";
 
 describe("muscle map tags", () => {
   it("tags every lift in the exercise library", () => {
@@ -54,6 +54,15 @@ describe("tally", () => {
 
   it("tags the program lifts that are not in the guide library", () => {
     for (const n of ["Barbell Strict Press", "Bayesian Curl", "Smith Machine Front Squat", "Seated Hamstring Curl", "Dead Hang", "Negative Pull-Ups", "Australian Pull-Ups", "Cable Oblique Extensions"]) expect(TAGS[n], n).toBeDefined();
+  });
+
+  it("guesses muscles from the name for lifts with no explicit tag", () => {
+    expect(tagFor("Hypothetical Cable Curl")?.p).toContain("bi_long");
+    expect(tagFor("Machine Hack Squat")?.p).toContain("vl");
+    expect(tagFor("Chest Supported T-Bar Row")?.p).toContain("lats_m");
+    expect(tagFor("Standing Calf Raise")?.p).toContain("soleus");
+    expect(tagFor("Totally Unknown Move")).toBeNull();
+    expect(tagFor("Dead Hang")).toBe(TAGS["Dead Hang"]);
   });
 
   it("tags every ab finisher move", () => {
