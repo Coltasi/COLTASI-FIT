@@ -1,0 +1,53 @@
+import { describe, expect, it } from "vitest";
+import { GUIDES } from "@/lib/exercise-guides";
+import { ART } from "@/lib/muscle-art";
+import { DRAWN, DEEP_NAMES, REGION_NAMES, TAGS, missed, shadeOf, tally } from "@/lib/muscle-map";
+
+describe("muscle map tags", () => {
+  it("tags every lift in the exercise library", () => {
+    const untagged = Object.keys(GUIDES).filter((n) => !TAGS[n]);
+    expect(untagged).toEqual([]);
+  });
+
+  it("only uses known regions, with at least one primary per lift", () => {
+    const known = new Set<string>([...Object.keys(REGION_NAMES), ...Object.keys(DEEP_NAMES)]);
+    for (const [name, t] of Object.entries(TAGS)) {
+      expect(t.p.length, name).toBeGreaterThan(0);
+      for (const r of [...t.p, ...t.s]) expect(known.has(r), `${name}: ${r}`).toBe(true);
+      expect(t.s.filter((r) => t.p.includes(r)), `${name} lists a region as both`).toEqual([]);
+    }
+  });
+
+  it("has artwork for every drawn region, front or back", () => {
+    const drawn = new Set(ART.map((a) => a.key));
+    const nowhere = DRAWN.filter((r) => !drawn.has(r));
+    expect(nowhere).toEqual([]);
+  });
+});
+
+describe("tally", () => {
+  it("counts a primary set as 1 and a secondary set as half", () => {
+    const { score } = tally([{ name: "Bench Press", sets: 4 }]);
+    expect(score.lchest).toBe(4);
+    expect(score.fdelt).toBe(2);
+  });
+
+  it("adds across lifts and reports lifts it has no tags for", () => {
+    const { score, unmapped } = tally([{ name: "Bench Press", sets: 3 }, { name: "Flat Dumbbell Press", sets: 3 }, { name: "My Made Up Lift", sets: 2 }]);
+    expect(score.lchest).toBe(6);
+    expect(unmapped).toEqual(["My Made Up Lift"]);
+  });
+
+  it("lists drawn regions with no work as missed", () => {
+    const { score } = tally([{ name: "Lateral Raises", sets: 4 }]);
+    const m = missed(score);
+    expect(m).not.toContain("sdelt");
+    expect(m).toContain("tib");
+  });
+
+  it("shades relative to the busiest region", () => {
+    expect(shadeOf(10, 10)).toBe(3);
+    expect(shadeOf(5, 10)).toBe(1);
+    expect(shadeOf(1, 10)).toBe(0);
+  });
+});

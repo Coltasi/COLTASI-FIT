@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { PageHeader } from "@/components/ui";
+import { PageHeader, Section } from "@/components/ui";
+import { MuscleMap } from "@/components/muscle-map";
 import { liftChange } from "@/components/coach-plan";
 import type { LiftSignal } from "@/lib/coach-signals";
 import { getContext, getFinishers, getLastTimes, getProgram, getWeekState } from "@/lib/data";
@@ -144,6 +145,14 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
       ) : (
         <p className="cap">No program found.</p>
       )}
+
+      {day ? (
+        <Section title="Muscles in this workout">
+          <div className="card" style={{ padding: "14px 14px 16px" }}>
+            <MuscleMap lifts={day.exercises.map((e) => ({ name: e.name, sets: e.target_sets }))} />
+          </div>
+        </Section>
+      ) : null}
 
     </main>
   );

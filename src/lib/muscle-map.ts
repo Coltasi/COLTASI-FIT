@@ -1,0 +1,143 @@
+/**
+ * Which muscle regions each lift works, for the muscle map. Tags are keyed by exercises.name and
+ * name a primary list and a secondary list. Regions follow the map artwork (see muscle-art.ts), so
+ * heads that can be seen on the surface (triceps, biceps, delts, quads) are separate.
+ */
+export const REGION_NAMES = {
+  fdelt: "Front delt", sdelt: "Side delt", rdelt: "Rear delt",
+  uchest: "Upper chest", lchest: "Lower chest",
+  bi_long: "Biceps, long head", bi_short: "Biceps, short head", brach: "Brachialis",
+  tri_long: "Triceps, long head", tri_lat: "Triceps, lateral head", tri_med: "Triceps, medial head",
+  forearm_f: "Forearm flexors", forearm_e: "Forearm extensors",
+  uabs: "Upper abs", labs: "Lower abs", obl: "Obliques", serratus: "Serratus", hipflex: "Hip flexors",
+  rf: "Quads, rectus femoris", vl: "Quads, outer", vm: "Quads, inner",
+  adductors: "Inner thigh", tib: "Shins",
+  traps_u: "Upper traps", traps_m: "Mid traps", traps_l: "Lower traps",
+  lats_u: "Lats, upper", lats_m: "Lats, mid", lats_l: "Lats, lower",
+  erectors: "Lower back, erectors", ql: "Lower back, QL",
+  glute_max: "Glute max", glute_med: "Glute med",
+  ham_med: "Hamstrings, inner", ham_lat: "Hamstrings, outer",
+  gas_med: "Calf, inner head", gas_lat: "Calf, outer head", soleus: "Soleus",
+} as const;
+
+export type Region = keyof typeof REGION_NAMES;
+
+/** Deep muscles that sit under others: counted and listed, but they have no surface area to draw. */
+export const DEEP_NAMES = { brach: "Brachialis", tri_med: "Triceps, medial head" } as const;
+export type DeepRegion = keyof typeof DEEP_NAMES;
+export type Tagged = Region | DeepRegion;
+
+export const nameOf = (k: string): string => (REGION_NAMES as Record<string, string>)[k] ?? (DEEP_NAMES as Record<string, string>)[k] ?? k;
+export const isDeep = (k: string): k is DeepRegion => k in DEEP_NAMES;
+
+/** Regions that can be drawn: every named region except the deep ones. */
+export const DRAWN = (Object.keys(REGION_NAMES) as Tagged[]).filter((k) => !isDeep(k));
+
+type Tag = { p: Tagged[]; s: Tagged[] };
+const t = (p: string, s = ""): Tag => ({ p: p.split(" ").filter(Boolean) as Tagged[], s: s.split(" ").filter(Boolean) as Tagged[] });
+
+const FRONT_SQUAT = t("vl vm rf glute_max", "erectors adductors uabs");
+const PRESS = t("fdelt sdelt tri_lat tri_med", "uchest traps_u tri_long serratus");
+const CURL = t("bi_short bi_long", "brach forearm_f");
+const PUSHUP = t("lchest uchest tri_lat", "fdelt tri_med serratus uabs");
+const CALF = t("gas_med gas_lat", "soleus");
+const HIP_THRUST = t("glute_max", "ham_med ham_lat glute_med adductors");
+
+export const TAGS: Record<string, Tag> = {
+  "Bench Press": t("lchest uchest tri_lat tri_med", "fdelt tri_long serratus"),
+  "Chest-Supported Row": t("lats_u lats_m traps_m", "rdelt bi_long bi_short traps_l"),
+  "Standing Overhead Press": PRESS,
+  "Seated Overhead Press": PRESS,
+  "Lat Pulldown": t("lats_m lats_l", "lats_u bi_short brach forearm_f"),
+  "High to Low Cable Flies": t("lchest", "fdelt"),
+  "Lying Face Pulls / Skull Crushers": t("rdelt tri_long", "traps_m tri_lat tri_med"),
+  "Front Squat": FRONT_SQUAT,
+  "Kettlebell Front Squat": FRONT_SQUAT,
+  "Clean Front Squat": t("vl vm rf glute_max", "erectors traps_u uabs fdelt"),
+  "Deadlift": t("glute_max ham_med ham_lat erectors", "lats_m traps_u traps_m forearm_f ql glute_med vl vm"),
+  "Barbell Hip Thrust": HIP_THRUST,
+  "Hip Thrust Machine": HIP_THRUST,
+  "Single Leg Weighted Calf Raise": CALF,
+  "Leg Press Calf Raise": CALF,
+  "Smith Machine Calf Raises": CALF,
+  "Seated Weighted Calf Raise": t("soleus", "gas_med gas_lat"),
+  "RDL": t("ham_med ham_lat glute_max", "erectors forearm_f glute_med ql"),
+  "Single-Leg Kettlebell RDL": t("ham_med ham_lat glute_max", "erectors glute_med uabs"),
+  "45-Degree Hip Hinge": t("glute_max ham_med ham_lat", "erectors"),
+  "Incline Dumbbell Press": t("uchest fdelt", "lchest tri_lat tri_med"),
+  "Flat Dumbbell Press": t("lchest uchest tri_lat", "fdelt tri_med tri_long"),
+  "Lateral Raises": t("sdelt", "traps_u fdelt"),
+  "Banded Push-Ups": PUSHUP,
+  "Push-Ups": PUSHUP,
+  "Overhead Rope Extensions": t("tri_long tri_med", "tri_lat"),
+  "Bar Triceps Pushdowns": t("tri_lat tri_med", "tri_long"),
+  "Skull Crushers": t("tri_long tri_med", "tri_lat"),
+  "Triceps Dips": t("lchest tri_lat tri_med tri_long", "fdelt uchest"),
+  "Weighted Pull-Ups": t("lats_u lats_m lats_l", "bi_long bi_short brach traps_l forearm_f rdelt"),
+  "Seated Row": t("lats_u lats_m traps_m", "rdelt bi_short brach traps_l erectors"),
+  "Reverse Pec Deck": t("rdelt", "traps_m lats_u"),
+  "Kneeling Face Pulls": t("rdelt traps_m", "traps_l sdelt"),
+  "Incline Dumbbell Curls": t("bi_long", "bi_short brach forearm_f"),
+  "Hammer Curls": t("brach forearm_f", "bi_long bi_short"),
+  "Scapular Pull-Ups": t("traps_l lats_l", "lats_m forearm_f"),
+  "Kettlebell Curl": CURL,
+  "Hanging Bicep Curls": CURL,
+  "Standing Iso Dumbbell Curls": CURL,
+  "Back Squat": t("vl vm rf glute_max", "adductors erectors glute_med"),
+  "Bulgarian Split Squat": t("vl vm glute_max", "rf glute_med adductors ham_med ham_lat"),
+  "Single-Leg Lunge": t("vl vm glute_max", "rf ham_med ham_lat glute_med adductors"),
+  "Single-Leg Press": t("vl vm rf glute_max", "adductors"),
+  "Glute Ham Raise": t("ham_med ham_lat", "glute_max gas_med gas_lat erectors"),
+  "Hamstring Machine Curl": t("ham_med ham_lat", "gas_med gas_lat"),
+  "Goblet Squat": t("vl vm rf glute_max", "uabs adductors"),
+  "Bosu Ski Jumps": t("vl vm glute_max gas_med gas_lat", "glute_med uabs"),
+  "Bosu Single Leg Squat": t("vl vm glute_max", "glute_med ham_med ham_lat uabs"),
+  "Kettlebell Swing": t("glute_max ham_med ham_lat", "erectors uabs fdelt forearm_f traps_u"),
+  "Farmer Carry": t("forearm_f forearm_e traps_u", "uabs obl glute_med gas_med gas_lat"),
+  "Suitcase Carry": t("obl forearm_f", "traps_u glute_med erectors"),
+  "Single-Arm Kettlebell Row": t("lats_u lats_m traps_m", "rdelt bi_short brach obl"),
+  "Turkish Get-Up": t("fdelt obl uabs", "glute_max tri_lat serratus hipflex glute_med"),
+  "Kettlebell Clean and Press": t("fdelt sdelt glute_max", "traps_u tri_lat uabs ham_med ham_lat forearm_f"),
+  "Kettlebell Floor Press": t("lchest uchest tri_lat", "fdelt tri_med"),
+  "Half-Kneeling Kettlebell Press": t("fdelt sdelt", "tri_lat tri_med obl glute_med uabs"),
+  "Single-Arm Iso DB Press": t("lchest uchest", "tri_lat fdelt obl"),
+  "Zanetti Press": t("fdelt sdelt tri_lat", "traps_u tri_med uchest uabs"),
+  "Chest Flies": t("uchest lchest", "fdelt"),
+  "Plank": t("uabs labs", "fdelt serratus glute_max"),
+  "Kettlebell Halo": t("fdelt sdelt", "traps_u uabs rdelt"),
+  "Round the World": t("fdelt sdelt", "uabs traps_u"),
+  "Kettlebell Overhead March": t("fdelt uabs obl", "hipflex traps_u"),
+  "Kettlebell Dead Bug": t("uabs labs", "hipflex obl"),
+  "Kneeling Woodchopper": t("obl uabs", "fdelt serratus"),
+  "Crow Pose": t("uabs fdelt", "tri_lat forearm_f hipflex"),
+};
+
+/** Secondary work counts as half a set. */
+export const SECONDARY_WEIGHT = 0.5;
+
+export type LiftSets = { name: string; sets: number };
+export type Tally = { score: Partial<Record<Tagged, number>>; unmapped: string[] };
+
+/** Effective sets per region: a primary set counts 1, a secondary set counts half. */
+export function tally(lifts: LiftSets[]): Tally {
+  const score: Partial<Record<Tagged, number>> = {};
+  const unmapped: string[] = [];
+  for (const l of lifts) {
+    const tag = TAGS[l.name];
+    if (!tag) { if (!unmapped.includes(l.name)) unmapped.push(l.name); continue; }
+    for (const r of tag.p) score[r] = (score[r] ?? 0) + l.sets;
+    for (const r of tag.s) score[r] = (score[r] ?? 0) + l.sets * SECONDARY_WEIGHT;
+  }
+  return { score, unmapped };
+}
+
+/** Shade 0 (lightest) to 3 (darkest) for one region, relative to the busiest region in the session. */
+export function shadeOf(value: number, max: number): 0 | 1 | 2 | 3 {
+  const r = max > 0 ? value / max : 0;
+  return r > 0.75 ? 3 : r > 0.5 ? 2 : r > 0.25 ? 1 : 0;
+}
+
+/** Drawn regions with no work, and deep muscles with none, for the "Not hit" line. */
+export function missed(score: Tally["score"]): Region[] {
+  return DRAWN.filter((k) => !score[k]) as Region[];
+}
