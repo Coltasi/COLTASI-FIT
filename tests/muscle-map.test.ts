@@ -52,6 +52,10 @@ describe("tally", () => {
     expect(m).toContain("uabs");
   });
 
+  it("tags the program lifts that are not in the guide library", () => {
+    for (const n of ["Barbell Strict Press", "Bayesian Curl", "Smith Machine Front Squat", "Seated Hamstring Curl", "Dead Hang", "Negative Pull-Ups", "Australian Pull-Ups", "Cable Oblique Extensions"]) expect(TAGS[n], n).toBeDefined();
+  });
+
   it("tags every ab finisher move", () => {
     for (const m of [...DEFAULT_AB_MOVES, ...AB_POOL]) expect(TAGS[m.name], m.name).toBeDefined();
   });

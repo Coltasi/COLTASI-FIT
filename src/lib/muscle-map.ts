@@ -110,6 +110,15 @@ export const TAGS: Record<string, Tag> = {
   "Kettlebell Dead Bug": t("uabs labs", "hipflex obl"),
   "Kneeling Woodchopper": t("obl uabs", "fdelt serratus"),
   "Crow Pose": t("uabs fdelt", "tri_lat forearm_f hipflex"),
+  // Lifts in the real program that are not in the guide library.
+  "Barbell Strict Press": t("fdelt sdelt", "tri_lat tri_med traps_u uchest uabs"),
+  "Bayesian Curl": t("bi_long bi_short", "brach forearm_f"),
+  "Smith Machine Front Squat": t("vl vm rf", "glute_max adductors erectors uabs"),
+  "Seated Hamstring Curl": t("ham_med ham_lat", "gas_med gas_lat"),
+  "Dead Hang": t("forearm_f lats_u", "lats_m serratus forearm_e"),
+  "Negative Pull-Ups": t("lats_u lats_m", "bi_long bi_short brach forearm_f traps_l rdelt"),
+  "Australian Pull-Ups": t("lats_m traps_m rdelt", "bi_short bi_long brach traps_l lats_u forearm_f"),
+  "Cable Oblique Extensions": t("obl", "uabs"),
   // Ab finisher moves (src/lib/finisher.ts). They are not in the lift library, so they are tagged by name here.
   "KB Wood Choppers": t("obl uabs", "fdelt serratus"),
   "Single KB Farmer Carry": t("obl forearm_f", "traps_u glute_med ql erectors"),
