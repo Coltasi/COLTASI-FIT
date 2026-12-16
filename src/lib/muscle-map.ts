@@ -110,7 +110,20 @@ export const TAGS: Record<string, Tag> = {
   "Kettlebell Dead Bug": t("uabs labs", "hipflex obl"),
   "Kneeling Woodchopper": t("obl uabs", "fdelt serratus"),
   "Crow Pose": t("uabs fdelt", "tri_lat forearm_f hipflex"),
+  // Ab finisher moves (src/lib/finisher.ts). They are not in the lift library, so they are tagged by name here.
+  "KB Wood Choppers": t("obl uabs", "fdelt serratus"),
+  "Single KB Farmer Carry": t("obl forearm_f", "traps_u glute_med ql erectors"),
+  "KB Dead Bugs": t("uabs labs", "hipflex obl"),
+  "Weighted Dead Bugs": t("uabs labs", "hipflex obl"),
+  "Cable Ab Crunch": t("uabs labs", "serratus"),
+  "Hanging Leg Raises": t("labs hipflex", "uabs forearm_f"),
+  "Pallof Press": t("obl uabs", "serratus fdelt"),
+  "V Leg Ups": t("uabs labs", "hipflex"),
 };
+
+/** Finisher moves as map input: each move's own sets, 3 when it has none. */
+export const finisherLifts = (moves: { name: string; sets?: number }[]): LiftSets[] =>
+  moves.map((m) => ({ name: m.name, sets: m.sets ?? 3 }));
 
 /** Secondary work counts as half a set. */
 export const SECONDARY_WEIGHT = 0.5;

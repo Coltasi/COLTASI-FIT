@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { GUIDES } from "@/lib/exercise-guides";
 import { ART } from "@/lib/muscle-art";
-import { AREA_OF, DRAWN, DEEP_NAMES, NOT_TRACKED, REGION_NAMES, TAGS, missed, shadeOf, tally } from "@/lib/muscle-map";
+import { AB_POOL, DEFAULT_AB_MOVES } from "@/lib/finisher";
+import { AREA_OF, DRAWN, DEEP_NAMES, NOT_TRACKED, REGION_NAMES, finisherLifts, TAGS, missed, shadeOf, tally } from "@/lib/muscle-map";
 
 describe("muscle map tags", () => {
   it("tags every lift in the exercise library", () => {
@@ -49,6 +50,15 @@ describe("tally", () => {
     const m = missed(tally([]).score);
     for (const r of NOT_TRACKED) expect(m).not.toContain(r);
     expect(m).toContain("uabs");
+  });
+
+  it("tags every ab finisher move", () => {
+    for (const m of [...DEFAULT_AB_MOVES, ...AB_POOL]) expect(TAGS[m.name], m.name).toBeDefined();
+  });
+
+  it("counts the default finisher toward core", () => {
+    const sc = tally(finisherLifts(DEFAULT_AB_MOVES)).score;
+    expect(sc.uabs).toBe(6);
   });
 
   it("puts every region in an area", () => {

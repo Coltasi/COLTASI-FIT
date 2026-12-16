@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { PageHeader, Section } from "@/components/ui";
 import { MuscleMap } from "@/components/muscle-map";
+import { finisherLifts } from "@/lib/muscle-map";
+import { DEFAULT_AB_MOVES } from "@/lib/finisher";
 import { liftChange } from "@/components/coach-plan";
 import type { LiftSignal } from "@/lib/coach-signals";
 import { getContext, getFinishers, getLastTimes, getProgram, getWeekState } from "@/lib/data";
@@ -149,7 +151,12 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
       {day ? (
         <Section title="Muscles in this workout">
           <div className="card" style={{ padding: "14px 14px 16px" }}>
-            <MuscleMap lifts={day.exercises.map((e) => ({ name: e.name, sets: e.target_sets }))} />
+            <MuscleMap
+              lifts={[
+                ...day.exercises.map((e) => ({ name: e.name, sets: e.target_sets })),
+                ...finisherLifts((finishers.find((f) => f.is_default) ?? { moves: DEFAULT_AB_MOVES }).moves),
+              ]}
+            />
           </div>
         </Section>
       ) : null}
