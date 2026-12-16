@@ -23,7 +23,7 @@ const RULES: { re: RegExp; label: string; swap: string | null; per100: number | 
 ];
 
 /** Healthy fats aren't nagged about even though they carry little protein. */
-const LEAVE_ALONE = /olive oil|aceite|avocado|aguacate|salmon|sardine|tuna|egg/;
+const LEAVE_ALONE = /olive oil|aceite|avocado|aguacate|salmon|sardine|egg/;
 
 /**
  * Swap candidate: under 6 g protein per 100 kcal AND either mostly fat (half its calories or more) or a known junk food.
