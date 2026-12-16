@@ -106,6 +106,7 @@ export default async function ProgressPage() {
       />
 
       <div className="prows">
+        <Row href="/progress/coverage" title="Muscle coverage" sub="Which muscles you hit this week, and which you missed" />
         <Row href="/coach" title="Coach reads" sub="Every read, with the why behind each change" />
       </div>
 
