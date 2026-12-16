@@ -2,7 +2,7 @@
 
 import { useId, useMemo, useState } from "react";
 import { ART, VIEWBOX, type ArtItem } from "@/lib/muscle-art";
-import { AREAS, AREA_OF, TAGS, isDeep, isTracked, missed, nameOf, shadeOf, tally, type LiftSets, type Tagged } from "@/lib/muscle-map";
+import { TAGS, isTracked, missed, nameOf, shadeOf, tally, type LiftSets, type Tagged } from "@/lib/muscle-map";
 
 /** Light to dark. Same hexes in light and dark mode so the map reads the same either way. */
 const RAMP = ["#f2c7a5", "#e8935a", "#d0612f", "#963a1c"];
@@ -19,7 +19,6 @@ export function MuscleMap({ lifts, mode = "session" }: { lifts: LiftSets[]; mode
   const uid = useId().replace(/:/g, "");
   const week = mode === "week";
   const [sel, setSel] = useState<Tagged | null>(null);
-  const [showMissed, setShowMissed] = useState(week);
   const { score, unmapped } = useMemo(() => tally(lifts), [lifts]);
   const max = Math.max(1, ...Object.values(score));
   const level = (v: number) => (week ? (v >= 18 ? 3 : v >= 12 ? 2 : v >= 6 ? 1 : 0) : shadeOf(v, max));
@@ -58,7 +57,6 @@ export function MuscleMap({ lifts, mode = "session" }: { lifts: LiftSets[]; mode
   };
 
   const detail = sel ? lifts.filter((l) => { const t = TAGS[l.name]; return t && (t.p.includes(sel) || t.s.includes(sel)); }) : [];
-  const byArea = (keys: Tagged[]) => AREAS.map((a) => ({ area: a, keys: keys.filter((k) => AREA_OF[k] === a) })).filter((g) => g.keys.length);
 
   return (
     <div className="mm">
@@ -67,11 +65,6 @@ export function MuscleMap({ lifts, mode = "session" }: { lifts: LiftSets[]; mode
         .mm-r.base{fill:var(--check-line)}
         .mm-r.hit{cursor:pointer}
         .mm-r.sel{stroke:var(--navy);stroke-width:.3}
-        .mm-bar{display:grid;grid-template-columns:150px 1fr 30px;align-items:center;gap:10px;width:100%;background:none;border:0;padding:5px 0;text-align:left;font:inherit;color:inherit;cursor:pointer}
-        .mm-chip{font:inherit;font-size:13px;font-weight:600;padding:5px 11px;border-radius:99px;border:1.5px dashed var(--kingfisher);background:transparent;color:var(--navy);cursor:pointer}
-        .mm-chip[aria-pressed=true]{background:var(--tint-blue)}
-        .mm-area{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:14px 0 2px}
-        .mm-toggle{font:inherit;font-size:15px;font-weight:600;color:var(--navy);background:none;border:0;padding:0;cursor:pointer;display:flex;align-items:center;gap:6px}
         @media (prefers-reduced-motion:reduce){.mm-r{transition:none}}
       `}</style>
 
@@ -118,48 +111,13 @@ export function MuscleMap({ lifts, mode = "session" }: { lifts: LiftSets[]; mode
         )}
       </div>
 
-      <p className="lab" style={{ marginTop: 22 }}>{week ? "Weekly sets per muscle" : "Muscles worked"}</p>
-      {byArea(hit).map(({ area, keys }) => (
-        <div key={area}>
-          <p className="mm-area">{area}</p>
-          {keys.map((k) => (
-            <button key={k} type="button" className="mm-bar" aria-pressed={k === sel} onClick={() => pick(k)}>
-              <span style={{ fontSize: 14, fontWeight: 600, lineHeight: 1.2, color: k === sel ? "var(--rust)" : undefined }}>
-                {nameOf(k)}{isDeep(k) ? <span className="cap" style={{ fontSize: 12, fontWeight: 400 }}> · deep</span> : null}
-              </span>
-              <span style={{ height: 8, borderRadius: 99, background: "var(--track)", overflow: "hidden" }}>
-                <span style={{ display: "block", height: "100%", borderRadius: 99, width: `${Math.round(((score[k] ?? 0) / max) * 100)}%`, background: RAMP[level(score[k] ?? 0)] }} />
-              </span>
-              <span className="cap" style={{ fontSize: 13, textAlign: "right" }}>{r1(score[k] ?? 0)}</span>
-            </button>
-          ))}
+      {week && (notHit.length || low.length) ? (
+        <div style={{ marginTop: 16, display: "grid", gap: 6, fontSize: 14, lineHeight: 1.4 }}>
+          {notHit.length ? <p><b>Missed:</b> {notHit.map((k) => nameOf(k)).join(", ")}</p> : null}
+          {low.length ? <p><b>Light (under 6):</b> {low.map((k) => nameOf(k)).join(", ")}</p> : null}
         </div>
-      ))}
-
-      <div style={{ marginTop: 24 }}>
-        <button type="button" className="mm-toggle" aria-expanded={showMissed} onClick={() => setShowMissed((v) => !v)}>
-          <span className="lab" style={{ color: "var(--navy)" }}>{week ? "Missed all week" : "Not hit"} ({notHit.length})</span>
-          <span aria-hidden style={{ fontSize: 13, transform: showMissed ? "rotate(180deg)" : undefined }}>▾</span>
-        </button>
-        {showMissed ? byArea(notHit).map(({ area, keys }) => (
-          <div key={area}>
-            <p className="mm-area" style={{ marginTop: 12 }}>{area}</p>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6 }}>
-              {keys.map((k) => <button key={k} type="button" className="mm-chip" aria-pressed={k === sel} onClick={() => pick(k)}>{nameOf(k)}</button>)}
-            </div>
-          </div>
-        )) : null}
-        {!notHit.length ? <p className="cap" style={{ marginTop: 6 }}>Nothing missed.</p> : null}
-      </div>
-
-      {low.length ? (
-        <p className="cap" style={{ fontSize: 13, marginTop: 16, lineHeight: 1.45 }}>
-          Under 6 sets: {low.map((k) => `${nameOf(k)} (${r1(score[k] ?? 0)})`).join(", ")}.
-        </p>
       ) : null}
-      <p className="cap" style={{ fontSize: 12, marginTop: 12, lineHeight: 1.45 }}>
-        Deep muscles count in the list but can&apos;t be drawn.{unmapped.length ? ` Not mapped yet: ${unmapped.join(", ")}.` : ""}
-      </p>
+      {unmapped.length ? <p className="cap" style={{ fontSize: 12, marginTop: 12 }}>Not mapped yet: {unmapped.join(", ")}.</p> : null}
     </div>
   );
 }
