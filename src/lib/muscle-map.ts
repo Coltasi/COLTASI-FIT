@@ -137,7 +137,23 @@ export function shadeOf(value: number, max: number): 0 | 1 | 2 | 3 {
   return r > 0.75 ? 3 : r > 0.5 ? 2 : r > 0.25 ? 1 : 0;
 }
 
-/** Drawn regions with no work, and deep muscles with none, for the "Not hit" line. */
+/** Regions the app never flags as missed or low (forearm extensors, lower abs, obliques, hip flexors, shins). They still shade if a lift works them. */
+export const NOT_TRACKED: Region[] = ["forearm_e", "labs", "obl", "hipflex", "tib"];
+export const isTracked = (k: string) => !(NOT_TRACKED as string[]).includes(k);
+
+export const AREAS = ["Chest", "Shoulders", "Back", "Arms", "Core", "Legs"] as const;
+export type Area = (typeof AREAS)[number];
+export const AREA_OF: Record<Tagged, Area> = {
+  uchest: "Chest", lchest: "Chest",
+  fdelt: "Shoulders", sdelt: "Shoulders", rdelt: "Shoulders",
+  traps_u: "Back", traps_m: "Back", traps_l: "Back", lats_u: "Back", lats_m: "Back", lats_l: "Back", erectors: "Back", ql: "Back",
+  bi_long: "Arms", bi_short: "Arms", brach: "Arms", tri_long: "Arms", tri_lat: "Arms", tri_med: "Arms", forearm_f: "Arms", forearm_e: "Arms",
+  uabs: "Core", labs: "Core", obl: "Core", serratus: "Core", hipflex: "Core",
+  rf: "Legs", vl: "Legs", vm: "Legs", adductors: "Legs", tib: "Legs", glute_max: "Legs", glute_med: "Legs",
+  ham_med: "Legs", ham_lat: "Legs", gas_med: "Legs", gas_lat: "Legs", soleus: "Legs",
+};
+
+/** Tracked, drawable regions with no work, for the "Not hit" list. */
 export function missed(score: Tally["score"]): Region[] {
-  return DRAWN.filter((k) => !score[k]) as Region[];
+  return DRAWN.filter((k) => isTracked(k) && !score[k]) as Region[];
 }

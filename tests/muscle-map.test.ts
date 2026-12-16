@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { GUIDES } from "@/lib/exercise-guides";
 import { ART } from "@/lib/muscle-art";
-import { DRAWN, DEEP_NAMES, REGION_NAMES, TAGS, missed, shadeOf, tally } from "@/lib/muscle-map";
+import { AREA_OF, DRAWN, DEEP_NAMES, NOT_TRACKED, REGION_NAMES, TAGS, missed, shadeOf, tally } from "@/lib/muscle-map";
 
 describe("muscle map tags", () => {
   it("tags every lift in the exercise library", () => {
@@ -42,7 +42,17 @@ describe("tally", () => {
     const { score } = tally([{ name: "Lateral Raises", sets: 4 }]);
     const m = missed(score);
     expect(m).not.toContain("sdelt");
-    expect(m).toContain("tib");
+    expect(m).toContain("rdelt");
+  });
+
+  it("never flags the untracked regions as missed", () => {
+    const m = missed(tally([]).score);
+    for (const r of NOT_TRACKED) expect(m).not.toContain(r);
+    expect(m).toContain("uabs");
+  });
+
+  it("puts every region in an area", () => {
+    for (const k of [...Object.keys(REGION_NAMES), ...Object.keys(DEEP_NAMES)]) expect(AREA_OF[k as keyof typeof AREA_OF], k).toBeDefined();
   });
 
   it("shades relative to the busiest region", () => {
