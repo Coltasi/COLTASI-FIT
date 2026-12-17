@@ -48,6 +48,8 @@ export function applyOp(snap: Snapshot, op: Op): Snapshot | null {
         exercises: p.exercises.map((e) => (e.id !== op.seId || e.sets.some((z) => z.id === op.setId) ? e
           : { ...e, sets: [...e.sets, { id: op.setId, set_no: op.setNo, weight_kg: null, reps: null, done: false, effort: null }] })),
       });
+    case "delSet":
+      return next({ ...p, exercises: p.exercises.map((e) => (e.id !== op.seId ? e : { ...e, sets: e.sets.filter((z) => z.id !== op.setId) })) });
     case "skip":
       return next({ ...p, exercises: p.exercises.map((e) => (e.id === op.seId ? { ...e, skipped: op.reason } : e)) });
     case "extra":

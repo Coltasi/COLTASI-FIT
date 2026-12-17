@@ -89,6 +89,13 @@ describe("logging sets", () => {
     expect(lastOp()).toMatchObject({ a: "addSet", seId: "a", setId: "new-1", setNo: 3 });
     expect(screen.getByLabelText("Set 3 reps")).toBeTruthy();
   });
+
+  it("removes the last set", () => {
+    render(<SessionView {...workout()} />);
+    click(/^Remove set 2/);
+    expect(lastOp()).toMatchObject({ a: "delSet", seId: "a", setId: "a-s2" });
+    expect(screen.queryByLabelText("Set 2 reps")).toBeNull();
+  });
 });
 
 describe("changing the workout", () => {

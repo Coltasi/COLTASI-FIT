@@ -16,7 +16,7 @@ import { AddedTag } from "./parts";
 
 const actBtn: CSSProperties = { flex: 1, minWidth: 0, height: 48, padding: "0 8px", fontSize: 16, borderRadius: 12, textDecoration: "none", whiteSpace: "nowrap" };
 
-export function ExerciseCard({ ex, units, sessionId, role, lastHeavyName, onMoveAfter, onSwap, onSkip, onPatch, onPress, onAddSet }: {
+export function ExerciseCard({ ex, units, sessionId, role, lastHeavyName, onMoveAfter, onSwap, onSkip, onPatch, onPress, onAddSet, onRemoveSet }: {
   ex: SEx; units: Units; sessionId: string;
   /** Balance work's place in today's order (Bosu, Turkish Get-Up). */
   role: Role; lastHeavyName: string | null; onMoveAfter?: () => void;
@@ -26,6 +26,7 @@ export function ExerciseCard({ ex, units, sessionId, role, lastHeavyName, onMove
   /** A finger went down on a set button: hold off moving to the next lift. */
   onPress: () => void;
   onAddSet: (s: SSet) => void;
+  onRemoveSet: (setId: string) => void;
 }) {
   const [vals, setVals] = useState<Record<string, { w: string; r: string }>>(() =>
     Object.fromEntries(ex.sets.map((s) => [s.id, { w: s.weight_kg == null ? "" : w(s.weight_kg, units), r: s.reps == null ? "" : String(s.reps) }])),
@@ -178,15 +179,25 @@ export function ExerciseCard({ ex, units, sessionId, role, lastHeavyName, onMove
           {units === "imperial" ? <p className="cap" style={{ marginTop: 4, fontSize: 15 }}>Bells are kg. The set saves as {unit(units)}.</p> : null}
         </div>
       ) : null}
-      <button type="button" className="btn2" style={{ marginTop: 12, width: "100%" }}
-        onClick={() => {
-          const s = { id: uuid(), set_no: Math.max(0, ...ex.sets.map((z) => z.set_no)) + 1 };
-          onAddSet({ ...s, weight_kg: null, reps: null, done: false });
-          setVals((p) => ({ ...p, [s.id]: { w: "", r: "" } }));
-          void enqueue({ a: "addSet", sessionId, seId: ex.id, setId: s.id, setNo: s.set_no });
-        }}>
-        + Add set
-      </button>
+      <div style={{ display: "flex", gap: 10, marginTop: 12 }}>
+        <button type="button" className="btn2" style={{ flex: 1 }}
+          onClick={() => {
+            const s = { id: uuid(), set_no: Math.max(0, ...ex.sets.map((z) => z.set_no)) + 1 };
+            onAddSet({ ...s, weight_kg: null, reps: null, done: false });
+            setVals((p) => ({ ...p, [s.id]: { w: "", r: "" } }));
+            void enqueue({ a: "addSet", sessionId, seId: ex.id, setId: s.id, setNo: s.set_no });
+          }}>
+          + Add set
+        </button>
+        <button type="button" className="btn2" style={{ flex: 1 }} disabled={ex.sets.length <= 1}
+          onClick={() => {
+            const last = ex.sets.reduce((a, z) => (z.set_no > a.set_no ? z : a));
+            onRemoveSet(last.id);
+            void enqueue({ a: "delSet", sessionId, seId: ex.id, setId: last.id });
+          }}>
+          Remove set {ex.sets.length > 1 ? Math.max(...ex.sets.map((z) => z.set_no)) : ""}
+        </button>
+      </div>
     </div>
   );
 }

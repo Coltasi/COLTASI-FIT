@@ -58,6 +58,7 @@ export type Op =
   | { a: "set"; sessionId: string; setId: string; kg: number | null; reps: number | null; done: boolean; at: string }
   | { a: "effort"; sessionId: string; setId: string; effort: SetEffort | null }
   | { a: "addSet"; sessionId: string; seId: string; setId: string; setNo: number }
+  | { a: "delSet"; sessionId: string; seId: string; setId: string }
   | { a: "skip"; sessionId: string; seId: string; reason: SkipReason | null }
   | { a: "extra"; sessionId: string; field: "warmup_done" | "finisher_done" | "cooldown_done"; value: boolean }
   | { a: "warmup"; sessionId: string; warmup: string }
@@ -101,7 +102,7 @@ export const opSession = (op: Op): string | null => ("sessionId" in op ? op.sess
 
 /** Ops that change one set, keyed by set id: those sets show the "waiting to sync" badge. */
 export function opSetId(op: Op): string | null {
-  if (op.a === "set" || op.a === "effort" || op.a === "addSet") return op.setId;
+  if (op.a === "set" || op.a === "effort" || op.a === "addSet" || op.a === "delSet") return op.setId;
   return null;
 }
 

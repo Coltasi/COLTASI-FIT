@@ -150,8 +150,7 @@ export function AddFood({ day, back, saved: fromServer, onDone }: { day: string;
     const problem = await put({ name: s.name, ...m, portion: portionText(s.label, amount), source: "saved" }, { savedId: s.id, amount, save: null });
     setBusy(null);
     if (problem) { setErr(problem); return; }
-    const el = document.querySelector(`[data-saved="${s.id}"]`);
-    anchor.current = el ? { id: s.id, top: el.getBoundingClientRect().top } : null;
+    toSearch.current = true;
     logged(s.name, m.kcal, m.protein_g);
   }
 
@@ -287,7 +286,12 @@ export function AddFood({ day, back, saved: fromServer, onDone }: { day: string;
         </Link>
       ) : null}
       {draft ? (
-        <Portion draft={draft} onChange={setDraft} saveIt={saveIt} onSaveIt={setSaveIt} busy={busy === "log"} onSubmit={submit} />
+        <>
+          <Portion draft={draft} onChange={setDraft} saveIt={saveIt} onSaveIt={setSaveIt} busy={busy === "log"} onSubmit={submit} />
+          <button type="button" className="btn2" disabled={busy === "log"} onClick={() => { setDraft(null); setErr(null); setPhoto(null); }} style={{ height: 50, width: "100%" }}>
+            Cancel
+          </button>
+        </>
       ) : null}
 
       {q.trim() && !shown.length ? null : <section className="card" aria-label="Saved foods" style={{ padding: 0 }}>

@@ -32,7 +32,7 @@ export function SessionView(props: LiveProps) {
     exs, extras, setExtras, warmup, warmMin, openId, setOpenId, owed, fin, setFin, cardRef,
     roles, lastHeavyId, lastHeavyName, doneCount, skippedCount, hardCount,
     skip, patchSet, applyPicks, addExtraLocal, takeOwed, leaveOwed, toggleExtra, chooseWarmup,
-    changeWarmupMin, dropOrder, moveAfterHeavy, holdAdvance, addSetLocal,
+    changeWarmupMin, dropOrder, moveAfterHeavy, holdAdvance, addSetLocal, removeSetLocal,
   } = useWorkout(props);
   const editing = !!session.editing;
   const label = session.kind === "custom" ? "Custom" : session.kind === "kettlebell" ? "Kettlebell" : "The Split";
@@ -91,7 +91,7 @@ export function SessionView(props: LiveProps) {
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between" }}>
         <div>
           <p className="lab" style={{ color: "var(--rust)" }}>{editing ? "Editing" : "In progress"} · {label}</p>
-          <h1 className="disp" style={{ fontSize: 30, marginTop: 2 }}>{session.title}</h1>
+          <h1 className="disp" style={{ fontSize: 30, marginTop: 2 }}>{session.title.replace(/\s*·\s*.*$/, "")}</h1>
           {session.kind === "custom" ? <p className="cap" style={{ marginTop: 4 }}>No plan. Build it as you go.</p> : null}
         </div>
         <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
@@ -136,7 +136,8 @@ export function SessionView(props: LiveProps) {
             onSkip={() => (open.skill ? skip(open, "time") : setSkipFor(open))}
             onPatch={patchSet}
             onPress={holdAdvance}
-            onAddSet={(s) => addSetLocal(open.id, s)} />
+            onAddSet={(s) => addSetLocal(open.id, s)}
+            onRemoveSet={(id) => removeSetLocal(open.id, id)} />
         </div>
       ) : null}
 

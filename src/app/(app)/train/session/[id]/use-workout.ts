@@ -188,10 +188,14 @@ export function useWorkout({ session, exercises: initial, candidates, owed: init
     setExs((prev) => prev.map((e) => (e.id === exId ? { ...e, sets: [...e.sets, s] } : e)));
   }
 
+  function removeSetLocal(exId: string, setId: string) {
+    setExs((prev) => prev.map((e) => (e.id === exId ? { ...e, sets: e.sets.filter((z) => z.id !== setId) } : e)));
+  }
+
   return {
     exs, extras, setExtras, warmup, warmMin, openId, setOpenId, owed, fin, setFin, cardRef,
     roles, lastHeavyId, lastHeavyName, doneCount, skippedCount, hardCount,
     skip, patchSet, applyPicks, addExtraLocal, takeOwed, leaveOwed, toggleExtra, chooseWarmup,
-    changeWarmupMin, dropOrder, moveAfterHeavy, holdAdvance, addSetLocal,
+    changeWarmupMin, dropOrder, moveAfterHeavy, holdAdvance, addSetLocal, removeSetLocal,
   };
 }

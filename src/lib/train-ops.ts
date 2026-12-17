@@ -126,6 +126,11 @@ export async function runOp(c: Ctx, op: Exclude<Op, FoodOp>): Promise<void> {
       fail((await supabase.from("session_sets").insert({ id: op.setId, session_exercise_id: op.seId, set_no: setNo })).error);
       return;
     }
+    case "delSet": {
+      need(op.seId, op.setId);
+      fail((await supabase.from("session_sets").delete().eq("id", op.setId).eq("session_exercise_id", op.seId)).error);
+      return;
+    }
     case "skip": {
       need(op.seId);
       const reason = op.reason && ["sore", "equipment", "time"].includes(op.reason) ? op.reason : null;
