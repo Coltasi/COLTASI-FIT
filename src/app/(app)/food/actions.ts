@@ -110,7 +110,8 @@ export async function applySuggestedTarget(fd: FormData) {
 const ESTIMATE_PROMPT =
   "Give the energy, fat, carbohydrate and protein of this food PER 100 GRAMS. The user weighs their food, so per-100 g values are what matter. " +
   "If the photo shows a nutrition label (usually an EU-style table: Energy kJ/kcal, Fat, of which saturates, Carbohydrate, of which sugars, Fibre, Protein, Salt), " +
-  "copy the per-100 g column exactly as printed: use the kcal figure, never kJ; use total Fat and total Carbohydrate, not the 'of which' rows; ignore the per-portion column. " +
+  "copy the per-100 g (or per-100 ml) column exactly as printed: use the kcal figure, never kJ; if the label shows ONLY kJ (common on Australian and drink labels), divide the kJ by 4.184 to get kcal (e.g. 92 kJ = 22 kcal); use total Fat and total Carbohydrate, not the 'of which' rows; ignore the per-portion column. " +
+  "Drinks are measured in ml: treat 100 ml as 100 g. " +
   "If the label only gives per-portion values, convert using the portion weight. If there is no label, use typical values for that food as prepared. " +
   "Also estimate the grams of food shown or described, or null if you can't tell (null for a pack or a label). " +
   'Reply with ONLY JSON: {"name": short name (max 5 words), "kcal": number, "fat_g": number, "carbs_g": number, "protein_g": number, "grams": number or null, ' +
