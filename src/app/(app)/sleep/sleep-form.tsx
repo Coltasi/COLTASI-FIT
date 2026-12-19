@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, type CSSProperties, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useSave } from "@/lib/offline/use-save";
+import { SleepDuration } from "@/components/sleep-duration";
 
 export const MOODS = [
   { v: "energetic", l: "Energetic", c: "var(--lagoon)" },
@@ -24,7 +25,6 @@ export function SleepForm({ night, initial, onDone }: {
   const [hours, setHours] = useState(initial?.hours ?? 7.5);
   const [mood, setMood] = useState(initial?.wake_feeling ?? "");
   const [flags, setFlags] = useState<string[]>(initial?.flags ?? []);
-  const step = (d: number) => setHours((h) => Math.min(14, Math.max(0, Math.round((h + d) * 2) / 2)));
 
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -35,13 +35,9 @@ export function SleepForm({ night, initial, onDone }: {
   return (
     <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 22 }}>
 
-      <div className="card" style={{ padding: "18px 16px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-        <button type="button" aria-label="Less sleep" onClick={() => step(-0.5)} style={stepper}>−</button>
-        <div style={{ textAlign: "center" }}>
-          <span className="disp" style={{ fontSize: 48, lineHeight: 1 }}>{hours.toFixed(1)}</span>
-          <p className="cap" style={{ fontWeight: 600 }}>hours asleep</p>
-        </div>
-        <button type="button" aria-label="More sleep" onClick={() => step(0.5)} style={stepper}>+</button>
+      <div className="card" style={{ padding: "18px 16px", display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
+        <SleepDuration hours={hours} onChange={setHours} />
+        <p className="cap" style={{ fontWeight: 600 }}>asleep</p>
       </div>
 
       <div>
@@ -84,7 +80,3 @@ export function SleepForm({ night, initial, onDone }: {
   );
 }
 
-const stepper: CSSProperties = {
-  width: 52, height: 52, borderRadius: "50%", border: "1px solid var(--line-strong)", background: "var(--bg)",
-  fontSize: 24, fontWeight: 600, color: "var(--navy)", cursor: "pointer",
-};

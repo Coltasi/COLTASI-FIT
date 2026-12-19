@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type CSSProperties, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
+import { SleepDuration, fmtSleep } from "@/components/sleep-duration";
 import { SCALES, type CheckInRow, type ScaleKey } from "@/lib/mind";
 import { Scale } from "../mind/checkin/checkin-form";
 import { StackTicks, type TickItem } from "../mind/stack-ticks";
@@ -61,7 +62,6 @@ export function MorningForm({ night, today, sleep, mind, last, stack, offline = 
       ? `Train if you feel up to it, but go easy on anything that loads your ${painNames.length ? painNames.join(" or ") : "sore spot"}. If it keeps coming back, get it checked.`
       : null;
   const missing = SCALES.filter((s) => s.k !== "sex_drive" && vals[s.k] == null);
-  const step = (d: number) => setHours((h) => Math.min(14, Math.max(0, Math.round((h + d) * 2) / 2)));
   // Wake-up tiles: tinted when idle, solid in their own colour when picked.
   const wakeBtn = (w: (typeof WAKE)[number]) => {
     const on = wake === w.v;
@@ -163,16 +163,12 @@ export function MorningForm({ night, today, sleep, mind, last, stack, offline = 
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
           <div>
             <h2 className="sec" style={{ fontSize: 17 }}>Sleep</h2>
-            <p style={{ fontSize: 16, color: "var(--muted)", marginTop: 2 }}>{sleep ? `${sleep.hours.toFixed(1)} h${sleep.source === "garmin" ? " from Garmin" : ", logged by you"}` : "Nothing logged yet"}</p>
+            <p style={{ fontSize: 16, color: "var(--muted)", marginTop: 2 }}>{sleep ? `${fmtSleep(sleep.hours)}${sleep.source === "garmin" ? " from Garmin" : ", logged by you"}` : "Nothing logged yet"}</p>
           </div>
           <button type="button" className="pill" onClick={() => setSleepOpen(!sleepOpen)} aria-expanded={sleepOpen}>{sleepOpen ? "Cancel" : sleep ? "Edit" : "Log sleep"}</button>
         </div>
         {sleepOpen ? <>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 24 }}>
-          <button type="button" aria-label="Less sleep" onClick={() => step(-0.5)} style={round}>−</button>
-          <span className="disp" style={{ fontSize: 40, minWidth: 110, textAlign: "center" }}>{hours.toFixed(1)} h</span>
-          <button type="button" aria-label="More sleep" onClick={() => step(0.5)} style={round}>+</button>
-        </div>
+        <SleepDuration hours={hours} onChange={setHours} />
         <button type="button" className="pill" style={{ alignSelf: "center" }} onClick={() => setShowFlags(!showFlags)} aria-expanded={showFlags}>
           {showFlags ? "Hide" : "Anything unusual?"}
         </button>
@@ -195,7 +191,3 @@ export function MorningForm({ night, today, sleep, mind, last, stack, offline = 
   );
 }
 
-const round: CSSProperties = {
-  width: 52, height: 52, borderRadius: "50%", border: "1px solid var(--line-strong)", background: "var(--surface)",
-  fontSize: 24, fontWeight: 600, color: "var(--navy)", cursor: "pointer",
-};

@@ -6,5 +6,5 @@ import type { Supa } from "@/lib/data";
  */
 export async function sleepSource(supabase: Supa, night: string, hours: number): Promise<"garmin" | "manual"> {
   const { data } = await supabase.from("sleep_logs").select("hours, source").eq("night_of", night).maybeSingle();
-  return data?.source === "garmin" && Math.abs(Number(data.hours) - hours) < 0.05 ? "garmin" : "manual";
+  return data?.source === "garmin" && Math.abs(Number(data.hours) - hours) < 0.01 ? "garmin" : "manual";
 }

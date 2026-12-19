@@ -32,7 +32,7 @@ export function applyMeOp(k: MeKit, op: Op): MeKit {
         const s = op.sleep;
         sleep = upsert(sleep, (r) => r.night_of === s.night, (old) => ({
           night_of: s.night, hours: s.hours, wake_feeling: s.wake_feeling, flags: s.flags, note: old?.note ?? null,
-          source: old?.source === "garmin" && Math.abs(old.hours - s.hours) < 0.05 ? "garmin" : "manual",
+          source: old?.source === "garmin" && Math.abs(old.hours - s.hours) < 0.01 ? "garmin" : "manual",
         }));
       } else if (op.wake) {
         const w = op.wake;
@@ -68,7 +68,7 @@ export function applyMeOp(k: MeKit, op: Op): MeKit {
       return {
         ...k,
         sleep: upsert(k.sleep, (r) => r.night_of === night, (old) => ({
-          ...s, night_of: night, source: old?.source === "garmin" && Math.abs(old.hours - s.hours) < 0.05 ? "garmin" : "manual",
+          ...s, night_of: night, source: old?.source === "garmin" && Math.abs(old.hours - s.hours) < 0.01 ? "garmin" : "manual",
         })),
       };
     }
