@@ -55,7 +55,7 @@ export async function logFood(input: LogInput): Promise<{ error: string | null }
     if (lbad) return { error: lbad };
     const row = {
       name, kcal: clampKcal(l.kcal), protein_g: clampP(l.protein_g), carbs_g: optG(l.carbs_g), fat_g: optG(l.fat_g),
-      base_g: okG(l.baseG), pack_g: okG(l.packG), last_amount: okAmount(input.save.amount), last_used: new Date().toISOString(),
+      base_g: okG(l.baseG), pack_g: okG(l.packG), unit: l.unit === "ml" ? "ml" : "g", last_amount: okAmount(input.save.amount), last_used: new Date().toISOString(),
     };
     // Same name already saved: refresh it with the latest label instead of adding a duplicate.
     const { data: existing } = await supabase.from("saved_foods").select("id, use_count").ilike("name", name.replace(/[%_\\]/g, "\\$&")).limit(1).maybeSingle();
@@ -81,9 +81,9 @@ export async function logFood(input: LogInput): Promise<{ error: string | null }
 /** Logs a saved food. `amount` is grams for foods saved per 100 g, otherwise packs/servings; empty = last time's amount. */
 export async function logSaved(id: string, day: string, amount?: number | null): Promise<{ error: string | null }> {
   const { supabase } = await ctx();
-  const { data: f } = await supabase.from("saved_foods").select("id, name, kcal, protein_g, carbs_g, fat_g, base_g, pack_g, last_amount, use_count").eq("id", id).single();
+  const { data: f } = await supabase.from("saved_foods").select("id, name, kcal, protein_g, carbs_g, fat_g, base_g, pack_g, unit, last_amount, use_count").eq("id", id).single();
   if (!f) return { error: "That saved food is gone." };
-  const label: Label = { kcal: Number(f.kcal), protein_g: Number(f.protein_g), carbs_g: f.carbs_g == null ? null : Number(f.carbs_g), fat_g: f.fat_g == null ? null : Number(f.fat_g), baseG: f.base_g == null ? null : Number(f.base_g), packG: f.pack_g == null ? null : Number(f.pack_g) };
+  const label: Label = { kcal: Number(f.kcal), protein_g: Number(f.protein_g), carbs_g: f.carbs_g == null ? null : Number(f.carbs_g), fat_g: f.fat_g == null ? null : Number(f.fat_g), baseG: f.base_g == null ? null : Number(f.base_g), packG: f.pack_g == null ? null : Number(f.pack_g), unit: f.unit === "ml" ? "ml" : "g" };
   const amt = okAmount(Number(amount)) ?? okAmount(Number(f.last_amount)) ?? (label.baseG ?? 1);
   const m = scale(label, amt);
   if (m.kcal > 5000 || m.protein_g > 500 || (m.carbs_g ?? 0) > 500 || (m.fat_g ?? 0) > 500) return { error: "That's more than one entry can hold. Use a smaller amount." };

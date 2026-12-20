@@ -45,7 +45,7 @@ async function logOne(c: Ctx, op: Extract<FoodOp, { a: "food" }>) {
     const l = op.save.label;
     const row = {
       name, kcal: clampKcal(l.kcal), protein_g: clampP(l.protein_g), carbs_g: optG(l.carbs_g), fat_g: optG(l.fat_g),
-      base_g: okG(l.baseG), pack_g: okG(l.packG), last_amount: okAmount(op.save.amount), last_used: used,
+      base_g: okG(l.baseG), pack_g: okG(l.packG), unit: l.unit === "ml" ? "ml" : "g", last_amount: okAmount(op.save.amount), last_used: used,
     };
     // Same name already saved: refresh it with the latest label instead of adding a duplicate.
     const { data: old, error } = await byName(c, name);

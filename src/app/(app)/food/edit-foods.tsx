@@ -12,27 +12,28 @@ const r1 = (x: number) => Math.round(x * 10) / 10;
 
 type Item = {
   id: string; name: string; kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; portion: string | null;
-  saved_foods?: { kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; base_g: number | null } | null;
+  saved_foods?: { kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; base_g: number | null; unit?: string | null } | null;
 };
 /** "g": edit the grams and the per-100 g label (EU order); totals follow. "total": the entry has no weight, edit its totals. */
-type Row = { id: string; name: string; mode: "g" | "total"; grams: string; kcal: string; fat: string; carbs: string; protein: string; day: string; remove: boolean };
+type Row = { id: string; name: string; mode: "g" | "total"; unit: "g" | "ml"; grams: string; kcal: string; fat: string; carbs: string; protein: string; day: string; remove: boolean };
 
-const GRAMS = /^(\d+(?:[.,]\d+)?)\s*g$/;
+const GRAMS = /^(\d+(?:[.,]\d+)?)\s*(g|ml)$/;
 
 /** Builds the editable row: weighed entries get their per-100 g label back (from the saved food, or worked out from the totals). */
 function toRow(r: Item, day: string): Row {
   const m = r.portion?.match(GRAMS);
   const grams = m ? Number(m[1].replace(",", ".")) : null;
+  const unit: "g" | "ml" = m?.[2] === "ml" ? "ml" : "g";
   if (grams && grams > 0) {
     const sf = r.saved_foods;
     const base = sf?.base_g ? Number(sf.base_g) : null;
     // Saved food stored per X g: use its exact label. Otherwise back out per 100 g from what was logged.
     const per = (v: number | null, sv: number | null | undefined) =>
       base && sv != null ? (Number(sv) * 100) / base : v == null ? null : (Number(v) * 100) / grams;
-    return { id: r.id, name: r.name, mode: "g", grams: g1(grams), day, remove: false,
+    return { id: r.id, name: r.name, mode: "g", unit, grams: g1(grams), day, remove: false,
       kcal: g1(Math.round(per(r.kcal, sf?.kcal) ?? 0)), fat: g1(per(r.fat_g, sf?.fat_g)), carbs: g1(per(r.carbs_g, sf?.carbs_g)), protein: g1(per(r.protein_g, sf?.protein_g)) };
   }
-  return { id: r.id, name: r.name, mode: "total", grams: "", day, remove: false, kcal: String(r.kcal), fat: g1(r.fat_g), carbs: g1(r.carbs_g), protein: g1(r.protein_g) };
+  return { id: r.id, name: r.name, mode: "total", unit: "g", grams: "", day, remove: false, kcal: String(r.kcal), fat: g1(r.fat_g), carbs: g1(r.carbs_g), protein: g1(r.protein_g) };
 }
 
 /** What the row adds up to: per 100 g × grams, or the totals as typed. */
@@ -55,11 +56,11 @@ export function EditFoods({ items, day, today, min, exitHref, onExit }: { items:
   async function save() {
     setErr(null);
     if (!changed.length) { if (onExit) onExit(); else router.push(exitHref); return; }
-    for (const r of changed) if (!r.remove && r.mode === "g" && !(n(r.grams) && n(r.grams)! > 0)) { setErr(`${r.name}: enter the grams.`); return; }
+    for (const r of changed) if (!r.remove && r.mode === "g" && !(n(r.grams) && n(r.grams)! > 0)) { setErr(`${r.name}: enter the ${r.unit === "ml" ? "millilitres" : "grams"}.`); return; }
     const edits: FoodEdit[] = changed.map((r) => {
       const t = totals(r);
       return { id: r.id, name: r.name, kcal: t.kcal, protein_g: t.protein_g, carbs_g: t.carbs_g, fat_g: t.fat_g, day: r.day, remove: r.remove,
-        ...(r.mode === "g" ? { portion: `${Math.round(n(r.grams)!)} g` } : {}) };
+        ...(r.mode === "g" ? { portion: `${Math.round(n(r.grams)!)} ${r.unit}` } : {}) };
     });
     for (const e of edits) {
       if (e.remove) continue;
@@ -106,12 +107,12 @@ export function EditFoods({ items, day, today, min, exitHref, onExit }: { items:
                 {r.mode === "g" ? (
                   <label style={{ display: "flex", alignItems: "center", gap: 10 }}>
                     <span className="ln" style={{ flex: 1 }}>You had</span>
-                    <input className="fld" inputMode="decimal" aria-label="Grams eaten" value={r.grams} onChange={(e) => set(i, { grams: e.target.value })} style={{ width: 110 }} />
-                    <span className="ln">g</span>
+                    <input className="fld" inputMode="decimal" aria-label={r.unit === "ml" ? "Millilitres had" : "Grams eaten"} value={r.grams} onChange={(e) => set(i, { grams: e.target.value })} style={{ width: 110 }} />
+                    <span className="ln">{r.unit}</span>
                   </label>
                 ) : null}
                 <div style={{ display: "grid", gap: 8 }}>
-                  <span className="flab" style={{ margin: 0 }}>{r.mode === "g" ? "Per 100 g, as on the label" : "Totals for this entry"}</span>
+                  <span className="flab" style={{ margin: 0 }}>{r.mode === "g" ? `Per 100 ${r.unit}, as on the label` : "Totals for this entry"}</span>
                   <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                     {fld("Energy", "kcal", "kcal", true)}{fld("Fat", "g", "fat")}{fld("Carbohydrate", "g", "carbs")}{fld("Protein", "g", "protein")}
                   </div>

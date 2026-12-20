@@ -1,6 +1,6 @@
-/** One food in a meal idea. Nutrition is per `base` units (100 g, or one serving when unit is "serving"). */
+/** One food in a meal idea. Nutrition is per `base` units (100 g or 100 ml, or one serving when unit is "serving"). */
 export type IdeaFood = {
-  name: string; short: string; amount: number; unit: "g" | "serving";
+  name: string; short: string; amount: number; unit: "g" | "ml" | "serving";
   savedId: string | null;
   per: { kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; base: number };
 };
@@ -51,7 +51,7 @@ export function ideaTotals(parts: IdeaFood[]): Macros {
 
 const SCALES = [0.5, 0.625, 0.75, 0.875, 1, 1.125, 1.25, 1.375, 1.5];
 const scaled = (f: IdeaFood, s: number): number =>
-  f.unit === "g" ? Math.max(5, Math.round((f.amount * s) / 5) * 5) : Math.max(0.5, Math.round(f.amount * s * 2) / 2);
+  f.unit === "g" ? Math.max(5, Math.round((f.amount * s) / 5) * 5) : f.unit === "ml" ? Math.max(10, Math.round((f.amount * s) / 10) * 10) : Math.max(0.5, Math.round(f.amount * s * 2) / 2);
 
 /** Lower is better. Going past a hard line costs far more than missing protein, which costs more than changing portions. */
 function cost(t: Macros, g: Goal) {

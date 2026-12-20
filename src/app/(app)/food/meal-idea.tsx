@@ -8,7 +8,7 @@ import { logIdea, suggestMeal } from "./meal-actions";
 import { refreshFood } from "@/lib/offline/food";
 
 const amountText = (f: IdeaFood) =>
-  f.unit === "g" ? `${Math.round(f.amount)} g` : f.amount === 1 ? "1 serving" : `${f.amount} servings`;
+  f.unit === "g" || f.unit === "ml" ? `${Math.round(f.amount)} ${f.unit}` : f.amount === 1 ? "1 serving" : `${f.amount} servings`;
 
 const ROWS = [["kcal", "Calories"], ["fat", "Fat"], ["carbs", "Carbs"], ["protein", "Protein"]] as const;
 const num = (x: number) => Math.round(x).toLocaleString("en-US");

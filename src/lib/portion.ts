@@ -1,5 +1,8 @@
 /** Nutrition on a label (or an estimate), for `baseG` grams, or for one pack/serving when baseG is null. */
-export type Label = { kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; baseG: number | null; packG: number | null };
+export type Label = { kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; baseG: number | null; packG: number | null;
+  /** What baseG/packG and the amount eaten are measured in. Missing = grams. */
+  unit?: Unit };
+export type Unit = "g" | "ml";
 export type Macros = { kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null };
 
 /** Quick picks: parts of a pack (or a serving), in the order they're shown. */
@@ -26,7 +29,7 @@ export function fractionLabel(v: number) {
 
 /** Short text for the log line, e.g. "33 g" or "⅓ pack". Null for one whole pack/serving. */
 export function portionText(label: Label, amount: number): string | null {
-  if (label.baseG) return `${Math.round(amount)} g`;
+  if (label.baseG) return `${Math.round(amount)} ${label.unit ?? "g"}`;
   return Math.abs(amount - 1) < 0.005 ? null : `${fractionLabel(amount)} ${amount > 1 ? "packs" : "pack"}`;
 }
 

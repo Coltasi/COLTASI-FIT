@@ -138,7 +138,7 @@ export function AddFood({ day, back, saved: fromServer, onDone }: { day: string;
     const l = s.label;
     setErr(null);
     const d: Draft = { name: s.name, kcal: str(l.kcal), protein: str(l.protein_g), carbs: str(l.carbs_g), fat: str(l.fat_g), per: l.baseG ? "100g" : "pack",
-      baseG: l.baseG, packG: str(l.packG), amount: str(s.lastAmount ?? (l.baseG ?? 1)), source: "saved", savedId: s.id };
+      baseG: l.baseG, unit: l.unit ?? "g", packG: str(l.packG), amount: str(s.lastAmount ?? (l.baseG ?? 1)), source: "saved", savedId: s.id };
     setDraft({ ...d, orig: labelKey(d) });
   }
 
@@ -203,7 +203,7 @@ export function AddFood({ day, back, saved: fromServer, onDone }: { day: string;
     const label = draftLabel(draft), amount = draftAmount(draft);
     if (!draft.name.trim()) { setErr("Give it a name."); return; }
     if (!label) { setErr("Enter the calories."); return; }
-    if (!amount) { setErr(draft.per === "100g" ? "Enter how many grams you had." : "Pick how much you had."); return; }
+    if (!amount) { setErr(draft.per === "100g" ? `Enter how many ${draft.unit === "ml" ? "millilitres" : "grams"} you had.` : "Pick how much you had."); return; }
     setBusy("log"); setErr(null);
     const m = scale(label, amount);
     // A saved food logged as it was keeps its label. Changed before logging: update the saved food too.

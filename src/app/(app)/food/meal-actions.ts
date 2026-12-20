@@ -53,7 +53,7 @@ export async function logIdea(foods: IdeaFood[]): Promise<{ error: string | null
       const k = f.amount / f.per.base;
       const r1 = (x: number | null) => (x == null ? null : Math.round(x * k * 10) / 10);
       const r = await logFood({ day: today, name: f.name, kcal: Math.round(f.per.kcal * k), protein_g: r1(f.per.protein_g) ?? 0,
-        carbs_g: r1(f.per.carbs_g), fat_g: r1(f.per.fat_g), portion: `${Math.round(f.amount)} g`, source: "text" });
+        carbs_g: r1(f.per.carbs_g), fat_g: r1(f.per.fat_g), portion: `${Math.round(f.amount)} ${f.unit === "ml" ? "ml" : "g"}`, source: "text" });
       if (r.error) return r;
     }
   }

@@ -114,7 +114,17 @@ const FOODS = {
   olives: ["Olives", 145, 1, 4, 15],
   chorizo: ["Chorizo", 380, 22, 2, 32],
   pickled: ["Pickled red onion", 45, 1, 10, 0.1],
+  // Broths, per 100 ml (see LIQUIDS).
+  chickbroth: ["Chicken broth", 15, 2, 1, 0.5],
+  beefbroth: ["Beef broth", 15, 2.5, 1, 0.3],
+  bonebroth: ["Bone broth", 35, 6.5, 0.5, 0.6],
+  vegbroth: ["Vegetable broth", 8, 0.3, 1.5, 0.1],
+  misobroth: ["Miso broth", 25, 2, 3, 0.8],
+  phobroth: ["Spiced pho broth", 20, 1.5, 3, 0.3],
 } satisfies Record<string, [string, number, number, number, number]>;
+
+/** Foods measured in millilitres, not grams. */
+const LIQUIDS = new Set<keyof typeof FOODS>(["chickbroth", "beefbroth", "bonebroth", "vegbroth", "misobroth", "phobroth"]);
 
 /** The word each food takes in a dish title. */
 const WORD: Partial<Record<keyof typeof FOODS, string>> = { chicken: "chicken", thigh: "chicken", turkey: "turkey", beef: "beef", steak: "steak", pork: "pork", cod: "cod", hake: "hake", salmon: "salmon", prawns: "prawn", lamb: "lamb", duck: "duck", seabass: "sea bass", monkfish: "monkfish", swordfish: "swordfish", ham: "ham", tofu: "tofu", yogurt: "yogurt", cottage: "cottage cheese", rice: "rice", potatoes: "potatoes", mash: "mash", sweetpot: "sweet potato", noodles: "noodles", couscous: "couscous", quinoa: "quinoa", beans: "white beans", chickpeas: "chickpea" };
@@ -180,6 +190,11 @@ const LUNCH_DINNER: Dish[] = [
   ["Carnitas-style {0} tacos", [[["pork", 160], ["chicken", 160]], [["corntortilla", 100]], [["slaw", 100]], [["salsa", 60]], [["guac", 40]]]],
   ["{0} tacos with mango salsa", [[["prawns", 200], ["cod", 220]], [["corntortilla", 100]], [["mango", 100]], [["slaw", 100]], [["guac", 40]]]],
   ["{0} quesadilla", [[["chicken", 140], ["beef", 140]], [["tortilla", 110]], [["cheddar", 30]], [["peppers", 120]], [["salsa", 60]]]],
+  ["{0} and rice noodle soup", [[["chicken", 150], ["prawns", 150]], [["chickbroth", 400], ["bonebroth", 400]], [["ricenoodles", 150]], [["pakchoi", 150]], [["soy", 15]]]],
+  ["{0} and white bean soup with toast", [[["chicken", 140], ["turkey", 140]], [["chickbroth", 400], ["bonebroth", 400]], [["beans", 150]], [["spinach", 100]], [["bread", 70]]]],
+  ["Miso {0} broth with udon", [[["tofu", 150], ["prawns", 150]], [["misobroth", 350]], [["udon", 170]], [["pakchoi", 120]]]],
+  ["Beef pho", [[["steak", 130]], [["phobroth", 400], ["beefbroth", 400]], [["ricenoodles", 170]], [["salad", 80]], [["soy", 15]]]],
+  ["{0} and lentil soup", [[["thigh", 130], ["turkey", 140]], [["vegbroth", 400], ["chickbroth", 400]], [["lentils", 150]], [["peppers", 120]], [["yogsauce", 40]]]],
   ["{0} chilli with rice", [[["beef", 160], ["turkey", 160]], [["rice", 140]], [["blackbeans", 120]], [["passata", 150]], [["yogsauce", 40]]]],
 ];
 
@@ -208,7 +223,7 @@ const BREAKFAST: Dish[] = [
 
 function toFood(key: keyof typeof FOODS, amount: number): IdeaFood {
   const [name, kcal, protein_g, carbs_g, fat_g] = FOODS[key];
-  return { name, short: WORD[key] ?? key, amount, unit: "g", savedId: null, per: { kcal, protein_g, carbs_g, fat_g, base: 100 } };
+  return { name, short: WORD[key] ?? key, amount, unit: LIQUIDS.has(key) ? "ml" : "g", savedId: null, per: { kcal, protein_g, carbs_g, fat_g, base: 100 } };
 }
 
 /** Fish, poultry and so on, so two cuts of the same thing don't count as variety. */

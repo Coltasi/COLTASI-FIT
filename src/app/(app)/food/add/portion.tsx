@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { FRACTIONS, fractionLabel, kcalMismatch, macroLine, scale, type Label } from "@/lib/portion";
+import { FRACTIONS, fractionLabel, kcalMismatch, macroLine, scale, type Label, type Unit } from "@/lib/portion";
 
 /** A food being logged: the label's numbers (as typed) and how much of it was eaten. */
 export type Draft = {
@@ -10,6 +10,8 @@ export type Draft = {
   per: "100g" | "pack";
   /** Grams the numbers are for in "100g" mode, when a saved food uses something other than 100. */
   baseG?: number | null;
+  /** Grams or millilitres. Missing = grams. */
+  unit?: Unit;
   packG: string;
   /** Grams in "100g" mode, packs/servings in "pack" mode. */
   amount: string;
@@ -39,11 +41,12 @@ export function draftLabel(d: Draft): Label | null {
     kcal, protein_g: num(d.protein) ?? 0, carbs_g: num(d.carbs), fat_g: num(d.fat),
     baseG: d.per === "100g" ? (d.baseG ?? 100) : null,
     packG: pack && pack > 0 ? pack : null,
+    unit: d.unit ?? "g",
   };
 }
 
 /** The parts of a draft that make up the food itself (not how much was eaten). */
-export const labelKey = (d: Draft) => JSON.stringify([d.name.trim(), d.kcal, d.protein, d.carbs, d.fat, d.per, d.baseG ?? null, d.packG]);
+export const labelKey = (d: Draft) => JSON.stringify([d.name.trim(), d.kcal, d.protein, d.carbs, d.fat, d.per, d.baseG ?? null, d.packG, d.unit ?? "g"]);
 
 export function draftAmount(d: Draft) {
   const a = num(d.amount);
@@ -63,6 +66,7 @@ export function Portion({ draft: d, onChange, saveIt, onSaveIt, busy, onSubmit }
   const pack = num(d.packG);
   const saved = !!d.savedId;
   const grams = d.per === "100g";
+  const unit = d.unit ?? "g";
 
   // Saved foods are tapped at the top of the screen: bring this panel into view.
   const key = d.savedId ?? d.source;
@@ -97,10 +101,19 @@ export function Portion({ draft: d, onChange, saveIt, onSaveIt, busy, onSubmit }
             <span className="flab" style={{ margin: 0 }}>Nutrition on the label</span>
             <div className="segc" role="group" aria-label="Label numbers are for">
               <button type="button" className={grams ? "on" : ""} aria-pressed={grams}
-                onClick={() => { if (!grams) set({ per: "100g", amount: pack ? fmt(pack) : "" }); }}>Per 100 g (label)</button>
+                onClick={() => { if (!grams) set({ per: "100g", amount: pack ? fmt(pack) : "" }); }}>Per 100 {unit} (label)</button>
               <button type="button" className={!grams ? "on" : ""} aria-pressed={!grams}
                 onClick={() => { if (grams) set({ per: "pack", amount: "1" }); }}>Per pack or serving</button>
             </div>
+            {grams ? (
+              <div className="segc" role="group" aria-label="Measured in">
+                {(["g", "ml"] as const).map((u) => (
+                  <button key={u} type="button" className={unit === u ? "on" : ""} aria-pressed={unit === u} onClick={() => set({ unit: u })}>
+                    {u === "g" ? "Grams (g)" : "Millilitres (ml)"}
+                  </button>
+                ))}
+              </div>
+            ) : null}
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               <Num label="Energy" unit="kcal" value={d.kcal} onChange={(v) => set({ kcal: v })} numeric />
               <Num label="Fat" unit="g" value={d.fat} onChange={(v) => set({ fat: v })} />
@@ -113,7 +126,7 @@ export function Portion({ draft: d, onChange, saveIt, onSaveIt, busy, onSubmit }
               </p>
             ) : null}
             {grams ? (
-              <Num label="Pack size" unit="g" value={d.packG} onChange={(v) => set({ packG: v })} />
+              <Num label="Pack size" unit={unit} value={d.packG} onChange={(v) => set({ packG: v })} />
             ) : null}
           </div>
         </>
@@ -123,14 +136,14 @@ export function Portion({ draft: d, onChange, saveIt, onSaveIt, busy, onSubmit }
         <span className="flab" style={{ margin: 0 }}>How much did you have?</span>
         {grams ? (
           <label style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <input ref={gramsRef} className="fld" inputMode="decimal" aria-label="Grams eaten" placeholder="Weight" value={d.amount} onChange={(e) => set({ amount: e.target.value })} style={{ width: 120 }} />
-            <span className="ln">g</span>
-            {d.guessG && !d.amount ? <span className="cap" style={{ fontSize: 15 }}>Looks like about {Math.round(d.guessG)} g</span> : null}
+            <input ref={gramsRef} className="fld" inputMode="decimal" aria-label={unit === "ml" ? "Millilitres had" : "Grams eaten"} placeholder={unit === "ml" ? "Amount" : "Weight"} value={d.amount} onChange={(e) => set({ amount: e.target.value })} style={{ width: 120 }} />
+            <span className="ln">{unit}</span>
+            {d.guessG && !d.amount ? <span className="cap" style={{ fontSize: 15 }}>Looks like about {Math.round(d.guessG)} {unit}</span> : null}
           </label>
         ) : null}
         {picks.length ? (
           <>
-            {grams ? <span className="cap" style={{ fontSize: 15 }}>Or part of the {fmt(pack!)} g pack</span> : null}
+            {grams ? <span className="cap" style={{ fontSize: 15 }}>Or part of the {fmt(pack!)} {unit} pack</span> : null}
             <div role="group" aria-label={grams ? "Part of the pack" : "Packs or servings"}
               style={{ display: "grid", gridTemplateColumns: `repeat(${grams ? picks.length : 4}, minmax(0, 1fr))`, gap: 8 }}>
               {picks.map((p) => (
@@ -146,7 +159,7 @@ export function Portion({ draft: d, onChange, saveIt, onSaveIt, busy, onSubmit }
         {eaten ? (
           <>
             <p style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "baseline" }}>
-              <span className="ln">You had {grams ? `${fmt(amount!)} g` : `${fractionLabel(amount!)} ${amount! > 1 ? "packs" : "pack"}`}</span>
+              <span className="ln">You had {grams ? `${fmt(amount!)} ${unit}` : `${fractionLabel(amount!)} ${amount! > 1 ? "packs" : "pack"}`}</span>
               <span className="num" style={{ fontSize: 20, fontWeight: 800 }}>{eaten.kcal} kcal</span>
             </p>
             <p className="cap" style={{ marginTop: 2 }}>{macroLine(eaten)}</p>
