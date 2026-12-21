@@ -197,7 +197,7 @@ export async function runOp(c: Ctx, op: Exclude<Op, FoodOp>): Promise<void> {
       const row = (lib ?? [])[0] as { id: string; moves: { name: string; dose: string; sets?: number }[] | null } | undefined;
       const moves = row?.moves ?? [];
       if (moves.some((m) => m.name.toLowerCase() === name.toLowerCase())) return;
-      const next = [...moves, { name, dose: "", sets: 3 }].slice(-20);
+      const next = [...moves, { name, dose: "", sets: 3 }].slice(-60);
       if (row) fail((await supabase.from("finishers").update({ moves: next }).eq("id", row.id)).error);
       else fail((await supabase.from("finishers").insert({ user_id: c.userId, name: AB_FINISHER_NAME, moves: next, is_default: true, position: 0 })).error);
       return;

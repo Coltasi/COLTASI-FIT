@@ -24,6 +24,7 @@ export function AbFinisher({ sessionId, initial, pool, skip, onDone, onChange }:
   const [seen, setSeen] = useState<string[]>(first ? [first.name] : []);
   const [editing, setEditing] = useState(false);
   const [typing, setTyping] = useState<string | null>(null);
+  const [listing, setListing] = useState(false);
   const lastDone = (name: string) => pool.find((p) => p.name.toLowerCase() === name.toLowerCase())?.lastDone ?? null;
 
   function save(next: AbMove | null, keepName?: string) {
@@ -45,6 +46,12 @@ export function AbFinisher({ sessionId, initial, pool, skip, onDone, onChange }:
     }
     if (!p) return;
     setSeen([...nextSeen, p.name]);
+    setEditing(false);
+    save({ name: p.name, dose: p.dose, sets: p.sets, done: false });
+  }
+  function choose(p: AbPick) {
+    setSeen((x) => [...x, p.name]);
+    setListing(false);
     setEditing(false);
     save({ name: p.name, dose: p.dose, sets: p.sets, done: false });
   }
@@ -122,6 +129,22 @@ export function AbFinisher({ sessionId, initial, pool, skip, onDone, onChange }:
           <Shuffle />{move ? "Pick another" : "Pick my ab finisher"}
         </button>
       )}
+      {move?.done || !pool.length ? null : (
+        <button type="button" className="btn2" aria-expanded={listing} onClick={() => setListing(!listing)}>
+          {listing ? "Hide my moves" : `See all my moves (${pool.length})`}
+        </button>
+      )}
+      {listing && !move?.done ? (
+        <div style={{ display: "grid", gap: 8 }}>
+          {pool.map((p) => (
+            <button key={p.name} type="button" className="btn2" aria-pressed={move?.name === p.name} onClick={() => choose(p)}
+              style={{ width: "100%", minHeight: 48, justifyContent: "space-between", gap: 12, textAlign: "left" }}>
+              <span>{p.name}</span>
+              <span style={{ fontSize: 15, color: "var(--muted)", flexShrink: 0 }}>{p.lastDone ? mdy(p.lastDone) : "New"}</span>
+            </button>
+          ))}
+        </div>
+      ) : null}
       {move?.done ? null : (
         <div style={{ display: "flex", gap: 8 }}>
           {move ? <button type="button" className="btn2" onClick={() => setEditing(!editing)}>Edit</button> : null}
