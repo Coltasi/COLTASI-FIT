@@ -67,21 +67,17 @@ export function AddFood({ day, back, saved: fromServer, onDone }: { day: string;
   const galleryRef = useRef<HTMLInputElement>(null);
   // Everything logged while on this screen. You stay here to add more; Done goes back to Food.
   const [added, setAdded] = useState<{ name: string; kcal: number; protein: number }[]>([]);
-  // Scrolling after a log: the + you tapped stays put on screen (the Added card above it grows),
-  // and after "Log it" you're taken back to the search box for the next food.
-  const anchor = useRef<{ id: string; top: number } | null>(null);
-  const toSearch = useRef(false);
+  // The entry panel takes over the screen, so it opens at the top without scrolling to find it.
+  // Closing it puts you back where you were. Nothing else here moves the page.
+  const returnY = useRef(0);
+  const open = !!draft;
+  const wasOpen = useRef(false);
   useLayoutEffect(() => {
-    if (anchor.current) {
-      const el = document.querySelector(`[data-saved="${anchor.current.id}"]`);
-      if (el) window.scrollBy(0, el.getBoundingClientRect().top - anchor.current.top);
-      anchor.current = null;
-    }
-    if (toSearch.current) {
-      toSearch.current = false;
-      searchRef.current?.scrollIntoView({ block: "start" });
-    }
-  }, [added]);
+    if (open === wasOpen.current) return;
+    wasOpen.current = open;
+    window.scrollTo(0, open ? 0 : returnY.current);
+  }, [open]);
+  const openDraft = (d: Draft) => { returnY.current = window.scrollY; setDraft(d); };
 
   // Keep an unfinished entry if you leave the screen (or the phone reloads it) before tapping Log it.
   const draftKey = `coltasi-food-draft-${day}`;
@@ -139,7 +135,7 @@ export function AddFood({ day, back, saved: fromServer, onDone }: { day: string;
     setErr(null);
     const d: Draft = { name: s.name, kcal: str(l.kcal), protein: str(l.protein_g), carbs: str(l.carbs_g), fat: str(l.fat_g), per: l.baseG ? "100g" : "pack",
       baseG: l.baseG, unit: l.unit ?? "g", packG: str(l.packG), amount: str(s.lastAmount ?? (l.baseG ?? 1)), source: "saved", savedId: s.id };
-    setDraft({ ...d, orig: labelKey(d) });
+    openDraft({ ...d, orig: labelKey(d) });
   }
 
   /** The + on a saved food: log the same amount as last time, in one tap. */
@@ -150,7 +146,6 @@ export function AddFood({ day, back, saved: fromServer, onDone }: { day: string;
     const problem = await put({ name: s.name, ...m, portion: portionText(s.label, amount), source: "saved" }, { savedId: s.id, amount, save: null });
     setBusy(null);
     if (problem) { setErr(problem); return; }
-    toSearch.current = true;
     logged(s.name, m.kcal, m.protein_g);
   }
 
@@ -164,8 +159,8 @@ export function AddFood({ day, back, saved: fromServer, onDone }: { day: string;
     setBusy("estimate"); setPhoto(url);
     try {
       const r = await withTimeout(estimateFood({ photo: url, text: desc }));
-      if ("error" in r) { setErr(r.error); setDraft({ ...blank, name: desc || "Meal" }); }
-      else setDraft(fromEstimate(r, "photo"));
+      if ("error" in r) { setErr(r.error); openDraft({ ...blank, name: desc || "Meal" }); }
+      else openDraft(fromEstimate(r, "photo"));
     } catch { keep(); }
     setBusy(null);
   }
@@ -185,9 +180,9 @@ export function AddFood({ day, back, saved: fromServer, onDone }: { day: string;
     setErr(null); setBusy("estimate");
     try {
       const r = await withTimeout(estimateFood({ photo, text: desc }));
-      if ("error" in r) { setErr(r.error); setDraft({ ...blank, name: desc.slice(0, 60) }); }
-      else setDraft(fromEstimate(r, photo ? "photo" : "text"));
-    } catch { setErr("No signal, so it can't estimate. Enter the numbers yourself."); setDraft({ ...blank, name: desc.slice(0, 60) }); }
+      if ("error" in r) { setErr(r.error); openDraft({ ...blank, name: desc.slice(0, 60) }); }
+      else openDraft(fromEstimate(r, photo ? "photo" : "text"));
+    } catch { setErr("No signal, so it can't estimate. Enter the numbers yourself."); openDraft({ ...blank, name: desc.slice(0, 60) }); }
     setBusy(null);
   }
 
@@ -214,26 +209,26 @@ export function AddFood({ day, back, saved: fromServer, onDone }: { day: string;
     );
     setBusy(null);
     if (problem) { setErr(problem); return; }
-    toSearch.current = true;
+    if (q.trim()) returnY.current = 0; // the search clears, so the old spot no longer means anything
     logged(draft.name.trim(), m.kcal, m.protein_g);
   }
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-      <div style={{ position: "relative" }}>
+      {draft ? null : <div style={{ position: "relative" }}>
         <span aria-hidden="true" style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "var(--rust)", display: "flex" }}><IconSearch size={20} /></span>
         <input className="fld" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search or describe a meal" aria-label="Search saved foods or describe a meal"
           onKeyDown={(e) => { if (e.key === "Enter" && q.trim() && !shown.length) { e.preventDefault(); onDescribe(); } }}
-          style={{ paddingLeft: 44, paddingRight: q ? 52 : undefined, border: "2px solid var(--rust)", width: "100%", scrollMarginTop: 16 }} ref={searchRef} />
+          style={{ paddingLeft: 44, paddingRight: q ? 52 : undefined, border: "2px solid var(--rust)", width: "100%" }} ref={searchRef} />
         {q ? (
           <button type="button" aria-label="Clear search" onClick={() => { setQ(""); setErr(null); searchRef.current?.focus(); }}
             style={{ position: "absolute", right: 4, top: "50%", transform: "translateY(-50%)", width: 44, height: 44, border: 0, borderRadius: 10, background: "transparent", color: "var(--muted)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
             <IconX size={22} />
           </button>
         ) : null}
-      </div>
+      </div>}
 
-      {!q.trim() ? (
+      {!draft && !q.trim() ? (
         <div style={{ display: "grid", gap: 10 }}>
           <button type="button" className="btn" disabled={!!busy} onClick={() => cameraRef.current?.click()} style={{ height: 56, width: "100%", gap: 10 }}>
             <IconCamera size={22} />Take a photo
@@ -242,7 +237,7 @@ export function AddFood({ day, back, saved: fromServer, onDone }: { day: string;
             <button type="button" disabled={!!busy} onClick={() => galleryRef.current?.click()} style={blueBtn}>
               <IconImage size={20} />Gallery
             </button>
-            <button type="button" disabled={!!busy} onClick={() => { setErr(null); setSaveIt(true); setDraft(blank); }} style={blueBtn}>
+            <button type="button" disabled={!!busy} onClick={() => { setErr(null); setSaveIt(true); openDraft(blank); }} style={blueBtn}>
               <IconPen size={18} />Type it in
             </button>
           </div>
@@ -256,7 +251,7 @@ export function AddFood({ day, back, saved: fromServer, onDone }: { day: string;
           <span style={{ fontSize: 15, fontWeight: 600 }}>Estimating…</span>
         </div>
       ) : null}
-      {err ? <p className="err">{err}</p> : null}
+      {err && !draft ? <p className="err">{err}</p> : null}
 
       {held ? (
         <div className="card" style={{ padding: 16, display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14, border: "2px solid var(--kingfisher)" }}>
@@ -288,13 +283,14 @@ export function AddFood({ day, back, saved: fromServer, onDone }: { day: string;
       {draft ? (
         <>
           <Portion draft={draft} onChange={setDraft} saveIt={saveIt} onSaveIt={setSaveIt} busy={busy === "log"} onSubmit={submit} />
+          {err ? <p className="err" role="alert">{err}</p> : null}
           <button type="button" className="btn2" disabled={busy === "log"} onClick={() => { setDraft(null); setErr(null); setPhoto(null); }} style={{ height: 50, width: "100%" }}>
             Cancel
           </button>
         </>
       ) : null}
 
-      {q.trim() && !shown.length ? null : <section className="card" aria-label="Saved foods" style={{ padding: 0 }}>
+      {draft || (q.trim() && !shown.length) ? null : <section className="card" aria-label="Saved foods" style={{ padding: 0 }}>
         <div style={{ padding: "16px 16px 0", display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
           <h2 className="sec">{q.trim() ? "Matching saved foods" : "Saved foods"}</h2>
         </div>
@@ -339,7 +335,7 @@ export function AddFood({ day, back, saved: fromServer, onDone }: { day: string;
         </div>
       </section>}
 
-      {online && q.trim() ? (
+      {!draft && online && q.trim() ? (
         <button type="button" disabled={!!busy} onClick={onDescribe}
           style={shown.length
             ? { ...blueBtn, width: "100%", background: "transparent", border: "2px solid var(--tint-blue)", justifyContent: "flex-start", padding: "0 16px" }

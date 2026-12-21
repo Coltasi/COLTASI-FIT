@@ -122,7 +122,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
           {items.length ? (
             <div className="list" style={{ borderTop: "1px solid var(--line-soft)", padding: "0 20px" }}>
               {items.map((r) => (
-                <Link key={r.id} prefetch={false} scroll={false} href={q({ edit: "1", item: r.id })} className="li" aria-label={`Edit ${r.name}`} style={{ textDecoration: "none", color: "inherit" }}>
+                <Link key={r.id} prefetch={false} href={q({ edit: "1", item: r.id })} className="li" aria-label={`Edit ${r.name}`} style={{ textDecoration: "none", color: "inherit" }}>
                   <div style={{ flexGrow: 1, minWidth: 0 }}>
                     <p className="t" style={{ fontSize: 17, lineHeight: 1.3 }}>{r.name}</p>
                     <p className="s">{r.portion ? `${r.portion} · ` : ""}{macroLine(r)}</p>

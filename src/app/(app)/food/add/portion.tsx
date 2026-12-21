@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useRef } from "react";
 import { FRACTIONS, fractionLabel, kcalMismatch, macroLine, scale, type Label, type Unit } from "@/lib/portion";
 
 /** A food being logged: the label's numbers (as typed) and how much of it was eaten. */
@@ -58,7 +57,6 @@ const fmt = (n: number) => String(Math.round(n * 10) / 10);
 export function Portion({ draft: d, onChange, saveIt, onSaveIt, busy, onSubmit }: {
   draft: Draft; onChange: (d: Draft) => void; saveIt: boolean; onSaveIt: (v: boolean) => void; busy: boolean; onSubmit: () => void;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
   const set = (patch: Partial<Draft>) => onChange({ ...d, ...patch });
   const label = draftLabel(d);
   const amount = draftAmount(d);
@@ -68,13 +66,6 @@ export function Portion({ draft: d, onChange, saveIt, onSaveIt, busy, onSubmit }
   const grams = d.per === "100g";
   const unit = d.unit ?? "g";
 
-  // Saved foods are tapped at the top of the screen: bring this panel into view.
-  const key = d.savedId ?? d.source;
-  useEffect(() => { ref.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }, [key]);
-  // From a photo, go straight to the grams box so you can type what the scale says.
-  const gramsRef = useRef<HTMLInputElement>(null);
-  useEffect(() => { if (d.source === "photo" && !d.amount) gramsRef.current?.focus({ preventScroll: true }); }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
-
   /** Quick picks: parts of the pack in grams mode (needs the pack weight), otherwise parts of a pack/serving. */
   const picks = grams
     ? (pack ? FRACTIONS.filter((f) => f.v <= 1).map((f) => ({ l: f.v === 1 ? "All" : f.l, v: Math.round(pack * f.v) })) : [])
@@ -82,7 +73,7 @@ export function Portion({ draft: d, onChange, saveIt, onSaveIt, busy, onSubmit }
   const picked = (v: number) => amount != null && Math.abs(amount - v) < (grams ? 0.5 : 0.005);
 
   return (
-    <div ref={ref} className="card" style={{ padding: 16, display: "grid", gap: 14, border: "2px solid var(--navy)", scrollMarginTop: 16 }}>
+    <div className="card" style={{ padding: 16, display: "grid", gap: 14, border: "2px solid var(--navy)" }}>
       {d.source === "photo" || d.source === "text" ? (
         <p style={{ fontSize: 15, display: "flex", gap: 8, alignItems: "flex-start" }}><span><b>{d.fromLabel ? "Read from the label." : "Estimated, not from a label: check it."}</b> {d.note ? `${d.note} ` : ""}{d.source === "photo" ? "Weigh it and enter the grams below." : ""}</span></p>
       ) : null}
@@ -136,7 +127,7 @@ export function Portion({ draft: d, onChange, saveIt, onSaveIt, busy, onSubmit }
         <span className="flab" style={{ margin: 0 }}>How much did you have?</span>
         {grams ? (
           <label style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <input ref={gramsRef} className="fld" inputMode="decimal" aria-label={unit === "ml" ? "Millilitres had" : "Grams eaten"} placeholder={unit === "ml" ? "Amount" : "Weight"} value={d.amount} onChange={(e) => set({ amount: e.target.value })} style={{ width: 120 }} />
+            <input className="fld" inputMode="decimal" aria-label={unit === "ml" ? "Millilitres had" : "Grams eaten"} placeholder={unit === "ml" ? "Amount" : "Weight"} value={d.amount} onChange={(e) => set({ amount: e.target.value })} style={{ width: 120 }} />
             <span className="ln">{unit}</span>
             {d.guessG && !d.amount ? <span className="cap" style={{ fontSize: 15 }}>Looks like about {Math.round(d.guessG)} {unit}</span> : null}
           </label>

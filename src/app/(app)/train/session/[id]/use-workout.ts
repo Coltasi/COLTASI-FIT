@@ -33,13 +33,14 @@ export function useWorkout({ session, exercises: initial, candidates, owed: init
   const [fin, setFin] = useState<{ on: boolean; moves: AbMove[] }>({ on: session.finisher, moves: session.finisher_moves ?? [] });
   // Opening a workout starts at the top, not wherever the last page was scrolled to.
   useEffect(() => { window.scrollTo(0, 0); }, [session.id]);
-  // When a different lift opens, bring its card's top into view (rows above it can shift the page).
+  // When a different lift opens, leave the page where it is. Only if the rows collapsing above it
+  // pushed the new card off the top of the screen, bring its top back.
   const cardRef = useRef<HTMLDivElement | null>(null);
   const firstOpen = useRef(true);
   useEffect(() => {
     if (firstOpen.current) { firstOpen.current = false; return; }
     const el = cardRef.current;
-    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: "start" });
   }, [openId]);
   /** Pending move to the next lift after the last rating tap. */
   const advance = useRef<ReturnType<typeof setTimeout> | null>(null);
