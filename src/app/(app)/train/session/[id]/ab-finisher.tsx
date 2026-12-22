@@ -25,6 +25,18 @@ export function AbFinisher({ sessionId, initial, pool, skip, onDone, onChange }:
   const [editing, setEditing] = useState(false);
   const [typing, setTyping] = useState<string | null>(null);
   const [listing, setListing] = useState(false);
+  // A move set from outside this card (Want more, a typed ab move) replaces the one shown. Done this way,
+  // not by remounting the card, so "Pick another" remembers what it has already offered.
+  const incoming = first?.name ?? "";
+  const [prevIncoming, setPrevIncoming] = useState(incoming);
+  if (incoming !== prevIncoming) {
+    setPrevIncoming(incoming);
+    if (first && first.name !== move?.name) {
+      setMove(first);
+      setSeen((x) => [...x, first.name]);
+      setEditing(false);
+    }
+  }
   const lastDone = (name: string) => pool.find((p) => p.name.toLowerCase() === name.toLowerCase())?.lastDone ?? null;
 
   function save(next: AbMove | null, keepName?: string) {
@@ -33,7 +45,7 @@ export function AbFinisher({ sessionId, initial, pool, skip, onDone, onChange }:
     const moves = next ? [next] : [];
     void enqueue({ a: "finisher", sessionId, finisher: { name: AB_FINISHER_NAME, moves } });
     if (keepName) void enqueue({ a: "finisherMove", name: keepName });
-    // Only the name changing remounts this card; ticks and sets don't need to.
+    // Only a new name needs passing up; ticks and sets don't.
     if ((next?.name ?? "") !== (move?.name ?? "")) onChange?.(moves);
   }
 

@@ -79,7 +79,7 @@ export function SessionView(props: LiveProps) {
   const dragRows = after.filter((e) => !e.skipped && !isDone(e));
   after.filter((e) => e.skipped || isDone(e)).forEach((e) => bottom.push(exRow(e)));
   if (fin.on) bottom.push(
-    <AbFinisher key={`finisher-${fin.moves.map((m) => m.name).join("|")}`} sessionId={session.id} initial={fin.moves} pool={abPool} skip={abSkip}
+    <AbFinisher key="finisher" sessionId={session.id} initial={fin.moves} pool={abPool} skip={abSkip}
       onDone={(d) => setExtras((x) => ({ ...x, finisher_done: d }))} onChange={(moves) => setFin({ on: true, moves })} />,
   );
   if (session.cooldown) bottom.push(
