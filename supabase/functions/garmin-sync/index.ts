@@ -5,10 +5,15 @@
 //     "sync"                syncs the last 3 days now
 //     "disconnect"          forgets the key (Garmin data already saved stays)
 // The API key is only readable with the service role; the app can see the status columns only.
+// Garmin's token endpoint rejects Supabase's IPs, so calls go through the garmin-proxy Cloudflare Worker
+// when the GARMIN_PROXY_KEY secret is set. Without it, calls go to Garmin directly.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-const HOST = "https://personal.connectapi.garmin.com";
+const PROXY = "https://garmin-proxy.colin-724.workers.dev";
+const PKEY = Deno.env.get("GARMIN_PROXY_KEY");
+const HOST = PKEY ? PROXY : "https://personal.connectapi.garmin.com";
+const PX: Record<string, string> = PKEY ? { "x-proxy-key": PKEY } : {};
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type" };
 
 type Link = { user_id: string; api_key: string; access_token: string | null; token_expires_at: string | null };
@@ -27,9 +32,18 @@ async function secret(name: string) {
 
 /** Swaps the API key for a 24 h access token (plain-text JWT). */
 async function mintToken(apiKey: string) {
-  const r = await fetch(`${HOST}/personalapitoken-service/personal-api/personal-api-key/token`, { method: "POST", headers: { Authorization: `ApiKey ${apiKey}` } });
-  const text = (await r.text()).trim();
-  if (!r.ok) throw new GarminError(r.status, r.status === 401 || r.status === 403 ? "Garmin didn't accept that key. It may be mistyped, deleted or expired." : `Garmin token error ${r.status}`);
+  // Retries a couple of times on Garmin 5xx, and keeps Garmin's own message so a failure says why.
+  let r!: Response, text = "";
+  for (let attempt = 0; attempt < 3; attempt++) {
+    r = await fetch(`${HOST}/personalapitoken-service/personal-api/personal-api-key/token`, { method: "POST", headers: { Authorization: `ApiKey ${apiKey}`, ...PX } });
+    text = (await r.text()).trim();
+    if (r.status < 500) break;
+    await new Promise((res) => setTimeout(res, 1500 * (attempt + 1)));
+  }
+  if (!r.ok) {
+    if (r.status === 401 || r.status === 403) throw new GarminError(r.status, "Garmin didn't accept that key. It may be mistyped, deleted or expired.");
+    throw new GarminError(r.status, `Garmin token error ${r.status}: ${text.replace(/\s+/g, " ").slice(0, 160)}`);
+  }
   let token = text;
   try { const j = JSON.parse(text); token = j.access_token ?? j.accessToken ?? j.token ?? text; } catch { /* plain text */ }
   let exp = Date.now() + 23 * 3600e3;
@@ -48,7 +62,7 @@ async function tokenFor(link: Link) {
 async function get(link: Link, path: string, params: Record<string, string>) {
   const url = `${HOST}${path}?${new URLSearchParams(params)}`;
   for (let attempt = 0; attempt < 2; attempt++) {
-    const r = await fetch(url, { headers: { Authorization: `Bearer ${await tokenFor(link)}`, Accept: "application/json" } });
+    const r = await fetch(url, { headers: { Authorization: `Bearer ${await tokenFor(link)}`, Accept: "application/json", ...PX } });
     if (r.status === 401 && attempt === 0) { link.access_token = null; continue; }
     if (r.status === 204) return null;
     if (!r.ok) throw new GarminError(r.status, `Garmin ${path} ${r.status}: ${(await r.text()).slice(0, 160)}`);
@@ -113,9 +127,12 @@ async function syncRange(link: Link, from: string, to: string) {
   if (sleep.length) await admin.from("sleep_logs").upsert(sleep, { onConflict: "user_id,night_of" });
 
   // Daily burn for Food: average total calories over the last 14 finished days (needs 7).
+  // A day the watch only half uploaded has less than a full day's resting burn, so it is left out.
   const today = todayLocal();
-  const { data: burn } = await admin.from("garmin_days").select("kcal_total").eq("user_id", uid).gte("day", addDays(today, -14)).lt("day", today).not("kcal_total", "is", null);
-  const vals = ((burn ?? []) as { kcal_total: number }[]).map((x) => x.kcal_total).filter((v) => v > 1200);
+  const { data: burn } = await admin.from("garmin_days").select("kcal_total, kcal_resting").eq("user_id", uid).gte("day", addDays(today, -14)).lt("day", today).not("kcal_total", "is", null);
+  const past = (burn ?? []) as { kcal_total: number; kcal_resting: number | null }[];
+  const fullRest = Math.max(0, ...past.map((x) => x.kcal_resting ?? 0));
+  const vals = past.filter((x) => x.kcal_total > 1200 && (x.kcal_resting == null || x.kcal_resting >= fullRest * 0.95)).map((x) => x.kcal_total);
   if (vals.length >= 7) await admin.from("profiles").update({ burn_kcal: Math.round(vals.reduce((s, v) => s + v, 0) / vals.length) }).eq("id", uid);
 
   return rows.length;
