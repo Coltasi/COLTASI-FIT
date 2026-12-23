@@ -1,8 +1,9 @@
-import Link from "next/link";
 import { BackHeader } from "@/components/ui";
 import { getContext, getProgram, getWeekState } from "@/lib/data";
 import { fmtDow, fmtShort } from "@/lib/dates";
 import { startCustom } from "../actions";
+import { PickLink } from "../pick-link";
+import { pickValue } from "@/lib/train-pick";
 import { CustomButton } from "./custom-button";
 import { PhoneStartForm } from "@/components/phone-start";
 
@@ -21,14 +22,14 @@ export default async function ChoosePage() {
     const doneOn = week.done.get(d.id);
     const next = week.nextDay?.id === d.id;
     return (
-      <Link prefetch={false} href={`/train?day=${d.id}`} className="row" style={next ? { background: "var(--tint-ember-soft)" } : undefined}>
+      <PickLink pick={pickValue(d.id, today, week.doneToday.length)} prefetch={false} href={`/train?day=${d.id}`} className="row" style={next ? { background: "var(--tint-ember-soft)" } : undefined}>
         <span style={{ width: 22, height: 22, borderRadius: "50%", flexShrink: 0, border: next ? "7px solid var(--ember)" : "1.5px solid var(--check-line)" }} />
         <span style={{ flexGrow: 1 }}>
           <span className="ln" style={{ display: "block" }}>{d.name}</span>
           <span className="cap">{d.exercises.length} lifts{lastByDay.get(d.id) ? ` · last ${fmtShort(lastByDay.get(d.id)!)}` : ""}</span>
         </span>
         {doneOn ? <span className="tag neutral">Done {fmtDow(doneOn)}</span> : next ? <span className="tag ember">Next up</span> : null}
-      </Link>
+      </PickLink>
     );
   };
 

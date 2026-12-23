@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { PickLink } from "./pick-link";
 import { useState } from "react";
 import { AB_FINISHER_NAME, DEFAULT_AB_MOVES } from "@/lib/finisher";
 import { useFormStatus } from "react-dom";
@@ -84,9 +85,9 @@ export function StartForm({ dayId, dayName, eyebrow, meta, units, lifts, finishe
           </div>
         ) : null}
         {backTo ? (
-          <Link prefetch={false} scroll={false} href="/train" style={{ ...secondary, background: "transparent", border: "1.5px solid rgba(255,255,255,.35)" }}>
+          <PickLink pick="" prefetch={false} scroll={false} href="/train" style={{ ...secondary, background: "transparent", border: "1.5px solid rgba(255,255,255,.35)" }}>
             Back to {backTo}
-          </Link>
+          </PickLink>
         ) : null}
       </section>
 

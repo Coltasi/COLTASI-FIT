@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PickLink } from "./pick-link";
 import { IconCheck } from "@/components/icons";
 import { tint } from "@/lib/day-colors";
 
@@ -14,8 +15,9 @@ const small = { fontSize: 14, fontWeight: 700 };
  * Tapping an upcoming tile selects it: the workout card, plan and Start button below all switch to it
  * (same page, scroll position kept). The next one in the rotation is marked "Next"; the selected one has a ring.
  */
-export function WeekPlan({ done, todo, nextWeek, count, cap, selectedId, nextId }: {
+export function WeekPlan({ done, todo, nextWeek, count, cap, selectedId, nextId, pickFor }: {
   done: DoneTile[]; todo: Tile[]; nextWeek: Tile[]; count: number; cap: number; selectedId: string | null; nextId: string | null;
+  pickFor: (dayId: string) => string;
 }) {
   // A day can appear in both rows (the rotation wraps): mark only its first appearance.
   const seen = { sel: false, next: false };
@@ -23,11 +25,11 @@ export function WeekPlan({ done, todo, nextWeek, count, cap, selectedId, nextId 
     const isSel = !seen.sel && t.id === selectedId; if (isSel) seen.sel = true;
     const isNext = !seen.next && t.id === nextId; if (isNext) seen.next = true;
     return (
-      <Link prefetch={false} scroll={false} key={`${t.id}-${top}`} href={`/train?day=${t.id}`} aria-current={isSel ? "true" : undefined}
+      <PickLink pick={pickFor(t.id)} prefetch={false} scroll={false} key={`${t.id}-${top}`} href={`/train?day=${t.id}`} aria-current={isSel ? "true" : undefined}
         style={{ ...tile, background: isSel || isNext ? "var(--surface)" : tint(t.color), color: "var(--navy)", boxShadow: isSel ? "inset 0 0 0 3px var(--navy)" : isNext ? "inset 0 0 0 2.5px var(--rust)" : "inset 0 0 0 1.5px var(--line-strong)" }}>
         <span style={{ ...small, color: isNext ? "var(--rust)" : "var(--navy)", opacity: isNext ? 1 : 0.8 }}>{isNext ? "Next" : top}</span>
         <span style={label}>{t.label}</span>
-      </Link>
+      </PickLink>
     );
   };
   const cols = Math.max(cap, done.length + todo.length);

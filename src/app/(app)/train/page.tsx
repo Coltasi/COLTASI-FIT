@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
+import { PICK_COOKIE, pickValue, pickedDay } from "@/lib/train-pick";
 import { PageHeader, Section } from "@/components/ui";
 import { MuscleMap } from "@/components/muscle-map";
 import { finisherLifts } from "@/lib/muscle-map";
@@ -30,7 +32,9 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
   ]);
   // Every workout done this week, in order (split, custom and kettlebell alike), then the Split days still to do.
   const weekDone = (weekRows ?? []) as { id: string; title: string; kind: string; session_date: string }[];
-  const chosenId = typeof sp.day === "string" ? sp.day : undefined;
+  // The address wins; without one (tab bar, back), the pick remembered from earlier today.
+  const chosenId = typeof sp.day === "string" ? sp.day
+    : pickedDay((await cookies()).get(PICK_COOKIE)?.value, today, week.doneToday.length);
   const day = program.find((d) => d.id === chosenId) ?? week.nextDay;
   const [last, finishers, { data: lastOfDay }, { data: reads }, { data: skipRow }] = await Promise.all([
     getLastTimes(supabase, day ? day.exercises.map((e) => e.exercise_id) : []),
@@ -115,6 +119,7 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
         }))}
         todo={todoTiles.map(tileOf)}
         nextWeek={[]}
+        pickFor={(id) => pickValue(id, today, week.doneToday.length)}
       />
 
       {day ? (
