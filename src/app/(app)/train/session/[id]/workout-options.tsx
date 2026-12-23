@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
-import { enqueue } from "@/lib/offline/outbox";
+import { usePathname, useRouter } from "next/navigation";
+import { enqueue, flushFor } from "@/lib/offline/outbox";
 import { Sheet } from "@/components/sheet";
 import { cancelEdit, deleteEditedSession } from "../../actions";
 
@@ -26,17 +26,32 @@ export function WorkoutOptions({ sessionId, editing = false, label = "Options" }
   const [pick, setPick] = useState<Choice | null>(null);
   const [pending, start] = useTransition();
   const router = useRouter();
-  const close = () => { setOpen(false); setPick(null); };
+  const path = usePathname();
+  const [waiting, setWaiting] = useState(false);
+  const close = () => { setOpen(false); setPick(null); setWaiting(false); };
   const chosen = list.find((c) => c.key === pick);
+
+  /** Deletes on the phone, waits for the server, then reloads: without that, Train keeps showing the old workout. */
+  async function discard(to: string) {
+    await enqueue({ a: "discard", sessionId });
+    const sent = await flushFor(sessionId);
+    // No signal and already on Train: the screen can't reload yet, so say the delete is saved.
+    if (!sent && path === to) { setWaiting(true); return; }
+    start(() => {
+      if (path !== to) router.push(to);
+      if (sent) router.refresh();
+      close();
+    });
+  }
 
   function go(c: Choice) {
     start(async () => {
       // In-progress choices work with no signal: saved on the phone, sent when there's signal.
       if (c === "restart") { await enqueue({ a: "restart", sessionId }); window.location.reload(); }
-      else if (c === "switch") { await enqueue({ a: "discard", sessionId }); router.push("/train/choose"); }
+      else if (c === "switch") await discard("/train/choose");
       else if (c === "undo") await cancelEdit(sessionId);
       else if (c === "delete") await deleteEditedSession(sessionId);
-      else { await enqueue({ a: "discard", sessionId }); router.push("/train"); }
+      else await discard("/train");
     });
   }
 
@@ -45,7 +60,12 @@ export function WorkoutOptions({ sessionId, editing = false, label = "Options" }
       <button type="button" className="btn2" onClick={() => setOpen(true)} style={{ marginTop: label === "Options" ? 6 : 0 }}>{label}</button>
       {open ? (
         <Sheet title={chosen ? chosen.title : editing ? "Editing options" : "Workout options"} onClose={close}>
-          {chosen ? (
+          {waiting ? (
+            <>
+              <p style={{ fontSize: 16, lineHeight: 1.45 }}>Deleted on this phone. Train will catch up when you have signal.</p>
+              <button type="button" className="ghost" onClick={close}>Close</button>
+            </>
+          ) : chosen ? (
             <>
               <p style={{ fontSize: 16, lineHeight: 1.45 }}>{chosen.confirm}</p>
               <button type="button" className="btn" disabled={pending} onClick={() => go(chosen.key)}
