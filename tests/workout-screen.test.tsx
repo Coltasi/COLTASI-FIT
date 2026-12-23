@@ -3,12 +3,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { SessionView } from "@/app/(app)/train/session/[id]/session-view";
+import { WorkoutOptions } from "@/app/(app)/train/session/[id]/workout-options";
 import type { Owed } from "@/lib/owed";
 import { workout } from "./fixtures";
 
-const h = vi.hoisted(() => ({ ops: [] as Record<string, unknown>[], push: vi.fn(), flush: vi.fn(), save: vi.fn(), cancel: vi.fn(), n: 0 }));
-const router = { push: h.push, refresh: () => {} };
-vi.mock("next/navigation", () => ({ useRouter: () => router }));
+const h = vi.hoisted(() => ({ ops: [] as Record<string, unknown>[], push: vi.fn(), flush: vi.fn(), save: vi.fn(), cancel: vi.fn(), refresh: vi.fn(), path: "/train", n: 0 }));
+const router = { push: h.push, refresh: h.refresh };
+vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => h.path }));
 vi.mock("@/lib/offline/outbox", () => ({
   enqueue: async (op: Record<string, unknown>) => { h.ops.push(op); },
   uuid: () => `new-${++h.n}`,
@@ -191,5 +192,28 @@ describe("finishing", () => {
     await act(async () => { click("Save changes"); });
     expect(h.save).not.toHaveBeenCalled();
     expect(screen.getByText(/Saving edits needs signal/)).toBeTruthy();
+  });
+});
+
+describe("discarding from Train", () => {
+  const discard = async () => {
+    render(<WorkoutOptions sessionId="sess-1" />);
+    click("Options");
+    click(/^Discard workout/);
+    await act(async () => { click("Delete workout"); });
+  };
+
+  it("reloads Train once the delete has been sent", async () => {
+    h.flush.mockResolvedValue(true);
+    await discard();
+    expect(lastOp()).toMatchObject({ a: "discard", sessionId: "sess-1" });
+    expect(h.refresh).toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("with no signal, says the delete is saved on the phone", async () => {
+    h.flush.mockResolvedValue(false);
+    await discard();
+    expect(screen.getByText(/Deleted on this phone/)).toBeTruthy();
   });
 });
