@@ -147,12 +147,12 @@ export function AbFinisher({ sessionId, initial, pool, skip, onDone, onChange }:
         </button>
       )}
       {listing && !move?.done ? (
-        <div style={{ display: "grid", gap: 8 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 8 }}>
           {pool.map((p) => (
             <button key={p.name} type="button" className="btn2" aria-pressed={move?.name === p.name} onClick={() => choose(p)}
-              style={{ width: "100%", minHeight: 48, justifyContent: "space-between", gap: 12, textAlign: "left" }}>
-              <span>{p.name}</span>
-              <span style={{ fontSize: 15, color: "var(--muted)", flexShrink: 0 }}>{p.lastDone ? mdy(p.lastDone) : "New"}</span>
+              style={{ width: "100%", minWidth: 0, height: "auto", minHeight: 48, padding: "8px 14px", justifyContent: "space-between", gap: 12, textAlign: "left", whiteSpace: "normal" }}>
+              <span style={{ minWidth: 0 }}>{p.name}</span>
+              <span style={{ fontSize: 15, color: "var(--muted)", flexShrink: 0, whiteSpace: "nowrap" }}>{p.lastDone ? mdy(p.lastDone) : "New"}</span>
             </button>
           ))}
         </div>

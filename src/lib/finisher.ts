@@ -21,7 +21,6 @@ export const AB_POOL: { name: string; dose: string }[] = [
   { name: "Single KB Farmer Carry", dose: "30 m per side" },
   { name: "Cable Ab Crunch", dose: "12–15" },
   { name: "Hanging Leg Raises", dose: "10–12" },
-  { name: "Suitcase Carry", dose: "30 m per side" },
   { name: "Pallof Press", dose: "10 per side" },
   { name: "V Leg Ups", dose: "10–12" },
   { name: "Plank", dose: "45 s" },
@@ -29,8 +28,11 @@ export const AB_POOL: { name: string; dose: string }[] = [
 
 /** Same move, different wording ("KB Dead Bugs", "Weighted Dead Bugs") → one key. */
 export function abFamily(name: string): string {
-  return name.toLowerCase().replace(/\b(kb|kettlebell|single|weighted|cable|dumbbell|db)\b/g, " ").replace(/s\b/g, "").replace(/\s+/g, " ").trim();
+  const key = name.toLowerCase().replace(/\b(kb|kettlebell|single|weighted|cable|dumbbell|db)\b/g, " ").replace(/s\b/g, "").replace(/\s+/g, " ").trim();
+  return SAME_MOVE[key] ?? key;
 }
+/** Different names for one move. "crunche" is what "crunches" trims to. */
+const SAME_MOVE: Record<string, string> = { "suitcase carry": "farmer carry", crunch: "ab crunch", crunche: "ab crunch" };
 
 /**
  * Picks a surprise: never a move already in today's finisher or done last workout; favours what you
