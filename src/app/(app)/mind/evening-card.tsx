@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { EVENING_Q, eveningDone, eveningNeedsSupport, type EveningKey, type EveningRow, type EveningWeek } from "@/lib/mind";
+import { addDays, fmtDay } from "@/lib/dates";
 import { enqueue } from "@/lib/offline/outbox";
 import { useSync } from "@/lib/offline/use-sync";
 import { REFLECT_EVENT, runReflects, wantReflect } from "@/lib/offline/me";
@@ -14,7 +15,7 @@ const ON = { background: "var(--rust)", color: "#fff" } as const;
  * Evening check-in: four questions, each a four-step answer, each with an optional note.
  * Taps save on their own. Once all four are answered the Coach reads them (and the week) and replies here.
  */
-export function EveningCard({ day, row, week }: { day: string; row: EveningRow | null; week: EveningWeek }) {
+function EveningCard({ day, row, week, past, onSwitch }: { day: string; row: EveningRow | null; week: EveningWeek; past?: boolean; onSwitch?: () => void }) {
   const sync = useSync();
   const base: EveningRow = row ?? { day, enjoyed: null, connected: null, spoke_up: null, stress: null };
   const [tapped, setTapped] = useState<Partial<EveningRow>>({});
@@ -61,16 +62,18 @@ export function EveningCard({ day, row, week }: { day: string; row: EveningRow |
   const worrying = !sync.online && eveningNeedsSupport(v);
 
   return (
-    <section id="evening" className="card" style={{ padding: 16, display: "grid", gap: 20, scrollMarginTop: 16 }} aria-label="Evening check-in">
+    <section id={past ? undefined : "evening"} className="card" style={{ padding: 16, display: "grid", gap: 20, scrollMarginTop: 16 }} aria-label={past ? "Yesterday's evening check-in" : "Evening check-in"}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
-        <p className="sec">Evening check-in</p>
+        <p className="sec">{past ? "Yesterday evening" : "Evening check-in"}</p>
         {done ? <span className="tag jade">Done</span> : null}
       </div>
+      {past ? <p className="cap">You&apos;re filling in {fmtDay(day)}.</p> : null}
+      {onSwitch ? <button type="button" className="pill" onClick={onSwitch} style={{ justifySelf: "start" }}>{past ? "Back to today" : "Missed yesterday?"}</button> : null}
 
       {EVENING_Q.map((q) => (
         <div key={q.k} style={{ display: "grid", gap: 8 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}>
-            <p style={{ fontSize: 17, fontWeight: 700 }}>{q.q}</p>
+            <p style={{ fontSize: 17, fontWeight: 700 }}>{past ? q.q.replace(" today?", " yesterday?") : q.q}</p>
             {week.logged ? <span className="tag neutral" style={{ flexShrink: 0 }}>{week[q.k]} / 7</span> : null}
           </div>
           <div className="segc" role="radiogroup" aria-label={q.q} style={{ gridTemplateColumns: "repeat(4, minmax(0,1fr))" }}>
@@ -87,7 +90,7 @@ export function EveningCard({ day, row, week }: { day: string; row: EveningRow |
         <div className="card cream" role="status" style={{ padding: "14px 16px", display: "flex", gap: 12, alignItems: "flex-start" }}>
           <div style={{ minWidth: 0 }}>
             <p style={{ fontSize: 14, fontWeight: 800, letterSpacing: ".06em", color: "var(--rust)" }}>COACH</p>
-            <p style={{ fontSize: 17, lineHeight: 1.45, color: "var(--navy)", marginTop: 2 }}>{reading && !coach ? "Reading tonight's check-in…" : coach}</p>
+            <p style={{ fontSize: 17, lineHeight: 1.45, color: "var(--navy)", marginTop: 2 }}>{reading && !coach ? "Reading your check-in…" : coach}</p>
           </div>
         </div>
       ) : done ? null : (
@@ -95,6 +98,29 @@ export function EveningCard({ day, row, week }: { day: string; row: EveningRow |
       )}
       {done && !coach && !reading && !sync.online && !worrying ? <p className="cap">Saved on your phone. The Coach reads it once you&apos;re back online.</p> : null}
     </section>
+  );
+}
+
+/** Today's evening check-in, with a way back to yesterday's if it was left unfinished. */
+export function EveningSection({ day, rows, week }: { day: string; rows: EveningRow[]; week: EveningWeek }) {
+  const yesterday = addDays(day, -1);
+  const todayRow = rows.find((e) => e.day === day) ?? null;
+  const yesterdayRow = rows.find((e) => e.day === yesterday) ?? null;
+  const [showPast, setShowPast] = useState(false);
+  const offer = showPast || !eveningDone(yesterdayRow);
+  // Both stay mounted once opened, so switching back and forth keeps what was just tapped.
+  const [opened, setOpened] = useState(false);
+  return (
+    <>
+      <div hidden={showPast}>
+        <EveningCard key={day} day={day} row={todayRow} week={week} onSwitch={offer ? () => { setOpened(true); setShowPast(true); } : undefined} />
+      </div>
+      {opened ? (
+        <div hidden={!showPast}>
+          <EveningCard key={yesterday} day={yesterday} row={yesterdayRow} week={week} past onSwitch={() => setShowPast(false)} />
+        </div>
+      ) : null}
+    </>
   );
 }
 

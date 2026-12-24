@@ -11,7 +11,7 @@ import { phoneToday, refreshMe, useMeKit } from "@/lib/offline/me";
 import type { MeKit } from "@/lib/offline/me-state";
 import { MorningForm } from "../../checkin/morning-form";
 import { CheckInForm } from "../../mind/checkin/checkin-form";
-import { EveningCard } from "../../mind/evening-card";
+import { EveningSection } from "../../mind/evening-card";
 import { StackTicks, type TickItem } from "../../mind/stack-ticks";
 import { SupportCard } from "../../mind/support-card";
 import { ItemForm } from "../../mind/stack/[id]/item-form";
@@ -113,7 +113,7 @@ export function LogFromPhone() {
           <p className="feature-title">{view.saved ?? (todays ? "You've checked in today" : "How are you doing today?")}</p>
           <button type="button" className={todays ? "btn2" : "btn"} style={{ width: "100%", height: 52 }} onClick={() => go({ v: "checkin" })}>{todays ? "Edit today's check-in" : "Start check-in"}</button>
         </section>
-        <EveningCard day={today} row={evenings.find((e) => e.day === today) ?? null} week={eveningWeek(evenings)} />
+        <EveningSection day={today} rows={evenings} week={eveningWeek(evenings)} />
         <section className="card" style={{ padding: 16, display: "grid", gap: 6 }} aria-label="Today's stack">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <p className="sec">Today&apos;s stack</p>

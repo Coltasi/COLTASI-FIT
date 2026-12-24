@@ -3,7 +3,7 @@ import { BackHeader } from "@/components/ui";
 import { getContext } from "@/lib/data";
 import { addDays, fmtLong } from "@/lib/dates";
 import { TIMING_LABEL, doseText, needsSupport, lowDay, tone, EVENING_COLS, eveningWeek as weekOf, type CheckInRow, type EveningRow, type ScaleKey, type StackItem, toFive } from "@/lib/mind";
-import { EveningCard } from "./evening-card";
+import { EveningSection } from "./evening-card";
 import { MindChart, type MindDay } from "./mind-chart";
 import { StackTicks } from "./stack-ticks";
 import { SupportCard } from "./support-card";
@@ -65,7 +65,7 @@ export default async function MindPage({ searchParams }: { searchParams: Promise
         </section>
       )}
 
-      <EveningCard day={today} row={evenings.find((e) => e.day === today) ?? null} week={eveningWeek} />
+      <EveningSection day={today} rows={evenings} week={eveningWeek} />
 
       <section className="card" style={{ padding: 16, display: "grid", gap: 6 }} aria-label="Today's stack">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
