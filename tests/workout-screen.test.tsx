@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Pretends to be you in the gym: tap things on the workout screen, check what gets saved.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { SessionView } from "@/app/(app)/train/session/[id]/session-view";
 import { WorkoutOptions } from "@/app/(app)/train/session/[id]/workout-options";
 import type { Owed } from "@/lib/owed";
@@ -142,7 +142,7 @@ describe("changing the workout", () => {
   });
 });
 
-describe("warm-up, ramp-up, cool-down, bells", () => {
+describe("warm-up, ramp-up, cool-down", () => {
   it("ticks warm-up and cool-down, and changes the machine", () => {
     render(<SessionView {...workout()} />);
     click("Warm-up done");
@@ -159,13 +159,6 @@ describe("warm-up, ramp-up, cool-down, bells", () => {
     for (const i of [1, 2, 3]) click(new RegExp(`Ramp-up ${i},`));
     expect(screen.getByRole("button", { name: /Ramp up.*Done/ })).toBeTruthy();
     expect(h.ops).toEqual([]);
-  });
-
-  it("fills the weight from a kettlebell tap", () => {
-    render(<SessionView {...workout()} initialOpen="c" />);
-    fireEvent.click(within(screen.getByRole("group", { name: "Your kettlebells" })).getByText("24"));
-    click(/Set 1 not done/);
-    expect(lastOp()).toMatchObject({ setId: "c-s1", kg: 24 });
   });
 });
 

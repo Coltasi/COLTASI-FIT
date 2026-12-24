@@ -78,8 +78,7 @@ export function summary(e: SEx, units: Units): { text: string; beat: boolean } {
   return { text: `${n} · top set ${w(top.weight_kg!, units)} ${unit(units)}${assisted ? " help" : ""} × ${top.reps ?? "?"}`, beat };
 }
 
-/** Bells you own (kg). Tap one to fill the current set's weight on kettlebell lifts. */
-export const BELLS_KG = [8, 12, 16, 20, 24, 30];
+/** Kettlebell lifts, by name (they get no ramp-up). */
 export const isBellLift = (name: string) => /kettlebell|\bkb\b|goblet|swing|turkish|farmer|snatch|windmill|halo/i.test(name);
 
 /** Bodyweight lifts where only reps are logged: no weight box, nothing added. */

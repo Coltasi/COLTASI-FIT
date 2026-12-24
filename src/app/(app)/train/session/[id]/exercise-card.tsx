@@ -11,7 +11,7 @@ import { FINISHER_CUE, PRIMER_CUE, type Role } from "@/lib/placement";
 import { GRIND_CUE, SET_EFFORT_LABEL, type SetEffort } from "@/lib/set-effort";
 import { toKg, unit, w, type Units } from "@/lib/units";
 import { EFFORT_LOOK, EffortTick, NEXT_EFFORT, QueuedBadge } from "./effort-tick";
-import { BELLS_KG, beat, isBellLift, isRepsOnly, type SEx, type SSet } from "./lift";
+import { beat, isRepsOnly, type SEx, type SSet } from "./lift";
 import { AddedTag } from "./parts";
 
 const actBtn: CSSProperties = { flex: 1, minWidth: 0, height: 48, padding: "0 8px", fontSize: 16, borderRadius: 12, textDecoration: "none", whiteSpace: "nowrap" };
@@ -36,7 +36,6 @@ export function ExerciseCard({ ex, units, sessionId, role, lastHeavyName, onMove
   const current = ex.sets.find((s) => !s.done)?.id;
   /** Primers (and skill blocks) aren't meant to be hard, so they get a plain tick. */
   const rates = !ex.skill && role !== "primer";
-  const bells = !ex.skill && isBellLift(ex.name);
   const repsOnly = !ex.skill && isRepsOnly(ex.name);
   const lastFor = (s: SSet) => ex.last?.sets[s.set_no - 1];
   const logged = ex.sets.some((s) => s.done);
@@ -158,27 +157,6 @@ export function ExerciseCard({ ex, units, sessionId, role, lastHeavyName, onMove
           );
         })}
       </div>
-      {bells && current ? (
-        <div style={{ marginTop: 12 }}>
-          <p className="cap" style={{ marginBottom: 6 }}>Tap a bell for set {ex.sets.find((z) => z.id === current)?.set_no}</p>
-          <div role="group" aria-label="Your kettlebells" style={{ display: "grid", gridTemplateColumns: "repeat(6, minmax(0,1fr))", gap: 6 }}>
-            {BELLS_KG.map((kg) => {
-              const v = vals[current] ?? { w: "", r: "" };
-              const shown = w(kg, units);
-              const on = (v.w || placeholder(ex.sets.find((z) => z.id === current)!).w) === shown;
-              return (
-                <button key={kg} type="button" aria-pressed={on}
-                  onClick={() => setVals({ ...vals, [current]: { ...v, w: shown } })}
-                  style={{ height: 40, borderRadius: 10, border: `1.5px solid ${on ? "var(--navy-fill)" : "var(--line-strong)"}`, background: on ? "var(--navy-fill)" : "var(--surface)",
-                    color: on ? "#fff" : "var(--navy)", fontWeight: 700, fontSize: 15, cursor: "pointer", fontFamily: "inherit", padding: 0 }}>
-                  {kg}
-                </button>
-              );
-            })}
-          </div>
-          {units === "imperial" ? <p className="cap" style={{ marginTop: 4, fontSize: 15 }}>Bells are kg. The set saves as {unit(units)}.</p> : null}
-        </div>
-      ) : null}
       <div style={{ display: "flex", gap: 10, marginTop: 12 }}>
         <button type="button" className="btn2" style={{ flex: 1 }}
           onClick={() => {
