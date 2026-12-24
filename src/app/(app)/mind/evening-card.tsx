@@ -64,10 +64,12 @@ function EveningCard({ day, row, week, past, onSwitch }: { day: string; row: Eve
   return (
     <section id={past ? undefined : "evening"} className="card" style={{ padding: 16, display: "grid", gap: 20, scrollMarginTop: 16 }} aria-label={past ? "Yesterday's evening check-in" : "Evening check-in"}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
-        <p className="sec">{past ? "Yesterday evening" : "Evening check-in"}</p>
+        <div>
+          <p className="sec">{past ? "Yesterday evening" : "Evening check-in"}</p>
+          <p className="cap" style={{ fontWeight: 700, color: past ? "var(--rust)" : undefined }}>{past ? fmtDay(day) : `Today, ${fmtDay(day)}`}</p>
+        </div>
         {done ? <span className="tag jade">Done</span> : null}
       </div>
-      {past ? <p className="cap">You&apos;re filling in {fmtDay(day)}.</p> : null}
       {onSwitch ? <button type="button" className="pill" onClick={onSwitch} style={{ justifySelf: "start" }}>{past ? "Back to today" : "Missed yesterday?"}</button> : null}
 
       {EVENING_Q.map((q) => (

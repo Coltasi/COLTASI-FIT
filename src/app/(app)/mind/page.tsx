@@ -2,10 +2,10 @@ import Link from "next/link";
 import { BackHeader } from "@/components/ui";
 import { getContext } from "@/lib/data";
 import { addDays, fmtLong } from "@/lib/dates";
-import { TIMING_LABEL, doseText, needsSupport, lowDay, tone, EVENING_COLS, eveningWeek as weekOf, type CheckInRow, type EveningRow, type ScaleKey, type StackItem, toFive } from "@/lib/mind";
+import { needsSupport, lowDay, tone, EVENING_COLS, eveningWeek as weekOf, type CheckInRow, type EveningRow, type ScaleKey, type StackItem, toFive } from "@/lib/mind";
 import { EveningSection } from "./evening-card";
 import { MindChart, type MindDay } from "./mind-chart";
-import { StackTicks } from "./stack-ticks";
+import { StackSection } from "./stack-section";
 import { SupportCard } from "./support-card";
 
 export default async function MindPage({ searchParams }: { searchParams: Promise<{ saved?: string; support?: string }> }) {
@@ -13,8 +13,8 @@ export default async function MindPage({ searchParams }: { searchParams: Promise
   const sp = await searchParams;
   const [{ data: rows }, { data: items }, { data: ticks }, { data: eves }] = await Promise.all([
     supabase.from("mind_checkins").select("day, mood, energy, anxiety, depression, appetite, sex_drive, breathwork, journaling, side_effects, notes").gte("day", addDays(today, -730)).order("day"),
-    supabase.from("stack_items").select("id, name, kind, dose, unit, timing, started_on, stopped_on").is("stopped_on", null).order("kind").order("created_at"),
-    supabase.from("stack_ticks").select("item_id").eq("day", today),
+    supabase.from("stack_items").select("id, name, kind, dose, unit, timing, started_on, stopped_on").order("kind").order("created_at"),
+    supabase.from("stack_ticks").select("item_id, day").gte("day", addDays(today, -1)).lte("day", today),
     supabase.from("mind_evenings").select(EVENING_COLS).gt("day", addDays(today, -7)).lte("day", today),
   ]);
   const evenings = (eves ?? []) as EveningRow[];
@@ -24,11 +24,6 @@ export default async function MindPage({ searchParams }: { searchParams: Promise
   const last7 = checkIns.filter((c) => c.day > addDays(today, -7));
   const breath = last7.filter((c) => c.breathwork).length;
   const journal = last7.filter((c) => c.journaling).length;
-  const done = new Set(((ticks ?? []) as { item_id: string }[]).map((t) => t.item_id));
-  const stack = ((items ?? []) as StackItem[]).map((i) => ({
-    id: i.id, name: i.name, kind: i.kind, done: done.has(i.id), timing: i.timing,
-    sub: [doseText(i), i.timing ? TIMING_LABEL[i.timing]?.toLowerCase() : null].filter(Boolean).join(" · "),
-  }));
   const support = sp.support === "1" || needsSupport(todays);
   const chart: MindDay[] = checkIns.map((c) => ({ day: c.day, mood: c.mood, energy: c.energy, anxiety: c.anxiety }));
 
@@ -67,13 +62,8 @@ export default async function MindPage({ searchParams }: { searchParams: Promise
 
       <EveningSection day={today} rows={evenings} week={eveningWeek} />
 
-      <section className="card" style={{ padding: 16, display: "grid", gap: 6 }} aria-label="Today's stack">
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <p className="sec">Today&apos;s stack</p>
-          <Link prefetch={false} href="/mind/stack" className="pill">{stack.length ? "Edit" : "Add"}</Link>
-        </div>
-        {stack.length ? <StackTicks items={stack} day={today} /> : <p className="cap" style={{ paddingTop: 4 }}>Add the meds and supplements you take, and tick them off each day.</p>}
-      </section>
+      <StackSection day={today} items={(items ?? []) as StackItem[]} ticks={(ticks ?? []) as { item_id: string; day: string }[]}
+        edit={<Link prefetch={false} href="/mind/stack" className="pill">{(items ?? []).some((i) => !i.stopped_on) ? "Edit" : "Add"}</Link>} />
 
       <MindChart data={chart} today={today} />
 

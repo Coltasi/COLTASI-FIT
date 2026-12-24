@@ -12,7 +12,8 @@ import type { MeKit } from "@/lib/offline/me-state";
 import { MorningForm } from "../../checkin/morning-form";
 import { CheckInForm } from "../../mind/checkin/checkin-form";
 import { EveningSection } from "../../mind/evening-card";
-import { StackTicks, type TickItem } from "../../mind/stack-ticks";
+import { type TickItem } from "../../mind/stack-ticks";
+import { StackSection } from "../../mind/stack-section";
 import { SupportCard } from "../../mind/support-card";
 import { ItemForm } from "../../mind/stack/[id]/item-form";
 import { StopButton } from "../../mind/stack/stop-button";
@@ -114,13 +115,8 @@ export function LogFromPhone() {
           <button type="button" className={todays ? "btn2" : "btn"} style={{ width: "100%", height: 52 }} onClick={() => go({ v: "checkin" })}>{todays ? "Edit today's check-in" : "Start check-in"}</button>
         </section>
         <EveningSection day={today} rows={evenings} week={eveningWeek(evenings)} />
-        <section className="card" style={{ padding: 16, display: "grid", gap: 6 }} aria-label="Today's stack">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <p className="sec">Today&apos;s stack</p>
-            <button type="button" className="pill" onClick={() => go(stack)}>{items.length ? "Edit" : "Add"}</button>
-          </div>
-          {items.length ? <StackTicks items={items} day={today} /> : <p className="cap" style={{ paddingTop: 4 }}>Add the meds and supplements you take, and tick them off each day.</p>}
-        </section>
+        <StackSection day={today} items={kit.items} ticks={kit.ticks}
+          edit={<button type="button" className="pill" onClick={() => go(stack)}>{items.length ? "Edit" : "Add"}</button>} />
       </main>
     );
   }
