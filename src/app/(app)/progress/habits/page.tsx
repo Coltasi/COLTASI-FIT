@@ -9,7 +9,7 @@ export default async function HabitsPage({ searchParams }: { searchParams: Promi
   return (
     <main className="screen" style={{ gap: 22 }}>
       <BackHeader href="/progress" label="Progress" title="Habits" />
-      <HabitsTrend supabase={supabase} today={today} kcalTarget={profile.target_kcal ?? null} tdee={profile.tdee_kcal ?? null} proteinTarget={profile.protein_g ?? null} initialTab={initialTab} />
+      <HabitsTrend supabase={supabase} today={today} kcalTarget={profile.target_kcal ?? null} proteinTarget={profile.protein_g ?? null} initialTab={initialTab} />
     </main>
   );
 }

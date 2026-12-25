@@ -2,8 +2,6 @@
 
 import { revalidatePath } from "next/cache";
 import { getContext } from "@/lib/data";
-import { activeBreak, getBreaks } from "@/lib/breaks";
-import { getEnergy } from "@/lib/energy";
 import { logFood, logSaved } from "./actions";
 import { pickDish } from "@/lib/meal-dishes";
 import { isBreakfastHour, SLACK_G, type Goal, type Idea, type IdeaFood } from "@/lib/meal-idea";
@@ -11,15 +9,10 @@ import { isBreakfastHour, SLACK_G, type Goal, type Idea, type IdeaFood } from "@
 /** One dish from the dish list, sized to what's left today: inside the calories left, covering as much of the protein still needed as fits. */
 export async function suggestMeal(seen: string[]): Promise<Idea | { error: string }> {
   const { supabase, today, profile, tz } = await getContext();
-  const [{ data: rows }, breaks, energy] = await Promise.all([
-    supabase.from("food_logs").select("kcal, protein_g, carbs_g, fat_g").eq("day", today),
-    getBreaks(supabase),
-    getEnergy(supabase, today, profile.sex, profile.target_rate_kg_week == null ? null : Number(profile.target_rate_kg_week), profile.burn_kcal ?? null),
-  ]);
+  const { data: rows } = await supabase.from("food_logs").select("kcal, protein_g, carbs_g, fat_g").eq("day", today);
   const sum = (k: "kcal" | "protein_g" | "carbs_g" | "fat_g") => (rows ?? []).reduce((s, r) => s + Number(r[k] ?? 0), 0);
   const eaten = { kcal: sum("kcal"), fat: sum("fat_g"), carbs: sum("carbs_g"), protein: sum("protein_g") };
-  const brk = activeBreak(breaks, today);
-  const tK = brk ? (energy.tdee ? Math.round(energy.tdee) : profile.tdee_kcal ?? null) : profile.target_kcal ?? null;
+  const tK = profile.target_kcal ?? null;
   const target = { kcal: tK, fat: profile.fat_g ?? null, carbs: profile.carbs_g ?? null, protein: profile.protein_g ?? null };
   const left = (k: "kcal" | "fat" | "carbs" | "protein") => (target[k] == null ? null : Math.max(0, Math.round(target[k]! - eaten[k])));
   const kcalLeft = left("kcal"), proteinLeft = left("protein"), fatLeft = left("fat"), carbsLeft = left("carbs");

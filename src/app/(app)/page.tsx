@@ -74,8 +74,6 @@ export default async function OverviewPage() {
   const latest = read?.[0];
   const day = week.nextDay;
   const brk = week.brk;
-  // Same TDEE the Food tab shows (measured from your logs when there's enough data).
-  const maintKcal = brk ? (energy.tdee ?? profile.tdee_kcal ?? null) : null;
   const weekCount = (weekSessions ?? []).length;
 
   // A finished session today (custom or kettlebell included) counts as today's workout.
@@ -117,7 +115,7 @@ export default async function OverviewPage() {
     daysSinceWorkout: before ? daysBetween(before, today) : null,
     roughNight: !!lastNight && (Number(lastNight.hours) < 6 || ["groggy", "tired", "exhausted"].includes(lastNight.wake_feeling ?? "")),
     yesterday: { ...y, logged: y.kcal >= 1000 },
-    targets: { kcal: maintKcal ?? profile.target_kcal ?? null, protein: profile.protein_g ?? null },
+    targets: { kcal: profile.target_kcal ?? null, protein: profile.protein_g ?? null },
     dryDays: dryFrom && loggedDays >= 4 ? daysBetween(dryFrom, today) : null,
     bodyFat: { now: scan?.body_fat_pct == null ? null : Number(scan.body_fat_pct), goal: profile.goal_body_fat_pct == null ? null : Number(profile.goal_body_fat_pct) },
     weight: { now: nowKg, goal: profile.goal_weight_kg == null ? null : Number(profile.goal_weight_kg) },
@@ -125,7 +123,6 @@ export default async function OverviewPage() {
     skippedToday: skip ? { reason: skip.reason, day: skip.day_name } : null,
   });
 
-  // On a break the calorie target is maintenance (TDEE). Protein stays the same.
   const tProt = profile.protein_g ?? null;
 
   // Morning check-in: mood and supplements (sleep comes from Garmin, optional in the form) in one place, plus the weigh-in on Mon and Thu.
@@ -152,7 +149,7 @@ export default async function OverviewPage() {
   const pct = (v: number, max: number) => Math.max(0, Math.min(100, Math.round((v / max) * 100)));
   const bars: { href: string; label: string; value: string; pct: number; color: string }[] = [];
   if (tProt) bars.push({ href: "/food", label: "Protein", value: `${Math.round(foodProtein)} / ${tProt} g`, pct: pct(foodProtein, tProt), color: foodProtein >= tProt ? "var(--jade)" : "var(--rust)" });
-  const kTarget = maintKcal ?? profile.target_kcal ?? burn;
+  const kTarget = profile.target_kcal ?? burn;
   if (kTarget) {
     const left = Math.round(kTarget - foodKcal);
     bars.push({ href: "/food", label: "Calories", value: left >= 0 ? `${left.toLocaleString("en-US")} left` : `${Math.abs(left).toLocaleString("en-US")} over`, pct: pct(foodKcal, kTarget), color: left >= 0 ? "var(--navy-fill)" : "var(--crimson)" });

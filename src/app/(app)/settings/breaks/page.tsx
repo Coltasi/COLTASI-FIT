@@ -18,7 +18,7 @@ export default async function BreaksPage({ searchParams }: PageProps<"/settings/
     <main className="screen" style={{ gap: 20 }}>
       <BackHeader href="/settings" label="Settings" title="Breaks" />
       <p style={{ fontSize: 16, color: "var(--muted)", lineHeight: 1.45 }}>
-        Away from the gym? Set the dates and how many workouts you want. The app switches to kettlebell workouts for your 8 kg and 12 kg bells, and maintenance calories.
+        Away from the gym? Set the dates and how many workouts you want. The app switches to kettlebell workouts for your 8 kg and 12 kg bells, with your calorie target unchanged.
       </p>
 
       {shown.map((b) => {

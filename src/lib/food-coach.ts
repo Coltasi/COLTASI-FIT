@@ -13,7 +13,7 @@ const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
 
 /** Today's one Coach line on the Food card. null when there's nothing useful to say yet. */
 export function todayLine(o: {
-  hour: number; trained: boolean; kcal: number; targetKcal: number | null; protein: number; targetProtein: number | null; holiday: boolean;
+  hour: number; trained: boolean; kcal: number; targetKcal: number | null; protein: number; targetProtein: number | null;
 }): string | null {
   const { hour, trained, kcal, targetKcal: tK, protein, targetProtein: tP } = o;
   if (!tK || kcal <= 0) return null;
@@ -29,7 +29,6 @@ export function todayLine(o: {
   const lead = "";
   if (Math.abs(left) <= 150) return `${lead} Calories on target. Clean day.`.trim();
   if (left < -150) return `${lead} ${fmt(-left)} over. One day doesn't decide anything, the week does.`.trim();
-  if (o.holiday) return `${lead} ${fmt(left)} left at maintenance. Eat normally.`.trim();
   if (late) {
     if (trained) return `${lead} You lifted today, so have a ~${left > 900 ? 400 : 300} kcal carb snack before bed. The rest you can let go.`.trim();
     return `${lead} Rest day, so ${fmt(left)} short is fine. Call it a day.`.trim();

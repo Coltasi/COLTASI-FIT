@@ -4,8 +4,8 @@ const BAD = "#f08a7a";
 type Targets = { kcal: number | null; protein: number | null; carbs: number | null; fat: number | null };
 
 /** The day's calories and macros. Drawn by the Food tab and by its on-phone copy. */
-export function CaloriesCard({ kcal, protein, carbs, fat, targets, coachLine, holiday }: {
-  kcal: number; protein: number; carbs: number; fat: number; targets: Targets; coachLine?: string | null; holiday?: boolean;
+export function CaloriesCard({ kcal, protein, carbs, fat, targets, coachLine }: {
+  kcal: number; protein: number; carbs: number; fat: number; targets: Targets; coachLine?: string | null;
 }) {
   const tK = targets.kcal;
   const kcalLeft = tK != null ? Math.round(tK - kcal) : null;
@@ -58,7 +58,6 @@ export function CaloriesCard({ kcal, protein, carbs, fat, targets, coachLine, ho
           <span style={{ color: "var(--ember)", fontWeight: 800 }}>Coach</span> · {coachLine}
         </p>
       ) : null}
-      {holiday ? <p style={{ fontSize: 15, color: "var(--on-navy-muted)" }}>Holiday mode: target is maintenance.</p> : null}
     </section>
   );
 }

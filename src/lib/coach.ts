@@ -12,7 +12,7 @@ import { FEEL_LABEL, PAIN_AREAS, PAIN_LABEL, type Feel, type PainArea } from "@/
 import { praise } from "@/lib/praise";
 import { kg, liftSignal, sleepSignal, splitDue, type DayDue, type LiftSignal, type Night, type Perf, type SleepSignal } from "@/lib/coach-signals";
 import type { FoodRow, HistoryRow, Num, NightRow, WeighRow } from "@/lib/rows";
-import { activeBreak, getActiveBreak, getBreaks, TRAVEL_BELLS } from "@/lib/breaks";
+import { getActiveBreak, TRAVEL_BELLS } from "@/lib/breaks";
 import { avgFive, mindSignal, type MindSignal } from "@/lib/mind";
 
 export const COACH_MODEL = "claude-haiku-4-5-20251001";
@@ -342,11 +342,7 @@ export async function gatherSignals(supabase: Supa, kind: ReadKind, sourceId?: s
       if (r.source === "drink") drinkKcal += Number(r.kcal);
     }
     const full = [...byDay].filter(([, k]) => k >= FULL_DAY_KCAL).sort();
-    // Days on a break are judged against maintenance (TDEE), not the cut target.
-    const brks = await getBreaks(supabase);
-    const tdeeK = prof?.tdee_kcal == null ? null : Number(prof.tdee_kcal);
-    const limitFor = (d: string) => (activeBreak(brks, d) && tdeeK ? tdeeK : tK);
-    const over = tK ? full.filter(([d, k]) => k > (limitFor(d) ?? tK) * 1.05) : [];
+    const over = tK ? full.filter(([, k]) => k > tK * 1.05) : [];
     const dow = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" });
     if (rate != null && target != null) {
       const ss = stepSummary(stepRows, today);

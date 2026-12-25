@@ -11,7 +11,6 @@ import { DayNav } from "./day-nav";
 import { EditFoods } from "./edit-foods";
 import { macroLine } from "@/lib/portion";
 import type { FoodRow } from "@/lib/rows";
-import { activeBreak, getBreaks } from "@/lib/breaks";
 import { todayLine, liftTrend, muscleCheck, proteinHitAt, type DayFull } from "@/lib/food-coach";
 import { trendPoints, trendRate } from "@/lib/coach";
 import { analyzePlate, type PlateRow } from "@/lib/plate";
@@ -38,13 +37,12 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
       .eq("sessions.status", "done").gte("sessions.session_date", addDays(today, -42)),
     supabase.from("food_logs").select("id, day, name, kcal, protein_g, carbs_g, fat_g, source").gte("day", addDays(today, -13)).lte("day", today),
   ]);
-  const [{ data: rows }, energy, { data: week }, { data: lastWeigh }, { data: lastScan }, breaks] = await Promise.all([
+  const [{ data: rows }, energy, { data: week }, { data: lastWeigh }, { data: lastScan }] = await Promise.all([
     supabase.from("food_logs").select("id, name, kcal, protein_g, carbs_g, fat_g, portion, source, saved_food_id, saved_foods(kcal, protein_g, carbs_g, fat_g, base_g)").eq("day", day).order("created_at"),
     getEnergy(supabase, today, profile.sex, profile.target_rate_kg_week == null ? null : Number(profile.target_rate_kg_week), profile.burn_kcal ?? null),
     supabase.from("food_logs").select("day, kcal, protein_g").gte("day", rangeStart).lte("day", today),
     supabase.from("weigh_ins").select("measured_on, weight_kg").order("measured_on", { ascending: false }).limit(1),
     supabase.from("scans").select("scanned_on, weight_kg").not("weight_kg", "is", null).order("scanned_on", { ascending: false }).limit(1),
-    getBreaks(supabase),
   ]);
   const [{ data: last7 }, points, { data: doneToday }, { data: liftRows }, { data: plateRows }] = await checkP;
   const items = (rows ?? []) as unknown as { id: string; name: string; kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; portion: string | null; source: string; saved_foods: { kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; base_g: number | null } | null }[];
@@ -52,10 +50,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
   const protein = items.reduce((s, r) => s + Number(r.protein_g), 0);
   const carbs = items.reduce((s, r) => s + Number(r.carbs_g ?? 0), 0);
   const fat = items.reduce((s, r) => s + Number(r.fat_g ?? 0), 0);
-  // On a break day the calorie target is maintenance (TDEE, measured when available). Protein stays the same.
-  const brkDay = activeBreak(breaks, day);
-  const maintKcal = brkDay ? (energy.tdee ? Math.round(energy.tdee) : profile.tdee_kcal ?? null) : null;
-  const tK = maintKcal ?? profile.target_kcal ?? null, tP = profile.protein_g ?? null;
+  const tK = profile.target_kcal ?? null, tP = profile.protein_g ?? null;
   const totals = new Map(dayTotals((week ?? []) as FoodRow[]).map((d) => [d.day, d]));
 
   // Latest known body weight: newest of the last weigh-in and the last scan.
@@ -65,7 +60,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
 
   // Coach: one line for today, plus the weekly muscle check.
   const hour = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone: tz }).format(new Date()));
-  const coachLine = day === today ? todayLine({ hour, trained: (doneToday ?? []).length > 0, kcal, targetKcal: tK, protein, targetProtein: tP, holiday: !!brkDay }) : null;
+  const coachLine = day === today ? todayLine({ hour, trained: (doneToday ?? []).length > 0, kcal, targetKcal: tK, protein, targetProtein: tP }) : null;
   const liftMap = new Map<string, { top: number | null; date: string }[]>();
   for (const r of (liftRows ?? []) as unknown as { exercise_id: string; sessions: { session_date: string }; session_sets: { weight_kg: number | null; done: boolean }[] | null }[]) {
     if (isAssisted((r as unknown as { exercises?: { name: string } | null }).exercises?.name ?? "")) continue;
@@ -73,7 +68,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
     if (!liftMap.has(r.exercise_id)) liftMap.set(r.exercise_id, []);
     liftMap.get(r.exercise_id)!.push({ date: r.sessions.session_date, top: ws.length ? Math.max(...ws) : null });
   }
-  const check = brkDay ? null : muscleCheck({
+  const check = muscleCheck({
     fullDays: dayTotals((last7 ?? []) as FoodRow[]).filter((d) => d.kcal >= FULL_DAY_KCAL).map((d): DayFull => ({ day: d.day, kcal: d.kcal, protein: d.protein })),
     rateKgWeek: trendRate(points, today), currentKg, lifts: liftTrend([...liftMap.values()], checkFrom),
     burn: energy.tdee ? Math.round(energy.tdee) : null, targetKcal: tK, targetProtein: tP,
@@ -90,7 +85,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
     return `/food${u ? `?${u}` : ""}`;
   };
   const viewHref = q(view === "week" ? { view: "week" } : {});
-  const showSuggest = !brkDay && (energy.source === "measured" || energy.source === "watch") && energy.suggestedTarget != null && tK != null && Math.abs(energy.suggestedTarget - tK) >= 100;
+  const showSuggest = (energy.source === "measured" || energy.source === "watch") && energy.suggestedTarget != null && tK != null && Math.abs(energy.suggestedTarget - tK) >= 100;
 
   // Burn (watch number when set) drives the weekly deficit strip only.
   const burn = energy.tdee ? Math.round(energy.tdee) : null;
@@ -210,7 +205,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
         <IconPlus size={22} />Add food
       </Link>
 
-      <CaloriesCard kcal={kcal} protein={protein} carbs={carbs} fat={fat} targets={{ kcal: tK, protein: tP, carbs: profile.carbs_g ?? null, fat: profile.fat_g ?? null }} coachLine={coachLine} holiday={!!brkDay} />
+      <CaloriesCard kcal={kcal} protein={protein} carbs={carbs} fat={fat} targets={{ kcal: tK, protein: tP, carbs: profile.carbs_g ?? null, fat: profile.fat_g ?? null }} coachLine={coachLine} />
 
       {day === today ? <MealIdea /> : null}
 

@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { stepTotalLine } from "@/lib/step-total";
 import { addDays, daysBetween, fmtDay, fmtShort } from "@/lib/dates";
 
-/** One logged day. `target` is that day's goal (food: calories, which is maintenance on a break day). */
+/** One logged day. `target` is that day's goal. */
 export type HabitDay = { day: string; value: number; target?: number | null; protein?: number };
 /** Garmin's sleep stages for a night (filed under night_of, like sleep), in hours. */
 export type SleepStages = { day: string; deep: number; rem: number; light: number; awake: number; score: number | null };

@@ -1,7 +1,7 @@
 /**
  * Holiday mode. A break is a date range you enter yourself, with a workouts-per-week target.
  * While one is active the app suggests the two holiday kettlebell workouts (alternating),
- * moves the calorie target to maintenance (TDEE) and keeps protein where it is.
+ * and leaves the calorie and protein targets as they are.
  */
 import type { Supa, ProgramDay } from "./data";
 import { addDays } from "./dates";
