@@ -35,12 +35,21 @@ function addDays(iso: string, n: number) {
 const toMin = (t: string) => { const [h, m] = t.split(":"); return Number(h) * 60 + Number(m); };
 const due = (now: number, at: number) => now >= at && now < at + CATCH_UP_MIN;
 
+/** True while a habit still wants today's answer: a build habit not ticked, or a cut habit with no yes or no. */
+async function habitsLeft(userId: string, date: string) {
+  const [{ data: habits }, { data: logs }] = await Promise.all([
+    admin.from("habits").select("id, kind, line").eq("user_id", userId),
+    admin.from("habit_logs").select("habit_id, done").eq("user_id", userId).eq("day", date),
+  ]);
+  return (habits ?? []).some((h) => !h.line && !(logs ?? []).some((l) => l.habit_id === h.id && (h.kind === "cut" || l.done)));
+}
+
 type Kind = "sleep" | "weigh_in" | "weigh_in_nudge" | "evening";
 const MESSAGES: Record<Kind, { title: string; body: string; url: string }> = {
   sleep: { title: "Log last night's sleep", body: "Ten seconds: hours and how you woke up.", url: "/sleep" },
   weigh_in: { title: "Weigh-in day", body: "Before you eat or drink: step on the scale, then log it.", url: "/progress" },
   weigh_in_nudge: { title: "No weigh-in logged this week", body: "Log it now so the trend stays honest.", url: "/progress" },
-  evening: { title: "Evening check-in", body: "Four taps: how did today go?", url: "/mind" },
+  evening: { title: "Evening check-in", body: "Tick your habits and say how today went.", url: "/" },
 };
 
 type Sub = { id: string; user_id: string; endpoint: string; p256dh: string; auth: string; last_seen: string; timezone: string };
@@ -116,7 +125,7 @@ Deno.serve(async (req) => {
         // Skip when already logged.
         if (kind === "evening") {
           const { data } = await admin.from("mind_evenings").select("day").eq("user_id", p.id).eq("day", date).maybeSingle();
-          if (data) continue;
+          if (data && !(await habitsLeft(p.id, date))) continue;
         } else if (kind === "sleep") {
           // Garmin fills in hours on its own, so a Garmin-only row still gets the reminder (for how you woke up).
           const { data } = await admin.from("sleep_logs").select("id, source, wake_feeling").eq("user_id", p.id).eq("night_of", addDays(date, -1)).maybeSingle();

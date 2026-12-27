@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { IconChevron } from "@/components/icons";
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -30,6 +31,7 @@ function weekScore(h: Habit, start: string, today: string) {
 /** compact is the Today screen's card: the line and today's ticks, with trends left on Mind. */
 export function HabitsSection({ habits, today, compact = false }: { habits: Habit[]; today: string; compact?: boolean }) {
   const [day, setDay] = useState(today);
+  const [open, setOpen] = useState(false);
   const [local, setLocal] = useState<Record<string, boolean>>({});
   const [picked, setPicked] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
@@ -63,6 +65,9 @@ export function HabitsSection({ habits, today, compact = false }: { habits: Habi
   const shownRows = rows.filter((h) => !h.line);
   const daily = shownRows.filter((h) => h.kind === "build");
   const vices = shownRows.filter((h) => h.kind === "cut");
+
+  // Done means today's ticks are in and every vice has a yes or no.
+  const left = shownRows.filter((h) => (h.kind === "build" ? h.done[today] !== true : !(today in h.done))).length;
 
   const answer = (id: string, done: boolean) => {
     const key = `${id}|${day}`;
@@ -110,10 +115,19 @@ export function HabitsSection({ habits, today, compact = false }: { habits: Habi
       ) : null}
 
       <section className="card" style={{ padding: 16, display: "grid", gap: 14 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+        {compact ? (
+          // On Today the card is one button; it opens to the ticks.
+          <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)}
+            style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 44, padding: 0, border: 0, background: "transparent", color: "inherit", font: "inherit", textAlign: "left", cursor: "pointer" }}>
+            <span className="sec" style={{ flex: 1 }}>Habits</span>
+            <span className={`tag ${left ? "neutral" : "jade"}`}>{left ? `${left} left` : "Done \u2713"}</span>
+            <span aria-hidden style={{ display: "flex", transform: open ? "rotate(90deg)" : "none" }}><IconChevron /></span>
+          </button>
+        ) : (
           <p className="sec">Habits</p>
-          {compact ? <Link prefetch={false} href="/mind" className="pill">Trends</Link> : null}
-        </div>
+        )}
+        {compact && !open ? null : (
+        <>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
           {([[today, "Today"], [addDays(today, -1), "Yesterday"]] as const).map(([d, l]) => (
             <button key={d} type="button" className={`chip${day === d ? " on" : ""}`} aria-pressed={day === d} onClick={() => setDay(d)}>{l}</button>
@@ -162,6 +176,9 @@ export function HabitsSection({ habits, today, compact = false }: { habits: Habi
           </details>
         ) : null}
         {error ? <p className="err">{error}</p> : null}
+        {compact ? <Link prefetch={false} href="/mind" className="ghost">See trends</Link> : null}
+        </>
+        )}
       </section>
 
       {compact ? null : (

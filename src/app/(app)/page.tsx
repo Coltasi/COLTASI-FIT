@@ -162,6 +162,9 @@ export default async function OverviewPage() {
     const left = Math.round(kTarget - foodKcal);
     bars.push({ href: "/food", label: "Calories", value: left >= 0 ? `${left.toLocaleString("en-US")} left` : `${Math.abs(left).toLocaleString("en-US")} over`, pct: pct(foodKcal, kTarget), color: left >= 0 ? "var(--navy-fill)" : "var(--crimson)" });
   }
+  const sleepH = lastNight ? Number(lastNight.hours) : null;
+  const sleepMin = Math.round((sleepH ?? 0) * 60);
+  bars.push({ href: "/progress/habits?tab=sleep", label: "Sleep", value: sleepH == null ? "Not logged" : `${Math.floor(sleepMin / 60)}h ${String(sleepMin % 60).padStart(2, "0")}m / 7h`, pct: pct(sleepH ?? 0, 7), color: (sleepH ?? 0) >= 7 ? "var(--jade)" : "#5a6f93" });
   bars.push({ href: "/steps", label: "Steps", value: `${(steps ?? 0).toLocaleString("en-US")} / 10k`, pct: pct(steps ?? 0, 10000), color: (steps ?? 0) >= 10000 ? "var(--jade)" : "#5a6f93" });
 
   const allCheck = checkLeft.filter((c) => c !== "weigh-in").length === 0;
@@ -187,6 +190,18 @@ export default async function OverviewPage() {
       <PageHeader gear aboveGap={14} above={fmtHeaderDate(today)} title={firstName ? `Hello, ${firstName}` : "Hello"} />
 
       <StoicCard line={stoicFor(today)} />
+
+      {score.now.hasData ? (
+        <Link prefetch={false} href="/score" className="card" aria-label={`Weekly score ${score.now.total} out of 100. ${changeLine(score.change)}`}
+          style={{ padding: "14px 16px", display: "flex", alignItems: "center", gap: 16, color: "var(--navy)" }}>
+          <span className="disp" style={{ fontSize: 44, lineHeight: 1, color: score.now.total >= ON_TRACK ? "var(--jade)" : "var(--crimson)" }}>{score.now.total}</span>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span style={{ display: "block", fontSize: 17, fontWeight: 600 }}>Last 7 days</span>
+            <span style={{ display: "block", fontSize: 15, color: score.change == null ? "var(--muted)" : score.change >= 0 ? "var(--jade)" : "var(--crimson)" }}>{changeLine(score.change)}</span>
+          </span>
+          <IconChevron />
+        </Link>
+      ) : null}
 
       {restDay ? (
         // Rest day or a skipped day: one slim line with the Coach, no big navy card.
@@ -220,18 +235,6 @@ export default async function OverviewPage() {
       )}
 
       {habits.length ? <HabitsSection habits={habits} today={today} compact /> : null}
-
-      {score.now.hasData ? (
-        <Link prefetch={false} href="/score" className="card" aria-label={`Weekly score ${score.now.total} out of 100. ${changeLine(score.change)}`}
-          style={{ padding: "14px 16px", display: "flex", alignItems: "center", gap: 16, color: "var(--navy)" }}>
-          <span className="disp" style={{ fontSize: 44, lineHeight: 1, color: score.now.total >= ON_TRACK ? "var(--jade)" : "var(--crimson)" }}>{score.now.total}</span>
-          <span style={{ flex: 1, minWidth: 0 }}>
-            <span style={{ display: "block", fontSize: 17, fontWeight: 600 }}>Last 7 days</span>
-            <span style={{ display: "block", fontSize: 15, color: score.change == null ? "var(--muted)" : score.change >= 0 ? "var(--jade)" : "var(--crimson)" }}>{changeLine(score.change)}</span>
-          </span>
-          <IconChevron />
-        </Link>
-      ) : null}
 
       <InstallCard />
 
