@@ -15,7 +15,7 @@ import { isMeOp } from "@/lib/offline/types";
  * gets a terracotta tile, the rest are plain navy icons. Log opens a sheet with every kind of entry, two taps from anywhere.
  */
 const TABS: { href: string; label: string; color: string; icon: ReactNode; match: (p: string) => boolean }[] = [
-  { href: "/", label: "Today", color: "#c25a33", icon: <IconSun size={22} />, match: (p) => p === "/" || p.startsWith("/settings") || p.startsWith("/coach") || p.startsWith("/checkin") || p.startsWith("/sleep") || p.startsWith("/steps") || p.startsWith("/log") },
+  { href: "/", label: "Today", color: "#c25a33", icon: <IconSun size={22} />, match: (p) => p === "/" || p.startsWith("/settings") || p.startsWith("/coach") || p.startsWith("/checkin") || p.startsWith("/sleep") || p.startsWith("/steps") || p.startsWith("/log") || p.startsWith("/score") },
   { href: "/train", label: "Train", color: "#2387a6", icon: <IconKettlebell size={22} />, match: (p) => p.startsWith("/train") },
   { href: "/food", label: "Food", color: "#27836b", icon: <IconApple size={22} />, match: (p) => p.startsWith("/food") },
   { href: "/progress", label: "Progress", color: "#5b5f97", icon: <IconTrend size={22} />, match: (p) => p.startsWith("/progress") || p.startsWith("/mind") },

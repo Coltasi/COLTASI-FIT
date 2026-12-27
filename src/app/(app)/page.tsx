@@ -18,6 +18,8 @@ import { pepTalk } from "@/lib/pep";
 import { breakLabel } from "@/lib/breaks";
 import { getEnergy } from "@/lib/energy";
 import { dayOffStatus, type SkipDayReason } from "@/lib/skip-day";
+import { changeLine, ON_TRACK } from "@/lib/score";
+import { getScore } from "@/lib/score-data";
 
 /** Today: Stoic line, the workout with the Coach's line inside it, the check-in while it's due, then today's bars. */
 export default async function OverviewPage() {
@@ -45,6 +47,7 @@ export default async function OverviewPage() {
     supabase.from("mind_evenings").select(EVENING_COLS).gt("day", addDays(today, -7)).lte("day", today),
     supabase.from("skipped_days").select("day_name, reason").eq("day", today).maybeSingle(),
   ]);
+  const scoreP = getScore(supabase, today, { kcal: profile.target_kcal ?? null, protein: profile.protein_g ?? null });
   const [week, { data: read }, { data: sleeps }, { data: weekSessions }, owedAll, { data: lastBefore }, { data: foodRows }] = await Promise.all([
     getWeekState(supabase, today, programP),
     supabase.from("coach_reads").select("kind, source_id, headline, next_session, lifting, weight, recovery, signals").order("created_at", { ascending: false }).limit(1),
@@ -57,6 +60,7 @@ export default async function OverviewPage() {
   const [{ data: stepToday }, energy] = await stepsP;
   const [{ data: recentFood }, { data: lastDrink }, { data: firstFood }, { data: lastScan }, { data: lastWeigh }] = await pepP;
   const [{ data: mindToday }, { count: stackCount }, { count: tickCount }, { data: eveRows }, { data: skipRow }] = await mindP;
+  const score = await scoreP;
   const skip = skipRow as { day_name: string | null; reason: SkipDayReason } | null;
   // Evening check-in shows on Today from 17:00 local, and stays for the evening so the Coach's reply shows too.
   const evenings = (eveRows ?? []) as EveningRow[];
@@ -210,6 +214,18 @@ export default async function OverviewPage() {
           {owedNote && !week.inProgress && !doneToday ? owedNote : null}
         </section>
       )}
+
+      {score.now.hasData ? (
+        <Link prefetch={false} href="/score" className="card" aria-label={`Weekly score ${score.now.total} out of 100. ${changeLine(score.change)}`}
+          style={{ padding: "14px 16px", display: "flex", alignItems: "center", gap: 16, color: "var(--navy)" }}>
+          <span className="disp" style={{ fontSize: 44, lineHeight: 1, color: score.now.total >= ON_TRACK ? "var(--jade)" : "var(--crimson)" }}>{score.now.total}</span>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span style={{ display: "block", fontSize: 17, fontWeight: 600 }}>Last 7 days</span>
+            <span style={{ display: "block", fontSize: 15, color: score.change == null ? "var(--muted)" : score.change >= 0 ? "var(--jade)" : "var(--crimson)" }}>{changeLine(score.change)}</span>
+          </span>
+          <IconChevron />
+        </Link>
+      ) : null}
 
       <InstallCard />
 
