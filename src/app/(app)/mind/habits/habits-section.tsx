@@ -1,10 +1,12 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
 import { addDays, fmtShort, weekStartOf } from "@/lib/dates";
 import { logHabit } from "./actions";
 
-export type Habit = { id: string; name: string; kind: "build" | "cut"; line: string | null; created_on: string; done: Record<string, boolean> };
+export type Habit = { id: string; name: string; kind: "build" | "cut"; line: string | null; source: "breathwork" | "journaling" | null; created_on: string; done: Record<string, boolean> };
 
 const WEEKS = 8;
 const GOOD = { label: "Good", fg: "var(--jade)", bg: "var(--tint-jade)" };
@@ -15,7 +17,8 @@ const BAD = { label: "Bad", fg: "var(--crimson)", bg: "var(--tint-crimson)" };
 function weekScore(h: Habit, start: string, today: string) {
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i)).filter((d) => d <= today);
   const answered = days.filter((d) => d in h.done);
-  if (!answered.length) return null;
+  // Ticked and watch habits have no "no" button: a week since the start with nothing ticked counts as none.
+  if (!answered.length && (h.kind === "cut" || start < weekStartOf(h.created_on) || !days.length)) return null;
   const yes = answered.filter((d) => h.done[d]).length;
   const of = h.kind === "cut" ? answered.length : days.filter((d) => d >= h.created_on || d in h.done).length;
   const good = h.kind === "cut" ? answered.length - yes : yes;
@@ -29,6 +32,17 @@ export function HabitsSection({ habits, today }: { habits: Habit[]; today: strin
   const [picked, setPicked] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [, start] = useTransition();
+  const router = useRouter();
+  const watched = habits.some((h) => h.source === "breathwork");
+
+  // Ask Garmin for new breathwork sessions each time the page opens.
+  useEffect(() => {
+    if (!watched) return;
+    createClient().functions.invoke("garmin-breathwork").then(({ error }) => {
+      if (error) setError("Couldn't reach Garmin for breathwork.");
+      else router.refresh();
+    });
+  }, [watched, router]);
 
   const rows = habits.map((h) => {
     const done = { ...h.done };
@@ -40,6 +54,11 @@ export function HabitsSection({ habits, today }: { habits: Habit[]; today: strin
   });
   const line = habits.find((h) => h.line)?.line;
   const weeks = Array.from({ length: WEEKS }, (_, i) => addDays(weekStartOf(today), -7 * (WEEKS - 1 - i)));
+
+  // The line shows at the top and has nothing to tick.
+  const shownRows = rows.filter((h) => !h.line);
+  const daily = shownRows.filter((h) => h.kind === "build");
+  const vices = shownRows.filter((h) => h.kind === "cut");
 
   const answer = (id: string, done: boolean) => {
     const key = `${id}|${day}`;
@@ -54,6 +73,28 @@ export function HabitsSection({ habits, today }: { habits: Habit[]; today: strin
       }
     });
   };
+
+  const trend = (h: Habit) => {
+          const scores = weeks.map((w) => ({ w, s: weekScore(h, w, today) }));
+          const shown = scores.find((x) => x.w === (picked[h.id] ?? weeks[WEEKS - 1]))!;
+          return (
+            <div key={h.id} style={{ display: "grid", gap: 6 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                <span style={{ fontSize: 17, fontWeight: 700 }}>{h.name}</span>
+                {shown.s ? <span className="tag" style={{ background: shown.s.tone.bg, color: shown.s.tone.fg }}>{shown.s.tone.label}</span> : <span className="tag neutral">No data</span>}
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: `repeat(${WEEKS}, minmax(0,1fr))`, gap: 4 }}>
+                {scores.map(({ w, s }) => (
+                  <button key={w} type="button" aria-label={`Week of ${fmtShort(w)}: ${s ? s.tone.label : "No data"}`} onClick={() => setPicked((p) => ({ ...p, [h.id]: w }))}
+                    style={{ height: 48, padding: 0, border: 0, background: "transparent", display: "flex", alignItems: "flex-end", cursor: "pointer" }}>
+                    <span style={{ display: "block", width: "100%", borderRadius: 4, height: s ? Math.max(10, Math.round(s.ratio * 48)) : 4, background: s ? s.tone.fg : "var(--line-strong)" }} />
+                  </button>
+                ))}
+              </div>
+              <span className="cap">Week of {fmtShort(shown.w)}: {shown.s ? `${shown.s.yes} of ${shown.s.of} days${h.kind === "cut" ? " yes" : ""}` : "nothing logged"}</span>
+            </div>
+          );
+        };
 
   return (
     <>
@@ -71,50 +112,60 @@ export function HabitsSection({ habits, today }: { habits: Habit[]; today: strin
             <button key={d} type="button" className={`chip${day === d ? " on" : ""}`} aria-pressed={day === d} onClick={() => setDay(d)}>{l}</button>
           ))}
         </div>
-        {rows.map((h) => (
-          <div key={h.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-            <span style={{ fontSize: 17, fontWeight: 700 }}>{h.name}</span>
-            <span style={{ display: "flex", gap: 6, flexShrink: 0 }}>
-              {([true, false] as const).map((v) => {
-                const on = h.done[day] === v;
-                const tone = (h.kind === "build") === v ? GOOD : BAD;
-                return (
-                  <button key={String(v)} type="button" aria-pressed={on} aria-label={`${h.name}: ${v ? "Yes" : "No"}`} onClick={() => answer(h.id, v)}
-                    style={{ minWidth: 60, minHeight: 44, borderRadius: 12, font: "inherit", fontSize: 16, fontWeight: 700, cursor: "pointer",
-                      border: `1px solid ${on ? tone.fg : "var(--line-strong)"}`, background: on ? tone.fg : "var(--surface)", color: on ? "#fff" : "var(--navy)" }}>
-                    {v ? "Yes" : "No"}
-                  </button>
-                );
-              })}
-            </span>
-          </div>
-        ))}
+        {daily.map((h) => {
+          const on = h.done[day] === true;
+          return (
+            <div key={h.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, minHeight: 44 }}>
+              <span style={{ fontSize: 17, fontWeight: 700 }}>{h.name}</span>
+              {h.source === "breathwork" ? (
+                <span className={`tag ${on ? "jade" : "neutral"}`}>{on ? "Done, from Garmin" : "Not on Garmin yet"}</span>
+              ) : (
+                <button type="button" role="checkbox" aria-checked={on} aria-label={h.name} onClick={() => answer(h.id, !on)}
+                  style={{ width: 44, height: 44, borderRadius: 12, fontSize: 24, fontWeight: 800, cursor: "pointer", flexShrink: 0, color: "#fff",
+                    border: `2px solid ${on ? GOOD.fg : "var(--line-strong)"}`, background: on ? GOOD.fg : "var(--surface)" }}>
+                  {on ? "\u2713" : ""}
+                </button>
+              )}
+            </div>
+          );
+        })}
+        {vices.length ? (
+          <details>
+            <summary style={{ minHeight: 44, display: "list-item", paddingTop: 10, fontSize: 17, fontWeight: 700, cursor: "pointer" }}>Vices</summary>
+            <div style={{ display: "grid", gap: 14, paddingTop: 8 }}>
+              {vices.map((h) => (
+                <div key={h.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                  <span style={{ fontSize: 17, fontWeight: 700 }}>{h.name}</span>
+                  <span style={{ display: "flex", gap: 6, flexShrink: 0 }}>
+                    {([true, false] as const).map((v) => {
+                      const on = h.done[day] === v;
+                      const tone = v ? BAD : GOOD;
+                      return (
+                        <button key={String(v)} type="button" aria-pressed={on} aria-label={`${h.name}: ${v ? "Yes" : "No"}`} onClick={() => answer(h.id, v)}
+                          style={{ minWidth: 60, minHeight: 44, borderRadius: 12, font: "inherit", fontSize: 16, fontWeight: 700, cursor: "pointer",
+                            border: `1px solid ${on ? tone.fg : "var(--line-strong)"}`, background: on ? tone.fg : "var(--surface)", color: on ? "#fff" : "var(--navy)" }}>
+                          {v ? "Yes" : "No"}
+                        </button>
+                      );
+                    })}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </details>
+        ) : null}
         {error ? <p className="err">{error}</p> : null}
       </section>
 
       <section className="card" style={{ padding: 16, display: "grid", gap: 18 }}>
         <p className="sec">Trends, last 8 weeks</p>
-        {rows.map((h) => {
-          const scores = weeks.map((w) => ({ w, s: weekScore(h, w, today) }));
-          const shown = scores.find((x) => x.w === (picked[h.id] ?? weeks[WEEKS - 1]))!;
-          return (
-            <div key={h.id} style={{ display: "grid", gap: 6 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                <span style={{ fontSize: 17, fontWeight: 700 }}>{h.name}</span>
-                {shown.s ? <span className="tag" style={{ background: shown.s.tone.bg, color: shown.s.tone.fg }}>{shown.s.tone.label}</span> : <span className="tag neutral">No data</span>}
-              </div>
-              <div style={{ display: "grid", gridTemplateColumns: `repeat(${WEEKS}, minmax(0,1fr))`, gap: 4 }}>
-                {scores.map(({ w, s }) => (
-                  <button key={w} type="button" aria-label={`Week of ${fmtShort(w)}: ${s ? s.tone.label : "No data"}`} onClick={() => setPicked((p) => ({ ...p, [h.id]: w }))}
-                    style={{ height: 48, padding: 0, border: 0, background: "transparent", display: "flex", alignItems: "flex-end", cursor: "pointer" }}>
-                    <span style={{ display: "block", width: "100%", borderRadius: 4, height: s ? Math.max(10, Math.round(s.ratio * 48)) : 4, background: s ? s.tone.fg : "var(--line-strong)" }} />
-                  </button>
-                ))}
-              </div>
-              <span className="cap">Week of {fmtShort(shown.w)}: {shown.s ? `${shown.s.yes} of ${shown.s.of} days yes` : "nothing logged"}</span>
-            </div>
-          );
-        })}
+        {daily.map(trend)}
+        {vices.length ? (
+          <details>
+            <summary style={{ minHeight: 44, display: "list-item", paddingTop: 10, fontSize: 17, fontWeight: 700, cursor: "pointer" }}>Vices</summary>
+            <div style={{ display: "grid", gap: 18, paddingTop: 8 }}>{vices.map(trend)}</div>
+          </details>
+        ) : null}
         <p className="cap">Taller and greener is better. For cut-back habits, that means fewer yes days.</p>
       </section>
     </>

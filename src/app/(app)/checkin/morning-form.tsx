@@ -48,7 +48,7 @@ export function MorningForm({ night, today, sleep, mind, last, stack, offline = 
     s.k, mind ? (mind[s.k] as number | null) : FRONT.includes(s.k) ? null : last ? (last[s.k] as number | null) : null,
   ])) as Record<ScaleKey, number | null>);
   const [more, setMore] = useState(false);
-  const [breath, setBreath] = useState(mind?.breathwork ?? false);
+  const [breath] = useState(mind?.breathwork ?? false);
   const [journal, setJournal] = useState(mind?.journaling ?? false);
   // Body: only today's answers, never carried over from a previous day.
   const [sick, setSick] = useState(mind?.sick ?? false);
@@ -148,7 +148,7 @@ export function MorningForm({ night, today, sleep, mind, last, stack, offline = 
       <section className="card" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 10 }}>
         <h2 className="sec" style={{ fontSize: 17 }}>Did you…</h2>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 8 }}>
-          {([["Breathwork", breath, setBreath], ["Journal", journal, setJournal]] as const).map(([l, on, set]) => (
+          {([["Journal", journal, setJournal]] as const).map(([l, on, set]) => (
             <button key={l} type="button" aria-pressed={on} onClick={() => set(!on)}
               style={{ minHeight: 52, borderRadius: 14, fontSize: 16, fontWeight: 700, cursor: "pointer", fontFamily: "inherit",
                 background: on ? "var(--navy-fill)" : "var(--surface)", color: on ? "#fff" : "var(--navy)", border: on ? "1px solid var(--navy-fill)" : "1px solid var(--line-strong)" }}>

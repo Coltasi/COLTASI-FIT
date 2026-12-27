@@ -25,7 +25,8 @@ export default async function MindPage({ searchParams }: { searchParams: Promise
   const checkIns = (rows ?? []) as CheckInRow[];
   const todays = checkIns.find((c) => c.day === today) ?? null;
   // A yes on the daily check-in counts for the matching habit; an answer given on the habit itself wins.
-  const habits: Habit[] = ((habitRows ?? []) as (Omit<Habit, "done"> & { source: "breathwork" | "journaling" | null })[]).map(({ source, ...h }) => {
+  const habits: Habit[] = ((habitRows ?? []) as (Omit<Habit, "done">)[]).map((h) => {
+    const { source } = h;
     const done: Record<string, boolean> = {};
     if (source) for (const c of checkIns) if (c[source]) done[c.day] = true;
     for (const l of (logRows ?? []) as { habit_id: string; day: string; done: boolean }[]) if (l.habit_id === h.id) done[l.day] = l.done;
