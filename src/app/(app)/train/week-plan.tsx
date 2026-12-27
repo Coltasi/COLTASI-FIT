@@ -15,32 +15,32 @@ const small = { fontSize: 14, fontWeight: 700 };
  * Tapping an upcoming tile selects it: the workout card, plan and Start button below all switch to it
  * (same page, scroll position kept). The next one in the rotation is marked "Next"; the selected one has a ring.
  */
-export function WeekPlan({ done, todo, nextWeek, count, cap, holiday, selectedId, nextId, pickFor }: {
-  done: DoneTile[]; todo: Tile[]; nextWeek: Tile[]; count: number; cap: number; holiday: { done: number; target: number } | null; selectedId: string | null; nextId: string | null;
+export function WeekPlan({ done, todo, count, cap, holiday, selectedId, nextId, pickFor }: {
+  done: DoneTile[]; todo: Tile[]; count: number; cap: number; holiday: { done: number; target: number } | null; selectedId: string | null; nextId: string | null;
   pickFor: (dayId: string) => string;
 }) {
-  // A day can appear in both rows (the rotation wraps): mark only its first appearance.
+  // A workout can appear twice (holiday A and B alternate): mark only its first appearance.
   const seen = { sel: false, next: false };
-  const up = (t: Tile, top: string, i: number) => {
+  const up = (t: Tile, i: number) => {
     const isSel = !seen.sel && t.id === selectedId; if (isSel) seen.sel = true;
     const isNext = !seen.next && t.id === nextId; if (isNext) seen.next = true;
     return (
-      <PickLink pick={pickFor(t.id)} prefetch={false} scroll={false} key={`${t.id}-${top}-${i}`} href={`/train?day=${t.id}`} aria-current={isSel ? "true" : undefined}
+      <PickLink pick={pickFor(t.id)} prefetch={false} scroll={false} key={`${t.id}-${i}`} href={`/train?day=${t.id}`} aria-current={isSel ? "true" : undefined}
         style={{ ...tile, background: isSel || isNext ? "var(--surface)" : tint(t.color), color: "var(--navy)", boxShadow: isSel ? "inset 0 0 0 3px var(--navy)" : isNext ? "inset 0 0 0 2.5px var(--rust)" : "inset 0 0 0 1.5px var(--line-strong)" }}>
-        <span style={{ ...small, color: isNext ? "var(--rust)" : "var(--navy)", opacity: isNext ? 1 : 0.8 }}>{isNext ? "Next" : top}</span>
+        <span style={{ ...small, color: isNext ? "var(--rust)" : "var(--navy)", opacity: isNext ? 1 : 0.8 }}>{isNext ? "Next" : "To do"}</span>
         <span style={label}>{t.label}</span>
       </PickLink>
     );
   };
+  const goal = holiday ?? { done: count, target: cap };
+  // A normal week always shows its full row of slots; a break week is only as wide as its workouts.
   const cols = Math.max(holiday ? 1 : cap, done.length + todo.length);
 
   return (
     <section className="card" style={{ padding: 16, display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 }} aria-label="Your week">
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
         <h2 className="sec">This week</h2>
-        {holiday
-          ? <span className={`tag ${holiday.done >= holiday.target ? "jade" : "ember"}`}>{holiday.done} of {holiday.target} holiday</span>
-          : <span className={`tag ${count >= cap ? "jade" : "ember"}`}>{count} of {cap} done</span>}
+        <span className={`tag ${goal.done >= goal.target ? "jade" : "ember"}`}>{goal.done} of {goal.target} {holiday ? "holiday" : "done"}</span>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gap: 5 }}>
         {done.map((d) => (
@@ -50,18 +50,9 @@ export function WeekPlan({ done, todo, nextWeek, count, cap, holiday, selectedId
             <IconCheck size={16} />
           </Link>
         ))}
-        {todo.map((t, i) => up(t, "To do", i))}
+        {todo.map(up)}
       </div>
 
-      {nextWeek.length ? (
-        <>
-          <div style={{ height: 1, background: "var(--line-soft)" }} />
-          <h2 className="sec">Next week</h2>
-          <div style={{ display: "grid", gridTemplateColumns: `repeat(${nextWeek.length}, minmax(0, 1fr))`, gap: 5 }}>
-            {nextWeek.map((t, i) => up(t, String(i + 1), i))}
-          </div>
-        </>
-      ) : null}
       <p className="cap">Tap a workout to see its plan below. The order picks up wherever you leave off.</p>
     </section>
   );

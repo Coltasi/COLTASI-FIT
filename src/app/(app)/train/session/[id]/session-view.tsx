@@ -190,7 +190,7 @@ export function SessionView(props: LiveProps) {
       {skipFor ? <SkipSheet name={skipFor.name} onPick={(r) => { setSkipFor(null); skip(skipFor, r); }} onClose={() => setSkipFor(null)} /> : null}
 
       {warmSheet ? (
-        <WarmupSheet warmup={warmup} min={warmMin} onLength={changeWarmupMin} onMachine={(k) => { setWarmSheet(false); chooseWarmup(k); }} onClose={() => setWarmSheet(false)} />
+        <WarmupSheet warmup={warmup} min={warmMin} onLength={changeWarmupMin} onPick={(k) => { setWarmSheet(false); chooseWarmup(k); }} onClose={() => setWarmSheet(false)} />
       ) : null}
     </main>
   );

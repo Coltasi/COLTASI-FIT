@@ -9,18 +9,11 @@ import { startSession } from "./actions";
 import { unit, w, type Units } from "@/lib/units";
 import type { Finisher } from "@/lib/data";
 import { WarmupLength } from "@/components/warmup-length";
-import { DEFAULT_WARMUP_MIN } from "@/lib/warmup";
+import { DEFAULT_WARMUP_MIN, WARMUPS, warmupLabel } from "@/lib/warmup";
 import { Sheet } from "@/components/sheet";
 import { SkipDayButton } from "./skip-day";
 import { PhoneStartForm } from "@/components/phone-start";
 
-const WARMUPS = [
-  { v: "stairs", l: "Stairs" },
-  { v: "elliptical", l: "Elliptical" },
-  { v: "treadmill", l: "Treadmill" },
-  { v: "rower", l: "Rower" },
-  { v: "stretch", l: "Stretching" },
-];
 /** Lifts shown before "Show all": enough to see the shape of the day, short enough that Start stays on screen. */
 const FOLD = 3;
 
@@ -58,7 +51,7 @@ export function StartForm({ dayId, dayName, eyebrow, meta, units, lifts, finishe
   const [all, setAll] = useState(false);
   const fin = (finishers.find((f) => f.is_default) ?? finishers[0] ?? { id: "", name: AB_FINISHER_NAME, moves: DEFAULT_AB_MOVES, is_default: true }) as Finisher;
 
-  const warmText = warmup ? `${WARMUPS.find((o) => o.v === warmup)?.l}\u00a0·\u00a0${warmupMin}\u00a0min` : "No warm-up";
+  const warmText = warmup ? `${warmupLabel(warmup)}\u00a0·\u00a0${warmupMin}\u00a0min` : "No warm-up";
   const extraText = finisherOn && cooldown ? "Then abs and cool-down" : finisherOn ? "Then abs" : cooldown ? "Then cool-down" : "No abs or cool-down";
   const shown = all ? lifts : lifts.slice(0, FOLD);
 

@@ -9,7 +9,7 @@ import { liftChange } from "@/components/coach-plan";
 import type { LiftSignal } from "@/lib/coach-signals";
 import { getContext, getFinishers, getLastTimes, getProgram, getWeekState } from "@/lib/data";
 import { addDays, daysBetween, fmtDow, fmtHeaderDate, weekStartOf as week0 } from "@/lib/dates";
-import { SOON_DAYS, breakLabel, getBreaks, nextHolidayDay, weekSlots } from "@/lib/breaks";
+import { breakLabel, weekAroundBreak } from "@/lib/breaks";
 import { StartForm } from "./start-form";
 import { WeekPlan } from "./week-plan";
 import { WorkoutOptions } from "./session/[id]/workout-options";
@@ -26,29 +26,29 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
   const readsP = supabase.from("coach_reads").select("signals").not("signals", "is", null).order("created_at", { ascending: false }).limit(15);
   // Today's skip, if any (Skip today on this page). Missing table or no row: just no skip.
   const skipP = supabase.from("skipped_days").select("day_name, reason, note").eq("day", today).maybeSingle();
-  const [program, week, { data: weekRows }, breaks] = await Promise.all([
+  const [program, week, { data: weekRows }] = await Promise.all([
     programP,
     getWeekState(supabase, today, programP),
     supabase.from("sessions").select("id, title, kind, session_date, started_at").eq("status", "done").gte("session_date", week0(today)).order("session_date").order("started_at"),
-    getBreaks(supabase),
   ]);
   // Every workout done this week, in order (split, custom and kettlebell alike), then the Split days still to do.
   const weekDone = (weekRows ?? []) as { id: string; title: string; kind: string; session_date: string }[];
   // The address wins; without one (tab bar, back), the pick remembered from earlier today.
   const chosenId = typeof sp.day === "string" ? sp.day
     : pickedDay((await cookies()).get(PICK_COOKIE)?.value, today, week.doneToday.length);
-  // A break that starts in the next few days: say so, and don't plan Split days that fall inside it.
-  const soon = week.brk ? null : breaks.find((b) => b.start_date > today && b.start_date <= addDays(today, SOON_DAYS)) ?? null;
-  const brk = week.brk ?? soon;
+  // The week holds 5 workouts at most: what you've done, then the next Split days in the rotation to fill it.
+  // A break, on now or about to start, swaps the days it covers for holiday workouts.
   const WEEK = 5;
-  const slots = brk ? weekSlots(brk, today, { cap: WEEK, done: (weekRows ?? []).length, breakDone: week.breakDone, doneToday: week.doneToday.length > 0 }) : null;
-  // Holiday workouts to show, alternating from the next one due.
-  const holidayNext = week.brk ? week.nextDay : soon ? nextHolidayDay(program, null) : null;
-  const holidayDays = program.filter((d) => d.program === "holiday").sort((a, b) => a.day_order - b.day_order);
-  const from = holidayDays.findIndex((d) => d.id === holidayNext?.id);
-  const holidayTodo = from < 0 ? [] : Array.from({ length: slots?.holiday ?? 0 }, (_, i) => holidayDays[(from + i) % holidayDays.length]);
-  // With no gym day left before the break, the holiday workout is what's next.
-  const nextDay = soon && slots && !slots.before && holidayTodo.length ? holidayTodo[0] : week.nextDay;
+  const { soon } = week;
+  const brk = week.brk ?? soon;
+  const todo = brk
+    ? weekAroundBreak(brk, {
+      today, program, rotation: week.rotation, nextHoliday: week.nextHoliday, cap: WEEK,
+      done: weekDone.length, breakDone: week.breakDone, doneToday: week.doneToday.length > 0,
+    })
+    : week.rotation.slice(0, Math.max(0, WEEK - weekDone.length));
+  // With no gym day left before a break, its first holiday workout is what's next.
+  const nextDay = (soon ? todo[0] : null) ?? week.nextDay;
   const day = program.find((d) => d.id === chosenId) ?? nextDay;
   const [last, finishers, { data: lastOfDay }, { data: reads }, { data: skipRow }] = await Promise.all([
     getLastTimes(supabase, day ? day.exercises.map((e) => e.exercise_id) : []),
@@ -73,18 +73,11 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
 
   // "This week" follows the workout picked with Change. A picked Kettlebell day, or a Split day already
   // done this week, has no to-do tile of its own, so it gets one.
-  // The week holds 5 workouts at most: what you've done, then the next Split days in the rotation to fill it.
-  // A break swaps the days it covers for holiday workouts.
-  const left = Math.max(0, WEEK - weekDone.length);
   const tileOf = (d: { id: string; name: string; program: string; day_order: number }) => ({
     id: d.id,
     label: d.program === "kettlebell" ? "KB" : d.program === "holiday" ? (d.day_order === 1 ? "Hol A" : "Hol B") : d.name,
     color: dayColor(d.name, d.program === "split" ? null : d.program),
   });
-  const todoTiles = slots
-    ? [...week.rotation.slice(0, slots.before), ...holidayTodo, ...week.rotation.slice(slots.before, slots.before + slots.after)]
-    : week.rotation.slice(0, left);
-
   const lastAgo = lastOfDay?.[0] ? ago(daysBetween(lastOfDay[0].session_date, today)) : null;
 
   return (
@@ -129,7 +122,7 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
       <WeekPlan
         count={week.doneThisWeek}
         cap={WEEK}
-        holiday={brk && (week.brk || slots?.holiday) ? { done: week.breakDone, target: brk.workouts_per_week } : null}
+        holiday={brk && (week.brk || todo.some((d) => d.program === "holiday")) ? { done: week.breakDone, target: brk.workouts_per_week } : null}
         selectedId={day?.id ?? null}
         nextId={nextDay?.id ?? null}
         done={weekDone.map((x) => ({
@@ -138,8 +131,7 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
           label: x.kind === "custom" ? "Custom" : x.kind === "kettlebell" ? "KB" : x.title,
           color: dayColor(x.title, x.kind === "split" ? null : x.kind),
         }))}
-        todo={todoTiles.map(tileOf)}
-        nextWeek={[]}
+        todo={todo.map(tileOf)}
         pickFor={(id) => pickValue(id, today, week.doneToday.length)}
       />
 

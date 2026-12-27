@@ -9,7 +9,7 @@ import { getTz } from "@/lib/tz";
 import { groupExercises } from "@/lib/exercise-match";
 import { fetchAll } from "@/lib/fetch-all";
 import type { HistoryRow } from "@/lib/rows";
-import { getActiveBreak, nextHolidayDay, weekStart, type Break } from "@/lib/breaks";
+import { activeBreak, getBreaks, nextHolidayDay, upcomingBreak, weekStart, type Break } from "@/lib/breaks";
 
 export type Supa = Awaited<ReturnType<typeof createClient>>;
 
@@ -180,6 +180,10 @@ export type WeekState = {
   doneThisWeek: number;
   /** Holiday mode: the break you're on today, and workouts done toward its weekly target. */
   brk: Break | null;
+  /** A break starting in the next few days (never set while you are on one). */
+  soon: Break | null;
+  /** The holiday workout due next, when a break is on or about to start. */
+  nextHoliday: ProgramDay | null;
   breakDone: number;
 };
 
@@ -188,11 +192,11 @@ type WeekRow = { id: string; title: string; day_id: string | null; session_date:
 
 export async function getWeekState(supabase: Supa, today: string, program: ProgramDay[] | Promise<ProgramDay[]>): Promise<WeekState> {
   const monday = mondayOf(today);
-  const [{ data }, { data: open }, prog, brk, { data: lastSplit }] = await Promise.all([
+  const [{ data }, { data: open }, prog, breaks, { data: lastSplit }] = await Promise.all([
     supabase.from("sessions").select("id, title, day_id, session_date, status, kind").gte("session_date", monday).eq("status", "done"),
     supabase.from("sessions").select("id, title, edit_snapshot").eq("status", "in_progress").order("started_at", { ascending: false }).limit(1),
     Promise.resolve(program),
-    getActiveBreak(supabase, today),
+    getBreaks(supabase),
     supabase.from("sessions").select("day_id").eq("status", "done").eq("kind", "split").not("day_id", "is", null).order("session_date", { ascending: false }).order("started_at", { ascending: false }).limit(1),
   ]);
   const done = new Map<string, string>();
@@ -209,11 +213,13 @@ export async function getWeekState(supabase: Supa, today: string, program: Progr
   const lastIdx = split.findIndex((d) => d.id === lastId);
   const start = lastIdx === -1 ? 0 : (lastIdx + 1) % Math.max(1, split.length);
   const rotation = split.length ? Array.from({ length: split.length * 2 }, (_, i) => split[(start + i) % split.length]) : [];
-  let nextDay = rotation[0] ?? null;
+  const brk = activeBreak(breaks, today);
+  const soon = brk ? null : upcomingBreak(breaks, today);
+  let nextHoliday: ProgramDay | null = null;
   let breakDone = 0;
-  if (brk) {
-    // On a break: alternate the holiday workouts, and count every workout this week (Sunday-first) since the break began.
-    const from = weekStart(today) > brk.start_date ? weekStart(today) : brk.start_date;
+  if (brk || soon) {
+    // Alternate the holiday workouts, and count every workout this week (Sunday-first) since the break began.
+    const from = brk && brk.start_date > weekStart(today) ? brk.start_date : weekStart(today);
     const holidayIds = prog.filter((d) => d.program === "holiday").map((d) => d.id);
     const [{ data: lastH }, { count }] = await Promise.all([
       holidayIds.length
@@ -221,10 +227,11 @@ export async function getWeekState(supabase: Supa, today: string, program: Progr
         : Promise.resolve({ data: [] as { day_id: string }[] }),
       supabase.from("sessions").select("id", { count: "exact", head: true }).eq("status", "done").gte("session_date", from).lte("session_date", today),
     ]);
-    nextDay = nextHolidayDay(prog, ((lastH ?? [])[0] as { day_id: string } | undefined)?.day_id ?? null) ?? nextDay;
-    breakDone = count ?? 0;
+    nextHoliday = nextHolidayDay(prog, ((lastH ?? [])[0] as { day_id: string } | undefined)?.day_id ?? null);
+    breakDone = brk ? count ?? 0 : 0;
   }
-  return { monday, done, nextDay, rotation, inProgress, doneToday, doneThisWeek: (data ?? []).length, brk, breakDone };
+  const nextDay = (brk ? nextHoliday : null) ?? rotation[0] ?? null;
+  return { monday, done, nextDay, rotation, inProgress, doneToday, doneThisWeek: (data ?? []).length, brk, soon, nextHoliday, breakDone };
 }
 
 export function displayName(p: Profile, email?: string | null) {

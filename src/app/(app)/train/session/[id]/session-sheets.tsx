@@ -3,10 +3,10 @@
 import { Ring, Sheet } from "@/components/sheet";
 import { WarmupLength } from "@/components/warmup-length";
 import type { SkipReason } from "@/lib/owed";
-import { WARMUP_LABEL, rowBtn } from "./parts";
+import { WARMUPS } from "@/lib/warmup";
+import { rowBtn } from "./parts";
 
 const SKIP_REASONS: SkipReason[] = ["sore", "equipment", "time"];
-const WARMUP_KEYS = Object.keys(WARMUP_LABEL);
 
 export function SkipSheet({ name, onPick, onClose }: { name: string; onPick: (r: SkipReason) => void; onClose: () => void }) {
   return (
@@ -23,21 +23,21 @@ export function SkipSheet({ name, onPick, onClose }: { name: string; onPick: (r:
   );
 }
 
-export function WarmupSheet({ warmup, min, onLength, onMachine, onClose }: {
-  warmup: string | null; min: number; onLength: (m: number) => void; onMachine: (k: string) => void; onClose: () => void;
+export function WarmupSheet({ warmup, min, onLength, onPick, onClose }: {
+  warmup: string | null; min: number; onLength: (m: number) => void; onPick: (v: string) => void; onClose: () => void;
 }) {
   return (
     <Sheet title={`Warm-up · ${min} min`} onClose={onClose}>
       <WarmupLength value={min} onChange={onLength} />
       <div className="card flat clip">
-        {WARMUP_KEYS.map((k) => {
-          const on = warmup === k;
+        {WARMUPS.map(({ v, l }) => {
+          const on = warmup === v;
           return (
-            <button key={k} type="button" className="row" aria-pressed={on}
-              onClick={() => onMachine(k)}
+            <button key={v} type="button" className="row" aria-pressed={on}
+              onClick={() => onPick(v)}
               style={{ ...rowBtn, background: on ? "var(--tint-ember-soft)" : "transparent" }}>
               <Ring on={on} />
-              <span className="ln" style={{ flexGrow: 1 }}>{WARMUP_LABEL[k]}</span>
+              <span className="ln" style={{ flexGrow: 1 }}>{l}</span>
             </button>
           );
         })}

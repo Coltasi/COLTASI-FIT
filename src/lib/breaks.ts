@@ -44,23 +44,35 @@ export function nextHolidayDay(program: ProgramDay[], lastHolidayDayId: string |
 }
 
 /** A break starting within this many days gets a heads-up on Train. */
-export const SOON_DAYS = 3;
+const SOON_DAYS = 3;
 
-export type WeekSlots = { before: number; holiday: number; after: number };
+export function upcomingBreak(breaks: Break[], today: string): Break | null {
+  return breaks.find((b) => b.start_date > today && b.start_date <= addDays(today, SOON_DAYS)) ?? null;
+}
 
 /**
- * How this week's (Sunday to Saturday) to-do tiles divide up around a break: Split days before it,
- * holiday workouts during it, Split days after it. `done` is every workout finished this week,
- * `breakDone` those finished inside the break.
+ * The workouts still to do this week (Sunday to Saturday) around a break, in order: Split days before it,
+ * holiday workouts during it (alternating from the next one due), Split days after it.
  */
-export function weekSlots(b: Break, today: string, o: { cap: number; done: number; breakDone: number; doneToday: boolean }): WeekSlots {
-  const sunday = weekStart(today);
-  const first = o.doneToday ? addDays(today, 1) : today;
-  const days = Array.from({ length: 7 }, (_, i) => addDays(sunday, i)).filter((d) => d >= first);
+export function weekAroundBreak(b: Break, o: {
+  today: string; program: ProgramDay[]; rotation: ProgramDay[]; nextHoliday: ProgramDay | null;
+  /** Most workouts a normal week holds. */
+  cap: number;
+  /** Workouts finished this week, and how many of them were inside the break. */
+  done: number; breakDone: number; doneToday: boolean;
+}): ProgramDay[] {
+  const sunday = weekStart(o.today);
+  const from = o.doneToday ? addDays(o.today, 1) : o.today;
+  const days = Array.from({ length: 7 }, (_, i) => addDays(sunday, i)).filter((d) => d >= from);
+  const daysBefore = days.filter((d) => d < b.start_date).length;
+  const daysAfter = days.filter((d) => d > b.end_date).length;
   const room = Math.max(0, o.cap - o.done);
-  const before = Math.min(room, days.filter((d) => d < b.start_date).length);
-  const during = days.filter((d) => d >= b.start_date && d <= b.end_date).length;
-  const holiday = Math.min(during, Math.max(0, b.workouts_per_week - o.breakDone));
-  const after = Math.min(days.filter((d) => d > b.end_date).length, Math.max(0, room - before - holiday));
-  return { before, holiday, after };
+
+  const before = Math.min(room, daysBefore);
+  const during = Math.min(days.length - daysBefore - daysAfter, Math.max(0, b.workouts_per_week - o.breakDone));
+  const after = Math.min(daysAfter, Math.max(0, room - before - during));
+
+  const holiday: ProgramDay[] = [];
+  for (let d = o.nextHoliday; d && holiday.length < during; d = nextHolidayDay(o.program, d.id)) holiday.push(d);
+  return [...o.rotation.slice(0, before), ...holiday, ...o.rotation.slice(before, before + after)];
 }

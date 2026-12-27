@@ -1,7 +1,7 @@
 import { isUuid } from "@/lib/uuid";
 import { after } from "next/server";
 import type { createClient } from "@/lib/supabase/server";
-import { DEFAULT_WARMUP_MIN, WARMUP_MINS } from "@/lib/warmup";
+import { DEFAULT_WARMUP_MIN, WARMUP_MINS, isWarmup } from "@/lib/warmup";
 import { AB_FINISHER_NAME, clampSets } from "@/lib/finisher";
 import { addDays, todayIn } from "@/lib/dates";
 import { writeCoachRead } from "@/lib/coach";
@@ -20,7 +20,6 @@ import type { FoodOp, NewLift, Op } from "@/lib/offline/types";
 type Supa = Awaited<ReturnType<typeof createClient>>;
 type Ctx = { supabase: Supa; userId: string; tz: string };
 
-const WARMUPS = ["stairs", "elliptical", "treadmill", "rower", "stretch"];
 const SET_EFFORTS = ["easy", "hard", "failed"];
 const need = (...ids: unknown[]) => { for (const id of ids) if (!isUuid(id)) throw new BadOp("bad id"); };
 
@@ -79,7 +78,7 @@ export async function runOp(c: Ctx, op: Exclude<Op, FoodOp>): Promise<void> {
           day_id: isUuid(op.dayId) ? op.dayId : null,
           title: String(op.title || "Workout").slice(0, 80),
           session_date: pickDate(op.date, today),
-          warmup: op.warmup && WARMUPS.includes(op.warmup) ? op.warmup : null,
+          warmup: op.warmup && isWarmup(op.warmup) ? op.warmup : null,
           warmup_min: WARMUP_MINS.includes(op.warmupMin) ? op.warmupMin : DEFAULT_WARMUP_MIN,
           finisher: op.finisher ? String(op.finisher).slice(0, 80) : null,
           finisher_moves: op.finisher && Array.isArray(op.finisherMoves)
@@ -149,7 +148,7 @@ export async function runOp(c: Ctx, op: Exclude<Op, FoodOp>): Promise<void> {
     }
     case "warmup":
       need(op.sessionId);
-      if (!WARMUPS.includes(op.warmup)) return;
+      if (!isWarmup(op.warmup)) return;
       fail((await supabase.from("sessions").update({ warmup: op.warmup }).eq("id", op.sessionId).eq("status", "in_progress")).error);
       return;
     case "warmupMin":

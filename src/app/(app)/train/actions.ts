@@ -1,6 +1,6 @@
 "use server";
 
-import { DEFAULT_WARMUP_MIN, WARMUP_MINS } from "@/lib/warmup";
+import { DEFAULT_WARMUP_MIN, WARMUP_MINS, isWarmup } from "@/lib/warmup";
 import { clampSets } from "@/lib/finisher";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
@@ -23,7 +23,6 @@ async function ctx() {
 }
 
 const isWarmupMin = (m: number) => WARMUP_MINS.includes(m);
-const WARMUPS = ["stairs", "elliptical", "treadmill", "rower", "stretch"];
 type Supa = Awaited<ReturnType<typeof createClient>>;
 type NewLift = { exercise_id: string; target_sets: number; rep_range: string | null; sub_for?: string | null; added?: boolean; one_off?: boolean; skill?: boolean };
 
@@ -120,7 +119,7 @@ export async function startSession(formData: FormData) {
       day_id: day.id,
       title: day.name,
       session_date: date,
-      warmup: WARMUPS.includes(warmup) ? warmup : null,
+      warmup: isWarmup(warmup) ? warmup : null,
       warmup_min: isWarmupMin(warmupMin) ? warmupMin : DEFAULT_WARMUP_MIN,
       finisher,
       finisher_moves: moves,
