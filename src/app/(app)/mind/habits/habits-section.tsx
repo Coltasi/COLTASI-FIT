@@ -11,6 +11,7 @@ import { logHabit } from "./actions";
 export type Habit = { id: string; name: string; kind: "build" | "cut"; line: string | null; source: "breathwork" | "journaling" | null; created_on: string; done: Record<string, boolean> };
 
 const WEEKS = 8;
+const TEAL = "#1d6a63";
 const GOOD = { label: "Good", fg: "var(--jade)", bg: "var(--tint-jade)" };
 const MID = { label: "Average", fg: "var(--ember)", bg: "var(--tint-ember)" };
 const BAD = { label: "Bad", fg: "var(--crimson)", bg: "var(--tint-crimson)" };
@@ -105,27 +106,36 @@ export function HabitsSection({ habits, today, compact = false }: { habits: Habi
           );
         };
 
+  const lineText = (
+    <>
+      <p style={{ fontSize: 14, fontWeight: 800, letterSpacing: ".06em" }}>TODAY&apos;S LINE</p>
+      <p className="disp" style={{ fontSize: 30, fontWeight: 800, lineHeight: 1.15, marginTop: 4 }}>{line}</p>
+    </>
+  );
+
   return (
     <>
-      {line ? (
-        <section aria-label="Your line" style={{ background: "#c2521f", color: "#fff", borderRadius: 18, padding: "18px 18px 20px" }}>
-          <p style={{ fontSize: 14, fontWeight: 800, letterSpacing: ".06em" }}>TODAY&apos;S LINE</p>
-          <p className="disp" style={{ fontSize: 30, fontWeight: 800, lineHeight: 1.15, marginTop: 4 }}>{line}</p>
+      {line && !compact ? (
+        <section aria-label="Your line" style={{ background: TEAL, color: "#fff", borderRadius: 18, padding: "18px 18px 20px" }}>
+          {lineText}
         </section>
       ) : null}
 
-      <section className="card" style={{ padding: 16, display: "grid", gap: 14 }}>
+      <section className="card" style={{ padding: 0, overflow: "hidden" }}>
         {compact ? (
-          // On Today the card is one button; it opens to the ticks.
-          <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)}
-            style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 44, padding: 0, border: 0, background: "transparent", color: "inherit", font: "inherit", textAlign: "left", cursor: "pointer" }}>
-            <span className="sec" style={{ flex: 1 }}>Habits</span>
-            <span className={`tag ${left ? "neutral" : "jade"}`}>{left ? `${left} left` : "Done \u2713"}</span>
-            <span aria-hidden style={{ display: "flex", transform: open ? "rotate(90deg)" : "none" }}><IconChevron /></span>
-          </button>
-        ) : (
-          <p className="sec">Habits</p>
-        )}
+          // On Today the line and the way into the ticks are one teal block, set against the orange workout card.
+          <div style={{ background: TEAL, color: "#fff", padding: "16px 16px 14px", display: "grid", gap: 14 }}>
+            {line ? <div>{lineText}</div> : null}
+            <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)}
+              style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 48, padding: "0 12px 0 14px", border: 0, borderRadius: 12, background: "#fff", color: TEAL, font: "inherit", fontSize: 17, fontWeight: 800, textAlign: "left", cursor: "pointer" }}>
+              <span style={{ flex: 1 }}>Habits</span>
+              <span>{left ? `${left} left` : "Done \u2713"}</span>
+              <span aria-hidden style={{ display: "flex", transform: open ? "rotate(90deg)" : "none" }}><IconChevron /></span>
+            </button>
+          </div>
+        ) : null}
+        <div style={{ padding: compact && !open ? 0 : 16, display: "grid", gap: 14 }}>
+        {compact ? null : <p className="sec">Habits</p>}
         {compact && !open ? null : (
         <>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
@@ -179,6 +189,7 @@ export function HabitsSection({ habits, today, compact = false }: { habits: Habi
         {compact ? <Link prefetch={false} href="/mind" className="ghost">See trends</Link> : null}
         </>
         )}
+        </div>
       </section>
 
       {compact ? null : (
