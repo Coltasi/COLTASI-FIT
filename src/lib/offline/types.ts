@@ -11,7 +11,7 @@ import type { EveningKey } from "@/lib/mind";
 
 export type LiveSession = {
   id: string; kind: string; title: string;
-  warmup: string | null; warmup_min: number; warmup_done: boolean; cooldown: boolean; cooldown_done: boolean;
+  warmup: string | null; warmup_min: number; warmup_done: boolean; stretch: boolean; stretch_done: boolean; cooldown: boolean; cooldown_done: boolean;
   finisher: boolean; finisher_done: boolean;
   finisher_moves?: AbMove[];
   editing?: boolean;
@@ -54,13 +54,13 @@ export type NewLift = {
 /** Every change the workout screen can make. Each is saved on the phone first, then sent in order. */
 export type Op =
   | { a: "start"; sessionId: string; dayId: string | null; kind: "split" | "kettlebell" | "custom"; title: string; date: string | null;
-      warmup: string | null; warmupMin: number; finisher: string | null; finisherMoves: AbMove[] | null; cooldown: boolean; lifts: NewLift[] }
+      warmup: string | null; warmupMin: number; finisher: string | null; finisherMoves: AbMove[] | null; stretch: boolean; cooldown: boolean; lifts: NewLift[] }
   | { a: "set"; sessionId: string; setId: string; kg: number | null; reps: number | null; done: boolean; at: string }
   | { a: "effort"; sessionId: string; setId: string; effort: SetEffort | null }
   | { a: "addSet"; sessionId: string; seId: string; setId: string; setNo: number }
   | { a: "delSet"; sessionId: string; seId: string; setId: string }
   | { a: "skip"; sessionId: string; seId: string; reason: SkipReason | null }
-  | { a: "extra"; sessionId: string; field: "warmup_done" | "finisher_done" | "cooldown_done"; value: boolean }
+  | { a: "extra"; sessionId: string; field: "warmup_done" | "stretch" | "stretch_done" | "finisher_done" | "cooldown_done"; value: boolean }
   | { a: "warmup"; sessionId: string; warmup: string }
   | { a: "warmupMin"; sessionId: string; min: number }
   /** The full lift order after a drag. */

@@ -8,8 +8,9 @@ import { useFormStatus } from "react-dom";
 import { startSession } from "./actions";
 import { unit, w, type Units } from "@/lib/units";
 import type { Finisher } from "@/lib/data";
+import { StretchSwitch } from "@/components/stretch-switch";
 import { WarmupLength } from "@/components/warmup-length";
-import { DEFAULT_WARMUP_MIN, WARMUPS, warmupLabel } from "@/lib/warmup";
+import { DEFAULT_WARMUP_MIN, WARMUPS, defaultWarmup, warmupLabel } from "@/lib/warmup";
 import { Sheet } from "@/components/sheet";
 import { SkipDayButton } from "./skip-day";
 import { PhoneStartForm } from "@/components/phone-start";
@@ -36,14 +37,15 @@ const secondary = {
  * Train: the workout card (name, Start, Change, Skip), one line for the session extras
  * (warm-up, ab finisher, cool-down) that opens a sheet, then the lifts folded after the first few.
  */
-export function StartForm({ dayId, dayName, eyebrow, meta, units, lifts, finishers, disabled, canChange, canSkip, backTo }: {
-  dayId: string; dayName: string; eyebrow: string; meta: string; units: Units; disabled: boolean; finishers: Finisher[];
+export function StartForm({ dayId, dayName, program, eyebrow, meta, units, lifts, finishers, disabled, canChange, canSkip, backTo }: {
+  dayId: string; dayName: string; program: string; eyebrow: string; meta: string; units: Units; disabled: boolean; finishers: Finisher[];
   canChange: boolean; canSkip: boolean;
   /** When a non-suggested day is picked: the next day in the rotation, to jump back to. */
   backTo: string | null;
   lifts: { key: string; position: number; name: string; plan: string; lastKg: number | null; hasLast: boolean; coach: { tone: "up" | "down"; text: string } | null }[];
 }) {
-  const [warmup, setWarmup] = useState("treadmill");
+  const [warmup, setWarmup] = useState(defaultWarmup(program).warmup);
+  const [stretch, setStretch] = useState(defaultWarmup(program).stretch);
   const [warmupMin, setWarmupMin] = useState(DEFAULT_WARMUP_MIN);
   const [finisherOn, setFinisherOn] = useState(true);
   const [cooldown, setCooldown] = useState(true);
@@ -52,7 +54,9 @@ export function StartForm({ dayId, dayName, eyebrow, meta, units, lifts, finishe
   const fin = (finishers.find((f) => f.is_default) ?? finishers[0] ?? { id: "", name: AB_FINISHER_NAME, moves: DEFAULT_AB_MOVES, is_default: true }) as Finisher;
 
   const warmText = warmup ? `${warmupLabel(warmup)}\u00a0·\u00a0${warmupMin}\u00a0min` : "No warm-up";
-  const extraText = finisherOn && cooldown ? "Then abs and cool-down" : finisherOn ? "Then abs" : cooldown ? "Then cool-down" : "No abs or cool-down";
+  const alsoStretch = stretch && warmup !== "stretch";
+  const extras = [alsoStretch ? "stretch" : "", finisherOn ? "abs" : "", cooldown ? "cool-down" : ""].filter(Boolean);
+  const extraText = extras.length ? `Then ${extras.join(", ")}` : "No extras";
   const shown = all ? lifts : lifts.slice(0, FOLD);
 
   return (
@@ -62,6 +66,7 @@ export function StartForm({ dayId, dayName, eyebrow, meta, units, lifts, finishe
       <input type="hidden" name="warmup_min" value={warmupMin} />
       <input type="hidden" name="finisher" value={finisherOn && fin ? fin.name : ""} />
       <input type="hidden" name="finisher_moves" value={finisherOn ? "[]" : ""} />
+      {alsoStretch ? <input type="hidden" name="stretch" value="on" /> : null}
       {cooldown ? <input type="hidden" name="cooldown" value="on" /> : null}
 
       <section aria-label="Selected workout"
@@ -148,6 +153,7 @@ export function StartForm({ dayId, dayName, eyebrow, meta, units, lifts, finishe
             </>
           ) : null}
           <div className="card">
+            {warmup !== "stretch" ? <StretchSwitch on={stretch} onToggle={() => setStretch(!stretch)} /> : null}
             <div className="row" style={{ justifyContent: "space-between", gap: 12, padding: 16 }}>
               <div style={{ minWidth: 0 }}>
                 <p className="ln">Ab finisher</p>

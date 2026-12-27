@@ -140,6 +140,7 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
           key={day.id}
           dayId={day.id}
           dayName={day.name}
+          program={day.program}
           eyebrow={suggested ? (day.program === "holiday" ? "Holiday mode · next up" : "Next up") : "You picked"}
           meta={`${day.exercises.length} lifts · ${totalSets} sets · ${lastAgo ? `last done ${lastAgo}` : "first time"}`}
           units={units}

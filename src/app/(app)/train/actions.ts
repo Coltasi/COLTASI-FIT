@@ -1,6 +1,6 @@
 "use server";
 
-import { DEFAULT_WARMUP_MIN, WARMUP_MINS, isWarmup } from "@/lib/warmup";
+import { DEFAULT_WARMUP_MIN, WARMUP_MINS, defaultWarmup, isWarmup } from "@/lib/warmup";
 import { clampSets } from "@/lib/finisher";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
@@ -94,18 +94,16 @@ export async function startSession(formData: FormData) {
 
   let warmup = String(formData.get("warmup") ?? "");
   const warmupMin = Number(formData.get("warmup_min"));
+  let stretch = formData.get("stretch") === "on";
   let cooldown = formData.get("cooldown") === "on";
   let finisher: string | null = null;
   let moves: { name: string; dose: string; done: boolean }[] | null = null;
-  if (quick && day.program === "holiday") {
-    // Away from the gym: no machine warm-up, no cool-down. The holiday workouts carry their own finisher.
-    warmup = "";
-    cooldown = false;
-  } else if (quick) {
-    warmup = "treadmill";
-    cooldown = true;
+  if (quick) {
+    ({ warmup, stretch } = defaultWarmup(day.program));
+    // Holiday workouts carry their own finisher and skip the cool-down.
+    cooldown = day.program !== "holiday";
     const list = (fins ?? []) as { name: string; moves: { name: string; dose: string }[] | null; is_default: boolean }[];
-    const f = list.find((x) => x.is_default) ?? list[0];
+    const f = cooldown ? list.find((x) => x.is_default) ?? list[0] : null;
     if (f) { finisher = f.name; moves = (f.moves ?? []).map((m) => ({ name: m.name, dose: m.dose, done: false })); }
   } else {
     finisher = String(formData.get("finisher") ?? "").trim() || null;
@@ -123,6 +121,7 @@ export async function startSession(formData: FormData) {
       warmup_min: isWarmupMin(warmupMin) ? warmupMin : DEFAULT_WARMUP_MIN,
       finisher,
       finisher_moves: moves,
+      stretch,
       cooldown,
     })
     .select("id")

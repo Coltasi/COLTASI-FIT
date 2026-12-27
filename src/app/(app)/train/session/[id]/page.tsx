@@ -11,7 +11,7 @@ export default async function SessionPage({ params, searchParams }: PageProps<"/
   const { supabase, units, today, profile } = await getContext();
   const { data: s } = await supabase
     .from("sessions")
-    .select("id, kind, title, status, session_date, feel, pain_areas, notes, effort, warmup, warmup_min, warmup_done, finisher, finisher_moves, finisher_done, cooldown, cooldown_done, edit_snapshot, session_exercises(id, exercise_id, position, target_sets, rep_range, sub_for, added, one_off, skipped_reason, skill, exercises(name), session_sets(id, set_no, weight_kg, reps, done, effort))")
+    .select("id, kind, title, status, session_date, feel, pain_areas, notes, effort, warmup, warmup_min, warmup_done, stretch, stretch_done, finisher, finisher_moves, finisher_done, cooldown, cooldown_done, edit_snapshot, session_exercises(id, exercise_id, position, target_sets, rep_range, sub_for, added, one_off, skipped_reason, skill, exercises(name), session_sets(id, set_no, weight_kg, reps, done, effort))")
     .eq("id", id)
     .single();
   if (!s) notFound();

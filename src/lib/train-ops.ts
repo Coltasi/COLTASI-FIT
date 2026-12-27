@@ -84,6 +84,7 @@ export async function runOp(c: Ctx, op: Exclude<Op, FoodOp>): Promise<void> {
           finisher_moves: op.finisher && Array.isArray(op.finisherMoves)
             ? op.finisherMoves.map((m) => ({ name: String(m.name).slice(0, 80), dose: String(m.dose ?? "").slice(0, 40), sets: clampSets(m.sets), done: !!m.done }))
             : null,
+          stretch: !!op.stretch,
           cooldown: !!op.cooldown,
         };
         let { error } = await supabase.from("sessions").insert(row);
@@ -142,7 +143,7 @@ export async function runOp(c: Ctx, op: Exclude<Op, FoodOp>): Promise<void> {
     }
     case "extra": {
       need(op.sessionId);
-      if (!["warmup_done", "finisher_done", "cooldown_done"].includes(op.field)) throw new BadOp("bad field");
+      if (!["warmup_done", "stretch", "stretch_done", "finisher_done", "cooldown_done"].includes(op.field)) throw new BadOp("bad field");
       fail((await supabase.from("sessions").update({ [op.field]: !!op.value }).eq("id", op.sessionId)).error);
       return;
     }
@@ -238,7 +239,7 @@ export async function runOp(c: Ctx, op: Exclude<Op, FoodOp>): Promise<void> {
         fail((await supabase.from("session_exercises").update({ skipped_reason: null }).in("id", ids)).error);
       }
       const moves = Array.isArray(s.finisher_moves) ? (s.finisher_moves as { name: string; dose: string }[]).map((m) => ({ ...m, done: false })) : s.finisher_moves;
-      fail((await supabase.from("sessions").update({ warmup_done: false, finisher_done: false, cooldown_done: false, finisher_moves: moves }).eq("id", op.sessionId)).error);
+      fail((await supabase.from("sessions").update({ warmup_done: false, stretch_done: false, finisher_done: false, cooldown_done: false, finisher_moves: moves }).eq("id", op.sessionId)).error);
       return;
     }
     case "skipDay": {

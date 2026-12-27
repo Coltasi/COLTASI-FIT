@@ -18,7 +18,7 @@ export type LiveSessionRow = {
   id: string; kind: string; title: string;
   warmup: string | null; warmup_min: number; warmup_done: boolean;
   finisher: string | null; finisher_moves: unknown; finisher_done: boolean;
-  cooldown: boolean; cooldown_done: boolean; edit_snapshot: unknown;
+  stretch: boolean; stretch_done: boolean; cooldown: boolean; cooldown_done: boolean; edit_snapshot: unknown;
   feel?: string | null; pain_areas?: string[] | null; notes?: string | null; effort?: string | null;
   lifts: SessionLiftRow[];
 };
@@ -113,7 +113,7 @@ export async function buildLiveProps(supabase: Supa, ctx: { today: string; units
   return {
     session: {
       id: s.id, kind: s.kind, title: s.title,
-      warmup: s.warmup, warmup_min: s.warmup_min, warmup_done: s.warmup_done, cooldown: s.cooldown, cooldown_done: s.cooldown_done,
+      warmup: s.warmup, warmup_min: s.warmup_min, warmup_done: s.warmup_done, stretch: s.stretch, stretch_done: s.stretch_done, cooldown: s.cooldown, cooldown_done: s.cooldown_done,
       finisher: !!s.finisher, finisher_done: s.finisher_done,
       finisher_moves: (Array.isArray(s.finisher_moves) ? s.finisher_moves : []) as { name: string; dose: string; sets?: number; done?: boolean }[],
       editing: s.edit_snapshot != null,

@@ -1,6 +1,7 @@
 "use client";
 
 import { Ring, Sheet } from "@/components/sheet";
+import { StretchSwitch } from "@/components/stretch-switch";
 import { WarmupLength } from "@/components/warmup-length";
 import type { SkipReason } from "@/lib/owed";
 import { WARMUPS } from "@/lib/warmup";
@@ -23,8 +24,8 @@ export function SkipSheet({ name, onPick, onClose }: { name: string; onPick: (r:
   );
 }
 
-export function WarmupSheet({ warmup, min, onLength, onPick, onClose }: {
-  warmup: string | null; min: number; onLength: (m: number) => void; onPick: (v: string) => void; onClose: () => void;
+export function WarmupSheet({ warmup, min, stretch, onStretch, onLength, onPick, onClose }: {
+  warmup: string | null; min: number; stretch: boolean; onStretch: () => void; onLength: (m: number) => void; onPick: (v: string) => void; onClose: () => void;
 }) {
   return (
     <Sheet title={`Warm-up · ${min} min`} onClose={onClose}>
@@ -42,6 +43,7 @@ export function WarmupSheet({ warmup, min, onLength, onPick, onClose }: {
           );
         })}
       </div>
+      {warmup !== "stretch" ? <div className="card"><StretchSwitch on={stretch} onToggle={onStretch} /></div> : null}
     </Sheet>
   );
 }

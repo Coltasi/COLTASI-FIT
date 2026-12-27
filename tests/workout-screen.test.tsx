@@ -153,6 +153,21 @@ describe("warm-up, ramp-up, cool-down", () => {
     expect(lastOp()).toMatchObject({ a: "extra", field: "cooldown_done", value: true });
   });
 
+  it("stretches alongside a machine, but not twice", () => {
+    render(<SessionView {...workout({ stretch: true })} />);
+    click(/^Stretching · 5 min/);
+    expect(lastOp()).toMatchObject({ a: "extra", field: "stretch_done", value: true });
+    click("Change"); click("Stretching");
+    expect(lastOp()).toMatchObject({ a: "warmup", warmup: "stretch" });
+    expect(screen.queryByRole("button", { name: /^Stretching · 5 min/ })).toBeNull();
+  });
+
+  it("adds stretching mid-workout", () => {
+    render(<SessionView {...workout()} />);
+    click("Change"); click("Also stretch");
+    expect(lastOp()).toMatchObject({ a: "extra", field: "stretch", value: true });
+  });
+
   it("builds ramp-up sets from the lift you pick, and saves nothing", () => {
     render(<SessionView {...workout()} />);
     click("Bench Press");

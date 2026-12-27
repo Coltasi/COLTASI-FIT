@@ -23,7 +23,7 @@ const RATE_PAUSE_MS = 2000;
 export function useWorkout({ session, exercises: initial, candidates, owed: initialOwed, initialOpen }: LiveProps) {
   const router = useRouter();
   const [exs, setExs] = useState(initial);
-  const [extras, setExtras] = useState({ warmup_done: session.warmup_done, finisher_done: session.finisher_done, cooldown_done: session.cooldown_done });
+  const [extras, setExtras] = useState({ warmup_done: session.warmup_done, stretch: !!session.stretch, stretch_done: !!session.stretch_done, finisher_done: session.finisher_done, cooldown_done: session.cooldown_done });
   const [warmup, setWarm] = useState<string | null>(session.warmup);
   const [warmMin, setWarmMin] = useState(session.warmup_min);
   const [openId, setOpenId] = useState<string | null>(() =>

@@ -11,7 +11,7 @@ export function workout(over: Partial<LiveProps["session"]> = {}): LiveProps {
   return {
     session: {
       id: "sess-1", kind: "split", title: "Push", warmup: "treadmill", warmup_min: 10, warmup_done: false,
-      cooldown: true, cooldown_done: false, finisher: false, finisher_done: false, finisher_moves: [], ...over,
+      stretch: false, stretch_done: false, cooldown: true, cooldown_done: false, finisher: false, finisher_done: false, finisher_moves: [], ...over,
     },
     exercises: [lift("a", "Bench Press", 60), lift("b", "Incline Dumbbell Press", 22), lift("c", "Kettlebell Swing", 16)],
     candidates: [

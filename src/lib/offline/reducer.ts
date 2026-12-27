@@ -83,7 +83,7 @@ export function applyOp(snap: Snapshot, op: Op): Snapshot | null {
     case "restart":
       return next({
         ...p,
-        session: { ...p.session, warmup_done: false, finisher_done: false, cooldown_done: false, finisher_moves: (p.session.finisher_moves ?? []).map((m) => ({ ...m, done: false })) },
+        session: { ...p.session, warmup_done: false, stretch_done: false, finisher_done: false, cooldown_done: false, finisher_moves: (p.session.finisher_moves ?? []).map((m) => ({ ...m, done: false })) },
         exercises: p.exercises.map((e) => ({ ...e, skipped: null, sets: e.sets.map((z) => ({ ...z, weight_kg: null, reps: null, done: false, effort: null })) })),
       });
     default:

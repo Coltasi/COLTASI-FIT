@@ -22,6 +22,7 @@ import { AddedTag, CoachTag, Row, Tags, WarmupRow } from "./parts";
 import { PickSheet } from "./pick-sheet";
 import { RampUpCard, rampCandidates } from "./ramp-up-card";
 import { SkipSheet, WarmupSheet } from "./session-sheets";
+import { STRETCH_MIN } from "@/lib/warmup";
 import { useWorkout } from "./use-workout";
 import { WorkoutOptions } from "./workout-options";
 
@@ -61,8 +62,11 @@ export function SessionView(props: LiveProps) {
         tag={Tags({ items: [e.added ? <AddedTag key="a" /> : null, roles.get(e.id) === "misplaced" ? <span key="m" className="tag ember">Move after your heavy lifts</span> : e.coach ? <CoachTag key="c" call={e.coach} /> : null] })}
         sub={`${e.plan}${e.last?.top != null ? ` · last ${w(e.last.top, units)} ${unit(units)}${isAssisted(e.name) ? " help" : ""}` : ""}${e.subFor ? ` · for ${e.subFor}` : ""}`} />;
 
+  // Its own row only next to a machine: when stretching is the warm-up, the warm-up row covers it.
+  const alsoStretch = extras.stretch && warmup !== "stretch";
+
   // Workout length: extras past 60 minutes swap a lift out instead of piling on.
-  const estMin = estimateMinutes({ lifts: exs.map((e) => ({ name: e.name, sets: e.sets.length, skipped: !!e.skipped })), warmupMin: warmMin, finisher: session.finisher, cooldown: session.cooldown });
+  const estMin = estimateMinutes({ lifts: exs.map((e) => ({ name: e.name, sets: e.sets.length, skipped: !!e.skipped })), warmupMin: warmMin + (alsoStretch ? STRETCH_MIN : 0), finisher: session.finisher, cooldown: session.cooldown });
   const budget: Budget = {
     minutes: estMin,
     swappable: exs.filter((e) => !e.skipped && !e.skill && !e.sets.some((z) => z.done)).map((e) => ({ id: e.id, name: e.name, minutes: e.sets.length * minPerSet(e.name) })),
@@ -72,6 +76,9 @@ export function SessionView(props: LiveProps) {
     <WarmupRow key="warmup" warmup={warmup} min={warmMin} done={extras.warmup_done}
       onToggle={() => (warmup ? toggleExtra("warmup_done") : setWarmSheet(true))} onChange={() => setWarmSheet(true)} />,
   ];
+  if (alsoStretch) top.push(
+    <Row key="stretch" done={extras.stretch_done} muted={extras.stretch_done} dashed name={`Stretching · ${STRETCH_MIN} min`} onClick={() => toggleExtra("stretch_done")} />,
+  );
   (open ? exs.slice(0, openPos) : exs).forEach((e) => top.push(exRow(e)));
 
   const after = open ? exs.slice(openPos + 1) : [];
@@ -190,7 +197,7 @@ export function SessionView(props: LiveProps) {
       {skipFor ? <SkipSheet name={skipFor.name} onPick={(r) => { setSkipFor(null); skip(skipFor, r); }} onClose={() => setSkipFor(null)} /> : null}
 
       {warmSheet ? (
-        <WarmupSheet warmup={warmup} min={warmMin} onLength={changeWarmupMin} onPick={(k) => { setWarmSheet(false); chooseWarmup(k); }} onClose={() => setWarmSheet(false)} />
+        <WarmupSheet warmup={warmup} min={warmMin} stretch={extras.stretch} onStretch={() => toggleExtra("stretch")} onLength={changeWarmupMin} onPick={(k) => { setWarmSheet(false); chooseWarmup(k); }} onClose={() => setWarmSheet(false)} />
       ) : null}
     </main>
   );

@@ -42,6 +42,7 @@ export function PhoneStartForm({ action, children, style }: {
         warmup: v("warmup"),
         warmupMin: Number(fd.get("warmup_min")) || undefined,
         finisherOn: !!v("finisher"),
+        stretch: fd.get("stretch") === "on",
         cooldown: fd.get("cooldown") === "on",
         date: v("date"),
       }).catch(() => null);

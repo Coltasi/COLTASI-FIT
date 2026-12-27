@@ -24,7 +24,7 @@ export async function GET() {
     const props = await buildLiveProps(supabase, ctx, shared, {
       id: "draft", kind: d.program === "split" ? "split" : "kettlebell", title: d.name,
       warmup: null, warmup_min: 10, warmup_done: false, finisher: null, finisher_moves: null, finisher_done: false,
-      cooldown: false, cooldown_done: false, edit_snapshot: null, lifts,
+      stretch: false, stretch_done: false, cooldown: false, cooldown_done: false, edit_snapshot: null, lifts,
     });
     return {
       dayId: d.id, name: d.name, program: d.program,
@@ -35,7 +35,7 @@ export async function GET() {
   const custom = await buildLiveProps(supabase, ctx, shared, {
     id: "draft", kind: "custom", title: "Custom workout",
     warmup: null, warmup_min: 10, warmup_done: false, finisher: null, finisher_moves: null, finisher_done: false,
-    cooldown: false, cooldown_done: false, edit_snapshot: null, lifts: [],
+    stretch: false, stretch_done: false, cooldown: false, cooldown_done: false, edit_snapshot: null, lifts: [],
   });
 
   const kit: StartKit = {

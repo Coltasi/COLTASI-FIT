@@ -2,7 +2,7 @@
 
 import type { AbMove } from "@/lib/finisher";
 import { AB_FINISHER_NAME } from "@/lib/finisher";
-import { DEFAULT_WARMUP_MIN } from "@/lib/warmup";
+import { DEFAULT_WARMUP_MIN, defaultWarmup } from "@/lib/warmup";
 import { kvGet, kvSet } from "./idb";
 import { enqueue, saveSnapshot, uuid } from "./outbox";
 import type { LiveProps, NewLift } from "./types";
@@ -59,6 +59,7 @@ export type StartChoice = {
   warmupMin?: number;
   /** Ab finisher on (picked during the workout). */
   finisherOn?: boolean;
+  stretch?: boolean;
   cooldown?: boolean;
   /** A past day picked on the calendar. */
   date?: string | null;
@@ -78,14 +79,16 @@ export async function startOnPhone(c: StartChoice): Promise<string | null> {
 
   let warmup = c.warmup ?? null;
   let warmupMin = c.warmupMin ?? DEFAULT_WARMUP_MIN;
+  let stretch = !!c.stretch;
   let cooldown = !!c.cooldown;
   let finisher: string | null = null;
   let moves: AbMove[] | null = null;
-  if (!day) { warmup = null; warmupMin = DEFAULT_WARMUP_MIN; cooldown = false; }
-  else if (c.quick && day.program === "holiday") { warmup = null; cooldown = false; }
+  if (!day) { warmup = null; warmupMin = DEFAULT_WARMUP_MIN; stretch = false; cooldown = false; }
   else if (c.quick) {
-    warmup = "treadmill"; cooldown = true;
-    const f = kit.finishers.find((x) => x.isDefault) ?? kit.finishers[0];
+    ({ warmup, stretch } = defaultWarmup(day.program));
+    // Holiday workouts carry their own finisher and skip the cool-down.
+    cooldown = day.program !== "holiday";
+    const f = cooldown ? kit.finishers.find((x) => x.isDefault) ?? kit.finishers[0] : null;
     if (f) { finisher = f.name; moves = f.moves.map((m) => ({ name: m.name, dose: m.dose, sets: m.sets, done: false })); }
   } else if (c.finisherOn) {
     const f = kit.finishers.find((x) => x.isDefault) ?? kit.finishers[0];
@@ -111,7 +114,7 @@ export async function startOnPhone(c: StartChoice): Promise<string | null> {
     exercises,
     session: {
       ...base.session, id: sessionId, kind, title: day ? day.name : "Custom workout",
-      warmup, warmup_min: warmupMin, warmup_done: false, cooldown, cooldown_done: false,
+      warmup, warmup_min: warmupMin, warmup_done: false, stretch, stretch_done: false, cooldown, cooldown_done: false,
       finisher: !!finisher, finisher_done: false, finisher_moves: moves ?? [], editing: false,
     },
   };
@@ -119,7 +122,7 @@ export async function startOnPhone(c: StartChoice): Promise<string | null> {
   await saveSnapshot(props);
   await enqueue({
     a: "start", sessionId, dayId: day?.dayId ?? null, kind, title: props.session.title, date: c.date ?? null,
-    warmup, warmupMin, finisher, finisherMoves: moves, cooldown, lifts,
+    warmup, warmupMin, finisher, finisherMoves: moves, stretch, cooldown, lifts,
   });
   return sessionId;
 }

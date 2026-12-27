@@ -12,3 +12,10 @@ export const WARMUPS = [
 ];
 export const isWarmup = (v: string) => WARMUPS.some((w) => w.v === v);
 export const warmupLabel = (v: string) => WARMUPS.find((w) => w.v === v)?.l ?? v;
+
+/** Stretching done as well as a machine has a fixed length. As the warm-up itself, it uses the length you pick. */
+export const STRETCH_MIN = 5;
+
+/** What a workout starts with: a machine and a stretch at the gym, just a stretch on holiday (no machines there). */
+export const defaultWarmup = (program: string) =>
+  program === "holiday" ? { warmup: "stretch", stretch: false } : { warmup: "treadmill", stretch: true };
