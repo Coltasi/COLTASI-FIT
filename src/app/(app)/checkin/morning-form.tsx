@@ -49,7 +49,7 @@ export function MorningForm({ night, today, sleep, mind, last, stack, offline = 
   ])) as Record<ScaleKey, number | null>);
   const [more, setMore] = useState(false);
   const [breath] = useState(mind?.breathwork ?? false);
-  const [journal, setJournal] = useState(mind?.journaling ?? false);
+  const [journal] = useState(mind?.journaling ?? false);
   // Body: only today's answers, never carried over from a previous day.
   const [sick, setSick] = useState(mind?.sick ?? false);
   // Typed in his own words; the areas are read from the text. An older check-in with only areas shows their names.
@@ -144,19 +144,6 @@ export function MorningForm({ night, today, sleep, mind, last, stack, offline = 
           </section>
         ) : null;
       })}
-
-      <section className="card" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 10 }}>
-        <h2 className="sec" style={{ fontSize: 17 }}>Did you…</h2>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 8 }}>
-          {([["Journal", journal, setJournal]] as const).map(([l, on, set]) => (
-            <button key={l} type="button" aria-pressed={on} onClick={() => set(!on)}
-              style={{ minHeight: 52, borderRadius: 14, fontSize: 16, fontWeight: 700, cursor: "pointer", fontFamily: "inherit",
-                background: on ? "var(--navy-fill)" : "var(--surface)", color: on ? "#fff" : "var(--navy)", border: on ? "1px solid var(--navy-fill)" : "1px solid var(--line-strong)" }}>
-              {on ? "✓ " : ""}{l}
-            </button>
-          ))}
-        </div>
-      </section>
 
       {/* Sleep is optional: Garmin logs the hours. Open this only to log or correct it yourself. */}
       <section className="card" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 14 }}>

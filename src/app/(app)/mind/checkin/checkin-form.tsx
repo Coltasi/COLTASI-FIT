@@ -37,7 +37,7 @@ export function CheckInForm({ day, initial, onDone, dock = "dock no-tabs" }: { d
   const [vals, setVals] = useState<Record<ScaleKey, number | null>>(() =>
     Object.fromEntries(SCALES.map((s) => [s.k, initial ? (initial[s.k] as number | null) : null])) as Record<ScaleKey, number | null>);
   const [breath] = useState(initial?.breathwork ?? false);
-  const [journal, setJournal] = useState(initial?.journaling ?? false);
+  const [journal] = useState(initial?.journaling ?? false);
   const initialOther = (initial?.side_effects ?? []).filter((s) => !SIDE_EFFECTS.includes(s));
   const [effects, setEffects] = useState<string[]>((initial?.side_effects ?? []).filter((s) => SIDE_EFFECTS.includes(s)));
   const [other, setOther] = useState<string>(initialOther.join(", "));
@@ -64,16 +64,6 @@ export function CheckInForm({ day, initial, onDone, dock = "dock no-tabs" }: { d
         <p className="cap">Drag each slider. Green is a good reading, red is a rough one. Sex drive is optional.</p>
         {SCALES.map((s) => (
           <Scale key={s.k} k={s.k} label={s.l} lo={s.lo} hi={s.hi} value={vals[s.k]} onChange={(v) => setVals((x) => ({ ...x, [s.k]: v }))} />
-        ))}
-      </section>
-
-      <section className="card" style={{ padding: 16, display: "grid", gap: 4 }}>
-        <p className="sec" style={{ marginBottom: 4 }}>Today, did you…</p>
-        {([["Journal", journal, setJournal]] as const).map(([l, on, set]) => (
-          <div key={l} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", minHeight: 52 }}>
-            <span style={{ fontSize: 17, fontWeight: 700 }}>{l}</span>
-            <button type="button" className={`sw${on ? " on" : ""}`} role="switch" aria-checked={on} aria-label={l} onClick={() => set(!on)}><span /></button>
-          </div>
         ))}
       </section>
 
