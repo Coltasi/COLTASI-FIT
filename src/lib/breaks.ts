@@ -42,3 +42,25 @@ export function nextHolidayDay(program: ProgramDay[], lastHolidayDayId: string |
   const i = days.findIndex((d) => d.id === lastHolidayDayId);
   return i === -1 ? days[0] : days[(i + 1) % days.length];
 }
+
+/** A break starting within this many days gets a heads-up on Train. */
+export const SOON_DAYS = 3;
+
+export type WeekSlots = { before: number; holiday: number; after: number };
+
+/**
+ * How this week's (Sunday to Saturday) to-do tiles divide up around a break: Split days before it,
+ * holiday workouts during it, Split days after it. `done` is every workout finished this week,
+ * `breakDone` those finished inside the break.
+ */
+export function weekSlots(b: Break, today: string, o: { cap: number; done: number; breakDone: number; doneToday: boolean }): WeekSlots {
+  const sunday = weekStart(today);
+  const first = o.doneToday ? addDays(today, 1) : today;
+  const days = Array.from({ length: 7 }, (_, i) => addDays(sunday, i)).filter((d) => d >= first);
+  const room = Math.max(0, o.cap - o.done);
+  const before = Math.min(room, days.filter((d) => d < b.start_date).length);
+  const during = days.filter((d) => d >= b.start_date && d <= b.end_date).length;
+  const holiday = Math.min(during, Math.max(0, b.workouts_per_week - o.breakDone));
+  const after = Math.min(days.filter((d) => d > b.end_date).length, Math.max(0, room - before - holiday));
+  return { before, holiday, after };
+}

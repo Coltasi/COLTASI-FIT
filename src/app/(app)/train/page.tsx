@@ -8,7 +8,8 @@ import { DEFAULT_AB_MOVES } from "@/lib/finisher";
 import { liftChange } from "@/components/coach-plan";
 import type { LiftSignal } from "@/lib/coach-signals";
 import { getContext, getFinishers, getLastTimes, getProgram, getWeekState } from "@/lib/data";
-import { daysBetween, fmtDow, weekStartOf as week0 } from "@/lib/dates";
+import { addDays, daysBetween, fmtDow, weekStartOf as week0 } from "@/lib/dates";
+import { SOON_DAYS, breakLabel, getBreaks, nextHolidayDay, weekSlots } from "@/lib/breaks";
 import { StartForm } from "./start-form";
 import { WeekPlan } from "./week-plan";
 import { WorkoutOptions } from "./session/[id]/workout-options";
@@ -25,17 +26,30 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
   const readsP = supabase.from("coach_reads").select("signals").not("signals", "is", null).order("created_at", { ascending: false }).limit(15);
   // Today's skip, if any (Skip today on this page). Missing table or no row: just no skip.
   const skipP = supabase.from("skipped_days").select("day_name, reason, note").eq("day", today).maybeSingle();
-  const [program, week, { data: weekRows }] = await Promise.all([
+  const [program, week, { data: weekRows }, breaks] = await Promise.all([
     programP,
     getWeekState(supabase, today, programP),
     supabase.from("sessions").select("id, title, kind, session_date, started_at").eq("status", "done").gte("session_date", week0(today)).order("session_date").order("started_at"),
+    getBreaks(supabase),
   ]);
   // Every workout done this week, in order (split, custom and kettlebell alike), then the Split days still to do.
   const weekDone = (weekRows ?? []) as { id: string; title: string; kind: string; session_date: string }[];
   // The address wins; without one (tab bar, back), the pick remembered from earlier today.
   const chosenId = typeof sp.day === "string" ? sp.day
     : pickedDay((await cookies()).get(PICK_COOKIE)?.value, today, week.doneToday.length);
-  const day = program.find((d) => d.id === chosenId) ?? week.nextDay;
+  // A break that starts in the next few days: say so, and don't plan Split days that fall inside it.
+  const soon = week.brk ? null : breaks.find((b) => b.start_date > today && b.start_date <= addDays(today, SOON_DAYS)) ?? null;
+  const brk = week.brk ?? soon;
+  const WEEK = 5;
+  const slots = brk ? weekSlots(brk, today, { cap: WEEK, done: (weekRows ?? []).length, breakDone: week.breakDone, doneToday: week.doneToday.length > 0 }) : null;
+  // Holiday workouts to show, alternating from the next one due.
+  const holidayNext = week.brk ? week.nextDay : soon ? nextHolidayDay(program, null) : null;
+  const holidayDays = program.filter((d) => d.program === "holiday").sort((a, b) => a.day_order - b.day_order);
+  const from = holidayDays.findIndex((d) => d.id === holidayNext?.id);
+  const holidayTodo = from < 0 ? [] : Array.from({ length: slots?.holiday ?? 0 }, (_, i) => holidayDays[(from + i) % holidayDays.length]);
+  // With no gym day left before the break, the holiday workout is what's next.
+  const nextDay = soon && slots && !slots.before && holidayTodo.length ? holidayTodo[0] : week.nextDay;
+  const day = program.find((d) => d.id === chosenId) ?? nextDay;
   const [last, finishers, { data: lastOfDay }, { data: reads }, { data: skipRow }] = await Promise.all([
     getLastTimes(supabase, day ? day.exercises.map((e) => e.exercise_id) : []),
     finishersP,
@@ -53,25 +67,23 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
     if (!calls.has(k)) calls.set(k, l);
   }
   const totalSets = day ? day.exercises.reduce((s, e) => s + e.target_sets, 0) : 0;
-  const suggested = !!day && day.id === week.nextDay?.id;
+  const suggested = !!day && day.id === nextDay?.id;
   // Skip is offered for the next workout in the rotation, before anything is started or done today.
-  const canSkip = !skip && !week.inProgress && !week.doneToday.length && suggested && !!day;
+  const canSkip = !skip && !week.inProgress && !week.doneToday.length && suggested && !!day && day.program !== "holiday";
 
   // "This week" follows the workout picked with Change. A picked Kettlebell day, or a Split day already
   // done this week, has no to-do tile of its own, so it gets one.
-  // On a break the Split waits: the only to-do tile is the next holiday workout.
   // The week holds 5 workouts at most: what you've done, then the next Split days in the rotation to fill it.
-  // Next week continues the rotation from there.
-  const WEEK = 5;
+  // A break swaps the days it covers for holiday workouts.
   const left = Math.max(0, WEEK - weekDone.length);
-  const todo = week.brk ? [] : week.rotation.slice(0, left);
   const tileOf = (d: { id: string; name: string; program: string; day_order: number }) => ({
     id: d.id,
     label: d.program === "kettlebell" ? "KB" : d.program === "holiday" ? (d.day_order === 1 ? "Hol A" : "Hol B") : d.name,
     color: dayColor(d.name, d.program === "split" ? null : d.program),
   });
-  // On a break the only upcoming tile is the suggested holiday workout.
-  const todoTiles = week.brk && week.nextDay ? [week.nextDay] : todo;
+  const todoTiles = slots
+    ? [...week.rotation.slice(0, slots.before), ...holidayTodo, ...week.rotation.slice(slots.before, slots.before + slots.after)]
+    : week.rotation.slice(0, left);
 
   const lastAgo = lastOfDay?.[0] ? ago(daysBetween(lastOfDay[0].session_date, today)) : null;
 
@@ -104,13 +116,22 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
         </section>
       ) : null}
 
+      {soon ? (
+        <section className="card cream" style={{ padding: "14px 16px", border: "2px solid var(--rust)", display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 6 }} aria-label="Upcoming break">
+          <p className="sec">{breakLabel(soon)}: holiday mode {soon.start_date === addDays(today, 1) ? "starts tomorrow" : `starts ${fmtDow(soon.start_date)}`}</p>
+          <p className="cap">{mdy(soon.start_date)} to {mdy(soon.end_date)}</p>
+          <Link prefetch={false} href={`/settings/breaks?edit=${soon.id}`} className="pill" style={{ marginTop: 6 }}>Edit dates</Link>
+        </section>
+      ) : null}
+
       <DayOff skip={skip ? { dayName: skip.day_name, reason: skip.reason, note: skip.note } : null} />
 
       <WeekPlan
         count={week.doneThisWeek}
         cap={WEEK}
+        holiday={brk && (week.brk || slots?.holiday) ? { done: week.breakDone, target: brk.workouts_per_week } : null}
         selectedId={day?.id ?? null}
-        nextId={week.nextDay?.id ?? null}
+        nextId={nextDay?.id ?? null}
         done={weekDone.map((x) => ({
           id: x.id, sessionId: x.id,
           dow: x.session_date === today ? "Today" : fmtDow(x.session_date),
@@ -127,13 +148,13 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
           key={day.id}
           dayId={day.id}
           dayName={day.name}
-          eyebrow={suggested ? (week.brk ? "Holiday mode · next up" : "Next up") : "You picked"}
+          eyebrow={suggested ? (day.program === "holiday" ? "Holiday mode · next up" : "Next up") : "You picked"}
           meta={`${day.exercises.length} lifts · ${totalSets} sets · ${lastAgo ? `last done ${lastAgo}` : "first time"}`}
           units={units}
           finishers={finishers}
           canChange={!week.inProgress}
           canSkip={canSkip}
-          backTo={!suggested && week.nextDay ? week.nextDay.name : null}
+          backTo={!suggested && nextDay ? nextDay.name : null}
           lifts={day.exercises.map((e) => {
             const call = calls.get(e.name.toLowerCase());
             const c = call ? liftChange(call, units) : null;
@@ -170,5 +191,6 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
   );
 }
 
+const mdy = (iso: string) => `${iso.slice(5, 7)}-${iso.slice(8, 10)}-${iso.slice(0, 4)}`;
 const ago = (n: number) => (n <= 0 ? "today" : n === 1 ? "yesterday" : `${n} days ago`);
 
