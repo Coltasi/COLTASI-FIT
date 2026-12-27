@@ -23,7 +23,7 @@ async function ctx() {
 }
 
 const isWarmupMin = (m: number) => WARMUP_MINS.includes(m);
-const WARMUPS = ["stairs", "elliptical", "treadmill", "rower"];
+const WARMUPS = ["stairs", "elliptical", "treadmill", "rower", "stretch"];
 type Supa = Awaited<ReturnType<typeof createClient>>;
 type NewLift = { exercise_id: string; target_sets: number; rep_range: string | null; sub_for?: string | null; added?: boolean; one_off?: boolean; skill?: boolean };
 

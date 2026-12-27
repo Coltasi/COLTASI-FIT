@@ -20,7 +20,7 @@ import type { FoodOp, NewLift, Op } from "@/lib/offline/types";
 type Supa = Awaited<ReturnType<typeof createClient>>;
 type Ctx = { supabase: Supa; userId: string; tz: string };
 
-const WARMUPS = ["stairs", "elliptical", "treadmill", "rower"];
+const WARMUPS = ["stairs", "elliptical", "treadmill", "rower", "stretch"];
 const SET_EFFORTS = ["easy", "hard", "failed"];
 const need = (...ids: unknown[]) => { for (const id of ids) if (!isUuid(id)) throw new BadOp("bad id"); };
 

@@ -3,7 +3,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { IconCheck, IconPlus } from "@/components/icons";
 import type { CoachCall } from "./lift";
 
-export const WARMUP_LABEL: Record<string, string> = { stairs: "Stairs", elliptical: "Elliptical", treadmill: "Treadmill", rower: "Rower" };
+export const WARMUP_LABEL: Record<string, string> = { stairs: "Stairs", elliptical: "Elliptical", treadmill: "Treadmill", rower: "Rower", stretch: "Stretching" };
 
 export const rowBtn: CSSProperties = { width: "100%", background: "none", borderLeft: 0, borderRight: 0, borderBottom: 0, textAlign: "left", cursor: "pointer" };
 
@@ -57,7 +57,7 @@ export function WarmupRow({ warmup, min, done, onToggle, onChange }: { warmup: s
       </button>
       <button type="button" onClick={onToggle} style={{ flexGrow: 1, background: "none", border: 0, padding: 0, textAlign: "left", cursor: "pointer", font: "inherit", color: "inherit" }}>
         <p className="ln" style={{ color: done ? "var(--muted)" : "var(--navy)" }}>{warmup ? `Warm-up · ${WARMUP_LABEL[warmup] ?? warmup}` : "Warm-up"}</p>
-        <p className="cap">{warmup ? `${min} min` : `${min} min · pick a machine`}</p>
+        <p className="cap">{warmup ? `${min} min` : `${min} min · pick one`}</p>
       </button>
       <button type="button" onClick={onChange} className="pill">{warmup ? "Change" : "Choose"}</button>
     </div>

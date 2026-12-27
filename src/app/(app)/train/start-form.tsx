@@ -19,6 +19,7 @@ const WARMUPS = [
   { v: "elliptical", l: "Elliptical" },
   { v: "treadmill", l: "Treadmill" },
   { v: "rower", l: "Rower" },
+  { v: "stretch", l: "Stretching" },
 ];
 /** Lifts shown before "Show all": enough to see the shape of the day, short enough that Start stays on screen. */
 const FOLD = 3;
@@ -131,7 +132,7 @@ export function StartForm({ dayId, dayName, eyebrow, meta, units, lifts, finishe
 
       {extrasOpen ? (
         <Sheet title="Warm-up and extras" onClose={() => setExtrasOpen(false)}>
-          <p className="lab">Warm-up machine</p>
+          <p className="lab">Warm-up</p>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 }}>
             {WARMUPS.map((o) => {
               const on = warmup === o.v;
