@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -26,7 +27,8 @@ function weekScore(h: Habit, start: string, today: string) {
   return { yes, of, ratio, tone: ratio >= 0.7 ? GOOD : ratio >= 0.4 ? MID : BAD };
 }
 
-export function HabitsSection({ habits, today }: { habits: Habit[]; today: string }) {
+/** compact is the Today screen's card: the line and today's ticks, with trends left on Mind. */
+export function HabitsSection({ habits, today, compact = false }: { habits: Habit[]; today: string; compact?: boolean }) {
   const [day, setDay] = useState(today);
   const [local, setLocal] = useState<Record<string, boolean>>({});
   const [picked, setPicked] = useState<Record<string, string>>({});
@@ -98,7 +100,7 @@ export function HabitsSection({ habits, today }: { habits: Habit[]; today: strin
 
   return (
     <>
-      {line ? (
+      {line && !compact ? (
         <section className="feature" aria-label="Your line">
           <p className="eyebrow">Today&apos;s line</p>
           <p className="feature-title">{line}</p>
@@ -106,7 +108,11 @@ export function HabitsSection({ habits, today }: { habits: Habit[]; today: strin
       ) : null}
 
       <section className="card" style={{ padding: 16, display: "grid", gap: 14 }}>
-        <p className="sec">Habits</p>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+          <p className="sec">Habits</p>
+          {compact ? <Link prefetch={false} href="/mind" className="pill">Trends</Link> : null}
+        </div>
+        {line && compact ? <p className="disp" style={{ fontSize: 22, fontWeight: 800, lineHeight: 1.2 }}>{line}</p> : null}
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
           {([[today, "Today"], [addDays(today, -1), "Yesterday"]] as const).map(([d, l]) => (
             <button key={d} type="button" className={`chip${day === d ? " on" : ""}`} aria-pressed={day === d} onClick={() => setDay(d)}>{l}</button>
@@ -157,6 +163,7 @@ export function HabitsSection({ habits, today }: { habits: Habit[]; today: strin
         {error ? <p className="err">{error}</p> : null}
       </section>
 
+      {compact ? null : (
       <section className="card" style={{ padding: 16, display: "grid", gap: 18 }}>
         <p className="sec">Trends, last 8 weeks</p>
         {daily.map(trend)}
@@ -168,6 +175,7 @@ export function HabitsSection({ habits, today }: { habits: Habit[]; today: strin
         ) : null}
         <p className="cap">Taller and greener is better. For cut-back habits, that means fewer yes days.</p>
       </section>
+      )}
     </>
   );
 }

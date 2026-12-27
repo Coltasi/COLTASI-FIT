@@ -12,5 +12,6 @@ export async function logHabit(habitId: string, day: string, done: boolean): Pro
     .upsert({ habit_id: habitId, user_id: user.id, day, done: !!done }, { onConflict: "habit_id,day" });
   if (error) return { error: "Couldn't save. Check your signal and try again." };
   revalidatePath("/mind");
+  revalidatePath("/");
   return {};
 }

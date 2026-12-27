@@ -5,33 +5,25 @@ import { addDays, fmtLong } from "@/lib/dates";
 import { needsSupport, lowDay, tone, EVENING_COLS, eveningWeek as weekOf, type CheckInRow, type EveningRow, type ScaleKey, type StackItem, toFive } from "@/lib/mind";
 import { EveningSection } from "./evening-card";
 import { MindChart, type MindDay } from "./mind-chart";
-import { HabitsSection, type Habit } from "./habits/habits-section";
+import { HabitsSection } from "./habits/habits-section";
+import { getHabits } from "./habits/load";
 import { StackSection } from "./stack-section";
 import { SupportCard } from "./support-card";
 
 export default async function MindPage({ searchParams }: { searchParams: Promise<{ saved?: string; support?: string }> }) {
   const { supabase, today } = await getContext();
   const sp = await searchParams;
-  const [{ data: rows }, { data: items }, { data: ticks }, { data: eves }, { data: habitRows }, { data: logRows }] = await Promise.all([
+  const [{ data: rows }, { data: items }, { data: ticks }, { data: eves }, habits] = await Promise.all([
     supabase.from("mind_checkins").select("day, mood, energy, anxiety, depression, appetite, sex_drive, breathwork, journaling, side_effects, notes").gte("day", addDays(today, -730)).order("day"),
     supabase.from("stack_items").select("id, name, kind, dose, unit, timing, started_on, stopped_on").order("kind").order("created_at"),
     supabase.from("stack_ticks").select("item_id, day").gte("day", addDays(today, -1)).lte("day", today),
     supabase.from("mind_evenings").select(EVENING_COLS).gt("day", addDays(today, -7)).lte("day", today),
-    supabase.from("habits").select("id, name, kind, source, line, created_on").order("position"),
-    supabase.from("habit_logs").select("habit_id, day, done").gte("day", addDays(today, -62)),
+    getHabits(supabase, today),
   ]);
   const evenings = (eves ?? []) as EveningRow[];
   const eveningWeek = weekOf(evenings);
   const checkIns = (rows ?? []) as CheckInRow[];
   const todays = checkIns.find((c) => c.day === today) ?? null;
-  // A yes on the daily check-in counts for the matching habit; an answer given on the habit itself wins.
-  const habits: Habit[] = ((habitRows ?? []) as (Omit<Habit, "done">)[]).map((h) => {
-    const { source } = h;
-    const done: Record<string, boolean> = {};
-    if (source) for (const c of checkIns) if (c[source]) done[c.day] = true;
-    for (const l of (logRows ?? []) as { habit_id: string; day: string; done: boolean }[]) if (l.habit_id === h.id) done[l.day] = l.done;
-    return { ...h, done };
-  });
   const support = sp.support === "1" || needsSupport(todays);
   const chart: MindDay[] = checkIns.map((c) => ({ day: c.day, mood: c.mood, energy: c.energy, anxiety: c.anxiety }));
 

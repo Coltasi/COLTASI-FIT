@@ -2,6 +2,8 @@ import Link from "next/link";
 import { PageHeader } from "@/components/ui";
 import { AskBox } from "./coach/ask-box";
 import { TodayLog } from "./today-log";
+import { HabitsSection } from "./mind/habits/habits-section";
+import { getHabits } from "./mind/habits/load";
 import { StoicCard } from "./stoic-card";
 import { stoicFor } from "@/lib/stoic";
 import { EVENING_COLS, eveningDone, type EveningRow } from "@/lib/mind";
@@ -47,6 +49,7 @@ export default async function OverviewPage() {
     supabase.from("mind_evenings").select(EVENING_COLS).gt("day", addDays(today, -7)).lte("day", today),
     supabase.from("skipped_days").select("day_name, reason").eq("day", today).maybeSingle(),
   ]);
+  const habitsP = getHabits(supabase, today);
   const scoreP = getScore(supabase, today, { kcal: profile.target_kcal ?? null, protein: profile.protein_g ?? null });
   const [week, { data: read }, { data: sleeps }, { data: weekSessions }, owedAll, { data: lastBefore }, { data: foodRows }] = await Promise.all([
     getWeekState(supabase, today, programP),
@@ -61,6 +64,7 @@ export default async function OverviewPage() {
   const [{ data: recentFood }, { data: lastDrink }, { data: firstFood }, { data: lastScan }, { data: lastWeigh }] = await pepP;
   const [{ data: mindToday }, { count: stackCount }, { count: tickCount }, { data: eveRows }, { data: skipRow }] = await mindP;
   const score = await scoreP;
+  const habits = await habitsP;
   const skip = skipRow as { day_name: string | null; reason: SkipDayReason } | null;
   // Evening check-in shows on Today from 17:00 local, and stays for the evening so the Coach's reply shows too.
   const evenings = (eveRows ?? []) as EveningRow[];
@@ -214,6 +218,8 @@ export default async function OverviewPage() {
           {owedNote && !week.inProgress && !doneToday ? owedNote : null}
         </section>
       )}
+
+      {habits.length ? <HabitsSection habits={habits} today={today} compact /> : null}
 
       {score.now.hasData ? (
         <Link prefetch={false} href="/score" className="card" aria-label={`Weekly score ${score.now.total} out of 100. ${changeLine(score.change)}`}
