@@ -12,6 +12,7 @@ export type Habit = { id: string; name: string; kind: "build" | "cut"; line: str
 
 const WEEKS = 8;
 const TEAL = "#1d6a63";
+const ASKED = "breathwork-asked";
 const GOOD = { label: "Good", fg: "var(--jade)", bg: "var(--tint-jade)" };
 const MID = { label: "Average", fg: "var(--ember)", bg: "var(--tint-ember)" };
 const BAD = { label: "Bad", fg: "var(--crimson)", bg: "var(--tint-crimson)" };
@@ -23,7 +24,8 @@ function weekScore(h: Habit, start: string, today: string) {
   // Ticked and watch habits have no "no" button: a week since the start with nothing ticked counts as none.
   if (!answered.length && (h.kind === "cut" || start < weekStartOf(h.created_on) || !days.length)) return null;
   const yes = answered.filter((d) => h.done[d]).length;
-  const of = h.kind === "cut" ? answered.length : days.filter((d) => d >= h.created_on || d in h.done).length;
+  // Habits with older history (check-ins, the watch) count every day: only counting their yes days would read as perfect.
+  const of = h.kind === "cut" ? answered.length : days.filter((d) => h.source || d >= h.created_on || d in h.done).length;
   const good = h.kind === "cut" ? answered.length - yes : yes;
   const ratio = good / of;
   return { yes, of, ratio, tone: ratio >= 0.7 ? GOOD : ratio >= 0.4 ? MID : BAD };
@@ -38,14 +40,20 @@ export function HabitsSection({ habits, today, compact = false }: { habits: Habi
   const [error, setError] = useState<string | null>(null);
   const [, start] = useTransition();
   const router = useRouter();
-  const watched = habits.some((h) => h.source === "breathwork");
+  // Only worth asking Garmin while today or yesterday has no breathwork yet.
+  const watched = habits.some((h) => h.source === "breathwork" && !(h.done[today] && h.done[addDays(today, -1)]));
 
   // Ask Garmin for new breathwork sessions each time the page opens.
   useEffect(() => {
-    if (!watched) return;
-    createClient().functions.invoke("garmin-breathwork").then(({ error }) => {
+    if (!watched || !navigator.onLine) return;
+    // Today and Mind both ask, so leave two minutes between calls.
+    try {
+      if (Date.now() - Number(sessionStorage.getItem(ASKED) ?? 0) < 120_000) return;
+      sessionStorage.setItem(ASKED, String(Date.now()));
+    } catch { /* storage blocked: just ask */ }
+    createClient().functions.invoke("garmin-breathwork").then(({ data, error }) => {
       if (error) setError("Couldn't reach Garmin for breathwork.");
-      else router.refresh();
+      else if (data?.added) router.refresh();
     });
   }, [watched, router]);
 

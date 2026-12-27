@@ -14,6 +14,9 @@ export async function GET() {
     // Every one of these tables has an id column; page so a long history isn't cut at 1,000 rows.
     out[t] = await fetchAll((a, b) => supabase.from(t).select("*").order("id").range(a, b));
   }
+  out.habits = (await supabase.from("habits").select("*").order("position")).data ?? [];
+  // habit_logs is keyed by habit and day, with no id column.
+  out.habit_logs = await fetchAll((a, b) => supabase.from("habit_logs").select("*").order("day").order("habit_id").range(a, b));
   return new Response(JSON.stringify(out, null, 2), {
     headers: {
       "content-type": "application/json",

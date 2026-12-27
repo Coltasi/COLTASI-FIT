@@ -17,12 +17,18 @@ async function token(link: Link) {
   const r = await fetch(`${HOST}/personalapitoken-service/personal-api/personal-api-key/token`, { method: "POST", headers: { Authorization: `ApiKey ${link.api_key}`, ...PX } });
   const text = (await r.text()).trim();
   if (!r.ok) throw new Error(`Garmin token error ${r.status}`);
-  try { const j = JSON.parse(text); return (j.access_token ?? j.accessToken ?? j.token ?? text) as string; } catch { return text; }
+  let access = text;
+  try { const j = JSON.parse(text); access = j.access_token ?? j.accessToken ?? j.token ?? text; } catch { /* plain text */ }
+  // Kept for next time, the same way garmin-sync keeps it.
+  let exp = Date.now() + 23 * 3600e3;
+  try { const p = JSON.parse(atob(access.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))); if (p.exp) exp = p.exp * 1000; } catch { /* keep default */ }
+  await admin.from("garmin_links").update({ access_token: access, token_expires_at: new Date(exp).toISOString() }).eq("user_id", link.user_id);
+  return access;
 }
 
 async function sync(link: Link) {
   const { data: habits } = await admin.from("habits").select("id").eq("user_id", link.user_id).eq("source", "breathwork");
-  if (!habits?.length) return { days: 0 };
+  if (!habits?.length) return { days: 0, added: 0 };
   const from = new Date(Date.now() - 62 * 86400e3).toISOString().slice(0, 10);
   // Straight to Garmin: the proxy only exists for the token call and allows only the paths garmin-sync uses.
   const url = `https://personal.connectapi.garmin.com/activitylist-service/activities/search/activities?${new URLSearchParams({ start: "0", limit: "200", startDate: from })}`;
@@ -31,11 +37,13 @@ async function sync(link: Link) {
   const list = (r.status === 204 ? [] : await r.json()) as Activity[];
   const days = [...new Set(list.filter((a) => a.activityType?.typeKey?.includes("breath")).map((a) => a.startTimeLocal?.slice(0, 10)).filter((d): d is string => !!d))];
   const rows = habits.flatMap((h) => days.map((day) => ({ habit_id: h.id, user_id: link.user_id, day, done: true })));
+  const { data: had } = await admin.from("habit_logs").select("habit_id, day").eq("user_id", link.user_id).eq("done", true).gte("day", from);
+  const added = rows.filter((r) => !had?.some((h) => h.habit_id === r.habit_id && h.day === r.day)).length;
   if (rows.length) {
     const { error } = await admin.from("habit_logs").upsert(rows, { onConflict: "habit_id,day" });
     if (error) throw new Error(error.message);
   }
-  return { days: days.length, activities: list.length, types: [...new Set(list.map((a) => a.activityType?.typeKey))] };
+  return { days: days.length, added, activities: list.length, types: [...new Set(list.map((a) => a.activityType?.typeKey))] };
 }
 
 Deno.serve(async (req) => {
