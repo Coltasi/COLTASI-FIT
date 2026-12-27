@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { addDays, fmtShort, weekStartOf } from "@/lib/dates";
+import { addDays, daysBetween, fmtShort, weekStartOf } from "@/lib/dates";
 import { logHabit } from "./actions";
 
 export type Habit = { id: string; name: string; kind: "build" | "cut"; line: string | null; source: "breathwork" | "journaling" | null; created_on: string; done: Record<string, boolean> };
@@ -54,7 +54,9 @@ export function HabitsSection({ habits, today, compact = false }: { habits: Habi
     }
     return { ...h, done };
   });
-  const line = habits.find((h) => h.line)?.line;
+  // One line a day, in turn: the habit's line holds one per row.
+  const lines = habits.find((h) => h.line)?.line?.split("\n").filter(Boolean) ?? [];
+  const line = lines[daysBetween("2026-12-27", today) % lines.length];
   const weeks = Array.from({ length: WEEKS }, (_, i) => addDays(weekStartOf(today), -7 * (WEEKS - 1 - i)));
 
   // The line shows at the top and has nothing to tick.
@@ -100,10 +102,10 @@ export function HabitsSection({ habits, today, compact = false }: { habits: Habi
 
   return (
     <>
-      {line && !compact ? (
-        <section className="feature" aria-label="Your line">
-          <p className="eyebrow">Today&apos;s line</p>
-          <p className="feature-title">{line}</p>
+      {line ? (
+        <section aria-label="Your line" style={{ background: "#c2521f", color: "#fff", borderRadius: 18, padding: "18px 18px 20px" }}>
+          <p style={{ fontSize: 14, fontWeight: 800, letterSpacing: ".06em" }}>TODAY&apos;S LINE</p>
+          <p className="disp" style={{ fontSize: 30, fontWeight: 800, lineHeight: 1.15, marginTop: 4 }}>{line}</p>
         </section>
       ) : null}
 
@@ -112,7 +114,6 @@ export function HabitsSection({ habits, today, compact = false }: { habits: Habi
           <p className="sec">Habits</p>
           {compact ? <Link prefetch={false} href="/mind" className="pill">Trends</Link> : null}
         </div>
-        {line && compact ? <p className="disp" style={{ fontSize: 22, fontWeight: 800, lineHeight: 1.2 }}>{line}</p> : null}
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
           {([[today, "Today"], [addDays(today, -1), "Yesterday"]] as const).map(([d, l]) => (
             <button key={d} type="button" className={`chip${day === d ? " on" : ""}`} aria-pressed={day === d} onClick={() => setDay(d)}>{l}</button>
