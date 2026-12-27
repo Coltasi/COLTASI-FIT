@@ -21,7 +21,7 @@ const BAD = { label: "Bad", fg: "var(--crimson)", bg: "var(--tint-crimson)" };
 function weekScore(h: Habit, start: string, today: string) {
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i)).filter((d) => d <= today);
   const answered = days.filter((d) => d in h.done);
-  // Ticked and watch habits have no "no" button: a week since the start with nothing ticked counts as none.
+  // A build habit left unanswered didn't happen: a week since the start with no answers counts as none.
   if (!answered.length && (h.kind === "cut" || start < weekStartOf(h.created_on) || !days.length)) return null;
   const yes = answered.filter((d) => h.done[d]).length;
   // Habits with older history (check-ins, the watch) count every day: only counting their yes days would read as perfect.
@@ -31,7 +31,7 @@ function weekScore(h: Habit, start: string, today: string) {
   return { yes, of, ratio, tone: ratio >= 0.7 ? GOOD : ratio >= 0.4 ? MID : BAD };
 }
 
-/** compact is the Today screen's card: the line and today's ticks, with trends left on Mind. */
+/** compact is the Today screen's card: the line and today's answers, with trends left on Mind. */
 export function HabitsSection({ habits, today, compact = false }: { habits: Habit[]; today: string; compact?: boolean }) {
   const [day, setDay] = useState(today);
   const [open, setOpen] = useState(false);
@@ -75,8 +75,8 @@ export function HabitsSection({ habits, today, compact = false }: { habits: Habi
   const daily = shownRows.filter((h) => h.kind === "build");
   const vices = shownRows.filter((h) => h.kind === "cut");
 
-  // Done means today's ticks are in and every vice has a yes or no.
-  const left = shownRows.filter((h) => (h.kind === "build" ? h.done[today] !== true : !(today in h.done))).length;
+  // Done means every habit has a yes or no today; breathwork has to come in from the watch.
+  const left = shownRows.filter((h) => (h.source === "breathwork" ? h.done[today] !== true : !(today in h.done))).length;
 
   const answer = (id: string, done: boolean) => {
     const key = `${id}|${day}`;
@@ -91,6 +91,23 @@ export function HabitsSection({ habits, today, compact = false }: { habits: Habi
       }
     });
   };
+
+  /** Green is the good answer: yes for a habit to build, no for one to cut. */
+  const yesNo = (h: Habit) => (
+    <span style={{ display: "flex", gap: 6, flexShrink: 0 }}>
+      {([true, false] as const).map((v) => {
+        const on = h.done[day] === v;
+        const tone = v === (h.kind === "build") ? GOOD : BAD;
+        return (
+          <button key={String(v)} type="button" aria-pressed={on} aria-label={`${h.name}: ${v ? "Yes" : "No"}`} onClick={() => answer(h.id, v)}
+            style={{ minWidth: 60, minHeight: 44, borderRadius: 12, font: "inherit", fontSize: 16, fontWeight: 700, cursor: "pointer",
+              border: `1px solid ${on ? tone.fg : "var(--line-strong)"}`, background: on ? tone.fg : "var(--surface)", color: on ? "#fff" : "var(--navy)" }}>
+            {v ? "Yes" : "No"}
+          </button>
+        );
+      })}
+    </span>
+  );
 
   const trend = (h: Habit) => {
           const scores = weeks.map((w) => ({ w, s: weekScore(h, w, today) }));
@@ -131,7 +148,7 @@ export function HabitsSection({ habits, today, compact = false }: { habits: Habi
 
       <section className="card" style={{ padding: 0, overflow: "hidden" }}>
         {compact ? (
-          // On Today the line and the way into the ticks are one teal block, set against the orange workout card.
+          // On Today the line and the way into the answers are one teal block, set against the orange workout card.
           <div style={{ background: TEAL, color: "#fff", padding: "16px 16px 14px", display: "grid", gap: 14 }}>
             {line ? <div>{lineText}</div> : null}
             <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)}
@@ -151,23 +168,14 @@ export function HabitsSection({ habits, today, compact = false }: { habits: Habi
             <button key={d} type="button" className={`chip${day === d ? " on" : ""}`} aria-pressed={day === d} onClick={() => setDay(d)}>{l}</button>
           ))}
         </div>
-        {daily.map((h) => {
-          const on = h.done[day] === true;
-          return (
-            <div key={h.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, minHeight: 44 }}>
-              <span style={{ fontSize: 17, fontWeight: 700 }}>{h.name}</span>
-              {h.source === "breathwork" ? (
-                <span className={`tag ${on ? "jade" : "neutral"}`}>{on ? "Done, from Garmin" : "Not on Garmin yet"}</span>
-              ) : (
-                <button type="button" role="checkbox" aria-checked={on} aria-label={h.name} onClick={() => answer(h.id, !on)}
-                  style={{ width: 44, height: 44, borderRadius: 12, fontSize: 24, fontWeight: 800, cursor: "pointer", flexShrink: 0, color: "#fff",
-                    border: `2px solid ${on ? GOOD.fg : "var(--line-strong)"}`, background: on ? GOOD.fg : "var(--surface)" }}>
-                  {on ? "\u2713" : ""}
-                </button>
-              )}
-            </div>
-          );
-        })}
+        {daily.map((h) => (
+          <div key={h.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, minHeight: 44 }}>
+            <span style={{ fontSize: 17, fontWeight: 700 }}>{h.name}</span>
+            {h.source === "breathwork" ? (
+              <span className={`tag ${h.done[day] ? "jade" : "neutral"}`}>{h.done[day] ? "Done, from Garmin" : "Not on Garmin yet"}</span>
+            ) : yesNo(h)}
+          </div>
+        ))}
         {vices.length ? (
           <details>
             <summary style={{ minHeight: 44, display: "list-item", paddingTop: 10, fontSize: 17, fontWeight: 700, cursor: "pointer" }}>Vices</summary>
@@ -175,19 +183,7 @@ export function HabitsSection({ habits, today, compact = false }: { habits: Habi
               {vices.map((h) => (
                 <div key={h.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
                   <span style={{ fontSize: 17, fontWeight: 700 }}>{h.name}</span>
-                  <span style={{ display: "flex", gap: 6, flexShrink: 0 }}>
-                    {([true, false] as const).map((v) => {
-                      const on = h.done[day] === v;
-                      const tone = v ? BAD : GOOD;
-                      return (
-                        <button key={String(v)} type="button" aria-pressed={on} aria-label={`${h.name}: ${v ? "Yes" : "No"}`} onClick={() => answer(h.id, v)}
-                          style={{ minWidth: 60, minHeight: 44, borderRadius: 12, font: "inherit", fontSize: 16, fontWeight: 700, cursor: "pointer",
-                            border: `1px solid ${on ? tone.fg : "var(--line-strong)"}`, background: on ? tone.fg : "var(--surface)", color: on ? "#fff" : "var(--navy)" }}>
-                          {v ? "Yes" : "No"}
-                        </button>
-                      );
-                    })}
-                  </span>
+                  {yesNo(h)}
                 </div>
               ))}
             </div>
