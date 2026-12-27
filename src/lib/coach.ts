@@ -1,6 +1,7 @@
 import { isAssisted } from "@/lib/load";
 import { SKIP_DAY_LABEL, isPlanned, isSkipReason, type DayOff } from "./skip-day";
 import { fmtMDY } from "@/lib/dates";
+import { scanHistory, type ScanRow } from "@/lib/scan-history";
 import { getContext, getProgram, type Supa } from "@/lib/data";
 import { daysBetween } from "@/lib/dates";
 import { currentUser } from "@/lib/supabase/user";
@@ -593,10 +594,12 @@ export async function askCoach(supabase: Supa, question: string): Promise<string
   }
   const drinksLast7 = ((food ?? []) as { day: string; source?: string; drinks?: number | null }[]).filter((r) => r.source === "drink").map((r) => ({ day: r.day, drinks: r.drinks ?? 1 }));
   const foodLast7 = { targets: prof ?? null, days: [...byDay].sort().map(([day, t]) => ({ day, ...t })), drinks: drinksLast7 };
+  const { data: scans } = await supabase.from("scans").select("scanned_on, weight_kg, body_fat_pct, fat_mass_kg, muscle_mass_kg, water_pct").order("scanned_on", { ascending: false }).limit(40);
+  const tanita = scanHistory((scans ?? []) as ScanRow[]);
   const text = await callClaude({
     max_tokens: 500,
-    system: "You are the coach in a personal training app. Answer in under 120 words, plainly and encouragingly, using the user's data. Be on their side: their goal is to lose fat and build muscle; if they slipped, tell them they can get back on track and to just start now. The lift calls, sleep call and weight trend are already worked out: use them as given and never redo the math or invent numbers. Training and sleep come before body weight. No emoji, no em dashes. You are not a doctor; for pain or injury, say to see one. Never advise on medication or doses: that is their prescriber's call. If mind.lowStreak is 3 or more, be gentle and don't push. If mind.support is true, don't coach: tell them to talk to someone they trust today or call 024 (Spain) or 988 (US). mind.evenings is their evening check-in with their own notes: use it when it helps answer, kindly, without grading or diagnosing.",
-    messages: [{ role: "user", content: `My data: ${JSON.stringify({ ...signals, recentSessions: recent, foodLast7 })}\n\nQuestion: ${question}` }],
+    system: "You are the coach in a personal training app. Answer in under 120 words, plainly and encouragingly, using the user's data. Be on their side: their goal is to lose fat and build muscle; if they slipped, tell them they can get back on track and to just start now. The lift calls, sleep call and weight trend are already worked out: use them as given and never redo the math or invent numbers. Training and sleep come before body weight. No emoji, no em dashes. You are not a doctor; for pain or injury, say to see one. Never advise on medication or doses: that is their prescriber's call. If mind.lowStreak is 3 or more, be gentle and don't push. If mind.support is true, don't coach: tell them to talk to someone they trust today or call 024 (Spain) or 988 (US). mind.evenings is their evening check-in with their own notes: use it when it helps answer, kindly, without grading or diagnosing. tanita is their body composition scan history, newest first, with the changes already worked out: use it for questions about fat, muscle or progress. Scans are estimates that move with hydration, so judge the trend over several scans, never one reading.",
+    messages: [{ role: "user", content: `My data: ${JSON.stringify({ ...signals, recentSessions: recent, foodLast7, tanita })}\n\nQuestion: ${question}` }],
   });
   return text ?? "Coach couldn't answer just now. Try again in a minute.";
 }
