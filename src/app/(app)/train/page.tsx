@@ -8,7 +8,7 @@ import { DEFAULT_AB_MOVES } from "@/lib/finisher";
 import { liftChange } from "@/components/coach-plan";
 import type { LiftSignal } from "@/lib/coach-signals";
 import { getContext, getFinishers, getLastTimes, getProgram, getWeekState } from "@/lib/data";
-import { addDays, daysBetween, fmtDow, weekStartOf as week0 } from "@/lib/dates";
+import { addDays, daysBetween, fmtDow, fmtHeaderDate, weekStartOf as week0 } from "@/lib/dates";
 import { SOON_DAYS, breakLabel, getBreaks, nextHolidayDay, weekSlots } from "@/lib/breaks";
 import { StartForm } from "./start-form";
 import { WeekPlan } from "./week-plan";
@@ -119,7 +119,7 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
       {soon ? (
         <section className="card cream" style={{ padding: "14px 16px", border: "2px solid var(--rust)", display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 6 }} aria-label="Upcoming break">
           <p className="sec">{breakLabel(soon)}: holiday mode {soon.start_date === addDays(today, 1) ? "starts tomorrow" : `starts ${fmtDow(soon.start_date)}`}</p>
-          <p className="cap">{mdy(soon.start_date)} to {mdy(soon.end_date)}</p>
+          <p className="cap">{fmtHeaderDate(soon.start_date)} - {fmtHeaderDate(soon.end_date)}</p>
           <Link prefetch={false} href={`/settings/breaks?edit=${soon.id}`} className="pill" style={{ marginTop: 6 }}>Edit dates</Link>
         </section>
       ) : null}
@@ -191,6 +191,5 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
   );
 }
 
-const mdy = (iso: string) => `${iso.slice(5, 7)}-${iso.slice(8, 10)}-${iso.slice(0, 4)}`;
 const ago = (n: number) => (n <= 0 ? "today" : n === 1 ? "yesterday" : `${n} days ago`);
 
