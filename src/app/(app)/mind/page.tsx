@@ -5,25 +5,32 @@ import { addDays, fmtLong } from "@/lib/dates";
 import { needsSupport, lowDay, tone, EVENING_COLS, eveningWeek as weekOf, type CheckInRow, type EveningRow, type ScaleKey, type StackItem, toFive } from "@/lib/mind";
 import { EveningSection } from "./evening-card";
 import { MindChart, type MindDay } from "./mind-chart";
+import { HabitsSection, type Habit } from "./habits/habits-section";
 import { StackSection } from "./stack-section";
 import { SupportCard } from "./support-card";
 
 export default async function MindPage({ searchParams }: { searchParams: Promise<{ saved?: string; support?: string }> }) {
   const { supabase, today } = await getContext();
   const sp = await searchParams;
-  const [{ data: rows }, { data: items }, { data: ticks }, { data: eves }] = await Promise.all([
+  const [{ data: rows }, { data: items }, { data: ticks }, { data: eves }, { data: habitRows }, { data: logRows }] = await Promise.all([
     supabase.from("mind_checkins").select("day, mood, energy, anxiety, depression, appetite, sex_drive, breathwork, journaling, side_effects, notes").gte("day", addDays(today, -730)).order("day"),
     supabase.from("stack_items").select("id, name, kind, dose, unit, timing, started_on, stopped_on").order("kind").order("created_at"),
     supabase.from("stack_ticks").select("item_id, day").gte("day", addDays(today, -1)).lte("day", today),
     supabase.from("mind_evenings").select(EVENING_COLS).gt("day", addDays(today, -7)).lte("day", today),
+    supabase.from("habits").select("id, name, kind, source, line, created_on").order("position"),
+    supabase.from("habit_logs").select("habit_id, day, done").gte("day", addDays(today, -62)),
   ]);
   const evenings = (eves ?? []) as EveningRow[];
   const eveningWeek = weekOf(evenings);
   const checkIns = (rows ?? []) as CheckInRow[];
   const todays = checkIns.find((c) => c.day === today) ?? null;
-  const last7 = checkIns.filter((c) => c.day > addDays(today, -7));
-  const breath = last7.filter((c) => c.breathwork).length;
-  const journal = last7.filter((c) => c.journaling).length;
+  // A yes on the daily check-in counts for the matching habit; an answer given on the habit itself wins.
+  const habits: Habit[] = ((habitRows ?? []) as (Omit<Habit, "done"> & { source: "breathwork" | "journaling" | null })[]).map(({ source, ...h }) => {
+    const done: Record<string, boolean> = {};
+    if (source) for (const c of checkIns) if (c[source]) done[c.day] = true;
+    for (const l of (logRows ?? []) as { habit_id: string; day: string; done: boolean }[]) if (l.habit_id === h.id) done[l.day] = l.done;
+    return { ...h, done };
+  });
   const support = sp.support === "1" || needsSupport(todays);
   const chart: MindDay[] = checkIns.map((c) => ({ day: c.day, mood: c.mood, energy: c.energy, anxiety: c.anxiety }));
 
@@ -60,19 +67,14 @@ export default async function MindPage({ searchParams }: { searchParams: Promise
         </section>
       )}
 
+      {habits.length ? <HabitsSection habits={habits} today={today} /> : null}
+
       <EveningSection day={today} rows={evenings} week={eveningWeek} />
 
       <StackSection day={today} items={(items ?? []) as StackItem[]} ticks={(ticks ?? []) as { item_id: string; day: string }[]}
         edit={<Link prefetch={false} href="/mind/stack" className="pill">{(items ?? []).some((i) => !i.stopped_on) ? "Edit" : "Add"}</Link>} />
 
       <MindChart data={chart} today={today} />
-
-      {checkIns.length ? (
-        <div className="tiles">
-          <div className="tile"><span className="lab">Breathwork</span><span className="big">{breath} / 7</span><span className={`tag ${breath >= 4 ? "jade" : "crimson"}`} style={{ alignSelf: "start", marginTop: 6 }}>{breath >= 4 ? "On track" : "Off track"}</span></div>
-          <div className="tile"><span className="lab">Journaling</span><span className="big">{journal} / 7</span><span className={`tag ${journal >= 4 ? "jade" : "crimson"}`} style={{ alignSelf: "start", marginTop: 6 }}>{journal >= 4 ? "On track" : "Off track"}</span></div>
-        </div>
-      ) : null}
 
       {checkIns.length ? <Link prefetch={false} href="/mind/history" className="ghost">History</Link> : null}
     </main>
