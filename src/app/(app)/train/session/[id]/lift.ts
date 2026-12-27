@@ -24,6 +24,15 @@ export type SEx = {
 
 export const isDone = (e: SEx) => !!e.skipped || (e.sets.length > 0 && e.sets.every((s) => s.done));
 
+/** The order with the lift you're starting on pulled in front of every lift still to do. */
+export function startingWith(exs: SEx[], id: string): SEx[] {
+  const pick = exs.find((e) => e.id === id);
+  if (!pick || isDone(pick)) return exs;
+  const rest = exs.filter((e) => e.id !== id);
+  const at = rest.findIndex((e) => !isDone(e));
+  return at < 0 ? exs : [...rest.slice(0, at), pick, ...rest.slice(at)];
+}
+
 /** A lift picked by name (Add exercise, swap, owed, Want more), with ids made on the phone. */
 export function newLift(candidates: Candidate[], name: string, opts: { sets?: number; reps?: string | null; added?: boolean; oneOff?: boolean } = {}): NewLift {
   const c = candidates.find((x) => exerciseKey(x.name) === exerciseKey(name));

@@ -42,7 +42,7 @@ function loadRamp(sessionId: string): RampState {
  * Ramp-up as its own block in the workout. Pick the lift you're starting with (rows, bench, whatever),
  * then tick off three light sets built from that lift's last weight. Folds away when all are ticked.
  */
-export function RampUpCard({ sessionId, choices, units }: { sessionId: string; choices: SEx[]; units: Units }) {
+export function RampUpCard({ sessionId, choices, units, onPick }: { sessionId: string; choices: SEx[]; units: Units; onPick: (id: string) => void }) {
   const [st, setSt] = useState<RampState>({ liftId: null, ticks: [false, false, false] });
   const [loaded, setLoaded] = useState(false);
   const [open, setOpen] = useState(true);
@@ -50,6 +50,9 @@ export function RampUpCard({ sessionId, choices, units }: { sessionId: string; c
     const v = loadRamp(sessionId);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from browser storage after mount
     setSt(v); setOpen(!v.ticks.every(Boolean)); setLoaded(true);
+    // Coming back before anything is logged: the ramp lift is still the one underneath.
+    if (v.liftId && choices.some((c) => c.id === v.liftId) && !choices.some((c) => c.sets.some((z) => z.done))) onPick(v.liftId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the workout opens
   }, [sessionId]);
   const save = (next: RampState) => {
     setSt(next);
@@ -59,7 +62,7 @@ export function RampUpCard({ sessionId, choices, units }: { sessionId: string; c
   const rows = lift ? rampRows(lift, units) : [];
   const done = lift ? st.ticks.slice(0, rows.length).filter(Boolean).length : 0;
   const all = !!lift && done === rows.length;
-  const pick = (id: string) => save({ liftId: id, ticks: [false, false, false] });
+  const pick = (id: string) => { save({ liftId: id, ticks: [false, false, false] }); onPick(id); };
   const tick = (i: number) => {
     const ticks = st.ticks.map((v, j) => (j === i ? !v : v));
     save({ ...st, ticks });

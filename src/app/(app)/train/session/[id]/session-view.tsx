@@ -32,7 +32,7 @@ export function SessionView(props: LiveProps) {
     exs, extras, setExtras, warmup, warmMin, openId, setOpenId, owed, fin, setFin, cardRef,
     roles, lastHeavyId, lastHeavyName, doneCount, skippedCount, hardCount,
     skip, patchSet, applyPicks, addExtraLocal, takeOwed, leaveOwed, toggleExtra, chooseWarmup,
-    changeWarmupMin, dropOrder, moveAfterHeavy, holdAdvance, addSetLocal, removeSetLocal,
+    changeWarmupMin, dropOrder, moveAfterHeavy, holdAdvance, addSetLocal, removeSetLocal, startWith,
   } = useWorkout(props);
   const editing = !!session.editing;
   const label = session.kind === "custom" ? "Custom" : session.kind === "kettlebell" ? "Kettlebell" : "The Split";
@@ -125,7 +125,7 @@ export function SessionView(props: LiveProps) {
 
       <div className="card clip">{top}</div>
 
-      {rampChoices.length ? <RampUpCard sessionId={session.id} choices={rampChoices} units={units} /> : null}
+      {rampChoices.length ? <RampUpCard sessionId={session.id} choices={rampChoices} units={units} onPick={startWith} /> : null}
 
       {open ? (
         <div ref={cardRef} style={{ scrollMarginTop: 12 }}>

@@ -11,7 +11,7 @@ import type { Extra } from "@/lib/muscles";
 import type { Owed, SkipReason } from "@/lib/owed";
 import { balanceRoles } from "@/lib/placement";
 import { isHardSet } from "@/lib/set-effort";
-import { isDone, newLift, type SEx, type SSet } from "./lift";
+import { isDone, newLift, startingWith, type SEx, type SSet } from "./lift";
 
 /** How long to wait after a rating tap before moving to the next lift. */
 const RATE_PAUSE_MS = 2000;
@@ -163,6 +163,14 @@ export function useWorkout({ session, exercises: initial, candidates, owed: init
     void enqueue({ a: "order", sessionId: session.id, order: next.map((e) => e.id) });
   }
 
+  /** The lift picked for the ramp-up opens straight under it. */
+  function startWith(id: string) {
+    if (advance.current) clearTimeout(advance.current);
+    const next = startingWith(exs, id);
+    if (next.some((e, i) => e.id !== exs[i].id)) reorder(next);
+    setOpenId(id);
+  }
+
   /** Lifts still to come, dragged into a new order. */
   function dropOrder(order: string[], moved: string) {
     const before = exs.filter((e) => !order.includes(e.id));
@@ -197,6 +205,6 @@ export function useWorkout({ session, exercises: initial, candidates, owed: init
     exs, extras, setExtras, warmup, warmMin, openId, setOpenId, owed, fin, setFin, cardRef,
     roles, lastHeavyId, lastHeavyName, doneCount, skippedCount, hardCount,
     skip, patchSet, applyPicks, addExtraLocal, takeOwed, leaveOwed, toggleExtra, chooseWarmup,
-    changeWarmupMin, dropOrder, moveAfterHeavy, holdAdvance, addSetLocal, removeSetLocal,
+    changeWarmupMin, dropOrder, moveAfterHeavy, holdAdvance, addSetLocal, removeSetLocal, startWith,
   };
 }
