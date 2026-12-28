@@ -443,7 +443,7 @@ function renderEmail(d: Awaited<ReturnType<typeof buildFor>>, recs: string[], te
 <div style="font-size:22px;font-weight:800;color:#FFFFFF;letter-spacing:-.2px;line-height:1.1;">Coltasi Fit</div>
 <div style="font-size:12px;color:${C.lagoon};margin-top:3px;">Your weekly summary${test ? " · test" : ""}</div>
 </td>
-<td align="right" valign="middle" style="font-size:12px;color:#C9D3E3;white-space:nowrap;">${range}</td>
+<td align="right" valign="middle" style="font-size:12px;color:#C9D3E3;white-space:nowrap;">${range.replace(" – ", " –<br>")}</td>
 </tr></table>
 <div style="height:1px;background:#2A4775;margin:20px 0 18px;line-height:1px;font-size:1px;">&nbsp;</div>
 <div style="font-size:11px;color:${C.lagoon};letter-spacing:1px;font-weight:700;">THE WEEK IN ONE LINE</div>
