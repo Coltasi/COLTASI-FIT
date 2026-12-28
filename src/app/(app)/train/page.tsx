@@ -68,8 +68,8 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
   }
   const totalSets = day ? day.exercises.reduce((s, e) => s + e.target_sets, 0) : 0;
   const suggested = !!day && day.id === nextDay?.id;
-  // Skip is offered for the next workout in the rotation, before anything is started or done today.
-  const canSkip = !skip && !week.inProgress && !week.doneToday.length && suggested && !!day && day.program !== "holiday";
+  // Skip is offered for the next workout, Split or holiday, before anything is started or done today.
+  const canSkip = !skip && !week.inProgress && !week.doneToday.length && suggested && !!day;
 
   // "This week" follows the workout picked with Change. A picked Kettlebell day, or a Split day already
   // done this week, has no to-do tile of its own, so it gets one.
