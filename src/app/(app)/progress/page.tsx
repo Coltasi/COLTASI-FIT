@@ -2,7 +2,7 @@ import Link from "next/link";
 import { PageHeader } from "@/components/ui";
 import { IconChevron } from "@/components/icons";
 import { getContext, getProgram } from "@/lib/data";
-import { addDays } from "@/lib/dates";
+import { addDays, writeDates } from "@/lib/dates";
 import { dayTotals } from "@/lib/energy";
 import { headline } from "@/lib/points";
 import { liftChange } from "@/components/coach-plan";
@@ -94,7 +94,7 @@ export default async function ProgressPage() {
       <PageHeader gear title="Progress" />
 
       <CoachReadVisual
-        punch={punch}
+        punch={writeDates(punch)}
         body={body}
         units={units}
         lifts={tiles}

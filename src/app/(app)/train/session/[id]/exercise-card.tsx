@@ -4,7 +4,7 @@ import { isAssisted } from "@/lib/load";
 import Link from "next/link";
 import { useMemo, useState, type CSSProperties } from "react";
 import { IconCheck } from "@/components/icons";
-import { fmtShort } from "@/lib/dates";
+import { fmtDate } from "@/lib/dates";
 import { enqueue, uuid } from "@/lib/offline/outbox";
 import { useSync } from "@/lib/offline/use-sync";
 import { FINISHER_CUE, PRIMER_CUE, type Role } from "@/lib/placement";
@@ -109,7 +109,7 @@ export function ExerciseCard({ ex, units, sessionId, role, lastHeavyName, onMove
         <p className="cap" style={{ marginTop: 4 }}>
           Last time <span style={{ color: "var(--navy)", fontWeight: 600 }}>
             {ex.last.top != null ? `${w(ex.last.top, units)} ${unit(units)} × ` : ""}{ex.last.sets.map((s) => s.reps ?? "?").join(", ")}
-          </span> · {fmtShort(ex.last.date)}
+          </span> · {fmtDate(ex.last.date)}
         </p>
       ) : <p className="cap" style={{ marginTop: 4 }}>First time logging this one.</p>}
 

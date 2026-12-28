@@ -1,6 +1,6 @@
 import { BackHeader } from "@/components/ui";
 import { getContext } from "@/lib/data";
-import { fmtShort } from "@/lib/dates";
+import { fmtDate, fmtTick } from "@/lib/dates";
 import { changeLine, ON_TRACK } from "@/lib/score";
 import { getScore } from "@/lib/score-data";
 
@@ -29,14 +29,14 @@ export default async function ScorePage() {
       {weeks.length ? (
         <section className="card" style={{ padding: "14px 8px" }}>
           <p className="lab" style={{ padding: "0 8px 6px" }}>Full weeks, by start date</p>
-          <svg viewBox="0 0 340 170" width="100%" role="img" aria-label={`Weekly scores: ${weeks.map((w) => `${fmtShort(w.from)}, ${w.total}`).join("; ")}`} style={{ display: "block" }}>
+          <svg viewBox="0 0 340 170" width="100%" role="img" aria-label={`Weekly scores: ${weeks.map((w) => `${fmtDate(w.from)}, ${w.total}`).join("; ")}`} style={{ display: "block" }}>
             <line x1="12" x2="328" y1={y(ON_TRACK)} y2={y(ON_TRACK)} stroke="var(--line-strong)" strokeDasharray="5 5" />
             <polyline points={weeks.map((w, i) => `${x(i)},${y(w.total)}`).join(" ")} fill="none" stroke="var(--navy)" strokeWidth="3" strokeLinejoin="round" />
             {weeks.map((w, i) => (
               <g key={w.from} textAnchor="middle">
                 <circle cx={x(i)} cy={y(w.total)} r="6" fill={tone(w.total >= ON_TRACK)} />
                 <text x={x(i)} y={y(w.total) - 13} fontSize="17" fontWeight="700" fill={tone(w.total >= ON_TRACK)}>{w.total}</text>
-                <text x={x(i)} y="162" fontSize="15" fill="var(--muted)">{fmtShort(w.from)}</text>
+                <text x={x(i)} y="162" fontSize="15" fill="var(--muted)">{fmtTick(w.from)}</text>
               </g>
             ))}
           </svg>

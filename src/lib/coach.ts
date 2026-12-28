@@ -1,6 +1,6 @@
 import { isAssisted } from "@/lib/load";
 import { SKIP_DAY_LABEL, isPlanned, isSkipReason, type DayOff } from "./skip-day";
-import { fmtMDY } from "@/lib/dates";
+import { fmtDate } from "@/lib/dates";
 import { scanHistory, type ScanRow } from "@/lib/scan-history";
 import { getContext, getProgram, type Supa } from "@/lib/data";
 import { daysBetween } from "@/lib/dates";
@@ -318,7 +318,7 @@ export async function gatherSignals(supabase: Supa, kind: ReadKind, sourceId?: s
     if (kind === "scan" && scans?.length) {
       const [a, b] = scans as { scanned_on: string; weight_kg: Num | null; body_fat_pct: Num | null; muscle_mass_kg: Num | null }[];
       const part = (v: Num | null, pv: Num | null | undefined, label: string, u: string) =>
-        v == null ? null : `${label} ${r1(Number(v))}${u}${pv != null ? ` (${Number(v) - Number(pv) >= 0 ? "up" : "down"} ${r1(Math.abs(Number(v) - Number(pv)))}${u} since ${fmtMDY(b.scanned_on)})` : ""}`;
+        v == null ? null : `${label} ${r1(Number(v))}${u}${pv != null ? ` (${Number(v) - Number(pv) >= 0 ? "up" : "down"} ${r1(Math.abs(Number(v) - Number(pv)))}${u} since ${fmtDate(b.scanned_on)})` : ""}`;
       const bits = [part(a.body_fat_pct, b?.body_fat_pct, "Body fat", "%"), part(a.muscle_mass_kg, b?.muscle_mass_kg, "muscle", " kg")].filter(Boolean);
       if (bits.length) lines.push(`Scan: ${bits.join(", ")}.`);
       // Muscle as a % of body weight: the number that says whether the cut is keeping muscle.
@@ -328,7 +328,7 @@ export async function gatherSignals(supabase: Supa, kind: ReadKind, sourceId?: s
         const [m0, m1, m2] = mp;
         const best = Math.max(...mp.filter((x): x is number => x != null));
         let line = `Muscle is ${r1(m0)}% of body weight`;
-        if (m1 != null) line += ` (${m0 - m1 >= 0 ? "up" : "down"} ${r1(Math.abs(m0 - m1))} points since ${fmtMDY(b.scanned_on)})`;
+        if (m1 != null) line += ` (${m0 - m1 >= 0 ? "up" : "down"} ${r1(Math.abs(m0 - m1))} points since ${fmtDate(b.scanned_on)})`;
         if (mp.length > 2 && m0 >= best) line += ", the highest yet: the cut is keeping muscle";
         else if (m1 != null && m2 != null && m0 < m1 && m1 < m2) line += ", down two scans in a row: eat closer to target and keep sets near failure to protect muscle";
         lines.push(line + ".");
@@ -361,7 +361,7 @@ export async function gatherSignals(supabase: Supa, kind: ReadKind, sourceId?: s
         : `On or under ${tK.toLocaleString("en-US")} kcal on all ${full.length} full days. Good.`);
     }
     const cr = mind?.newSupplements.find((x) => x.creatine);
-    if (cr) lines.push(`You started creatine on ${fmtMDY(cr.since)}: expect 1 to 2 kg of water on the scale for a few weeks. That's not fat, so don't react to it.`);
+    if (cr) lines.push(`You started creatine on ${fmtDate(cr.since)}: expect 1 to 2 kg of water on the scale for a few weeks. That's not fat, so don't react to it.`);
     if (fuel?.wellUnder && fuel.avgKcal && fuel.targetKcal)
       lines.push(`You've averaged ${fuel.avgKcal.toLocaleString("en-US")} kcal a day against a ${fuel.targetKcal.toLocaleString("en-US")} target. That far under can cost muscle; eat closer to target.`);
     if (drinkKcal >= 100) lines.push(`Drinks added about ${Math.round(drinkKcal / 10) * 10} kcal this week.`);
@@ -598,7 +598,7 @@ export async function askCoach(supabase: Supa, question: string): Promise<string
   const tanita = scanHistory((scans ?? []) as ScanRow[]);
   const text = await callClaude({
     max_tokens: 500,
-    system: "You are the coach in a personal training app. Answer in under 120 words, plainly and encouragingly, using the user's data. Be on their side: their goal is to lose fat and build muscle; if they slipped, tell them they can get back on track and to just start now. The lift calls, sleep call and weight trend are already worked out: use them as given and never redo the math or invent numbers. Training and sleep come before body weight. No emoji, no em dashes. You are not a doctor; for pain or injury, say to see one. Never advise on medication or doses: that is their prescriber's call. If mind.lowStreak is 3 or more, be gentle and don't push. If mind.support is true, don't coach: tell them to talk to someone they trust today or call 024 (Spain) or 988 (US). mind.evenings is their evening check-in with their own notes: use it when it helps answer, kindly, without grading or diagnosing. tanita is their body composition scan history, newest first, with the changes already worked out: use it for questions about fat, muscle or progress. Scans are estimates that move with hydration, so judge the trend over several scans, never one reading.",
+    system: "You are the coach in a personal training app. Answer in under 120 words, plainly and encouragingly, using the user's data. Be on their side: their goal is to lose fat and build muscle; if they slipped, tell them they can get back on track and to just start now. The lift calls, sleep call and weight trend are already worked out: use them as given and never redo the math or invent numbers. Training and sleep come before body weight. No emoji, no em dashes. You are not a doctor; for pain or injury, say to see one. Never advise on medication or doses: that is their prescriber's call. Write any date in full, like \"January 7th, 2027\", never as numbers. If mind.lowStreak is 3 or more, be gentle and don't push. If mind.support is true, don't coach: tell them to talk to someone they trust today or call 024 (Spain) or 988 (US). mind.evenings is their evening check-in with their own notes: use it when it helps answer, kindly, without grading or diagnosing. tanita is their body composition scan history, newest first, with the changes already worked out: use it for questions about fat, muscle or progress. Scans are estimates that move with hydration, so judge the trend over several scans, never one reading.",
     messages: [{ role: "user", content: `My data: ${JSON.stringify({ ...signals, recentSessions: recent, foodLast7, tanita })}\n\nQuestion: ${question}` }],
   });
   return text ?? "Coach couldn't answer just now. Try again in a minute.";

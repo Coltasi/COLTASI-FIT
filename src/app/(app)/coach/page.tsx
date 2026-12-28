@@ -5,7 +5,7 @@ import { headline } from "@/lib/points";
 import type { LiftSignal } from "@/lib/coach-signals";
 import { RefreshRead } from "./refresh-read";
 import { getContext, getProgram, getWeekState } from "@/lib/data";
-import { addDays, mdyText, fmtMDY } from "@/lib/dates";
+import { addDays, writeDates, fmtDate } from "@/lib/dates";
 
 
 /** A Coach read as stored. `signals` is what the read was built from (older reads may lack parts of it). */
@@ -47,7 +47,7 @@ export default async function CoachPage() {
 
   // History, by day. Reads of the same kind in a row on one day fold into one row ("3 similar reads").
   const kindOf = (r: ReadRow) => readKind(r);
-  const dayLabel = (d: string) => (d === today ? "Today" : d === addDays(today, -1) ? "Yesterday" : fmtMDY(d));
+  const dayLabel = (d: string) => (d === today ? "Today" : d === addDays(today, -1) ? "Yesterday" : fmtDate(d));
   const groups: [string, Folded[]][] = [];
   for (const r of all.slice(1)) {
     const d = dayIso(r.created_at);
@@ -68,8 +68,8 @@ export default async function CoachPage() {
 
       {latest ? (
         <section className="feature" aria-label="Latest Coach read" style={{ padding: "22px 18px 20px", borderRadius: 22, gap: 0 }}>
-          <p className="eyebrow" style={{ display: "flex", alignItems: "center", gap: 8 }}><CoachMark size={22} />Coach · {dayIso(latest.created_at) === today ? `today ${time(latest.created_at)}` : fmtMDY(dayIso(latest.created_at))}</p>
-          <p className="disp" style={{ fontSize: 30, fontWeight: 800, lineHeight: 1.08, marginTop: 12 }}>{mdyText(punchOf(latest))}</p>
+          <p className="eyebrow" style={{ display: "flex", alignItems: "center", gap: 8 }}><CoachMark size={22} />Coach · {dayIso(latest.created_at) === today ? `today ${time(latest.created_at)}` : fmtDate(dayIso(latest.created_at))}</p>
+          <p className="disp" style={{ fontSize: 30, fontWeight: 800, lineHeight: 1.08, marginTop: 12 }}>{writeDates(punchOf(latest))}</p>
           {recs.length ? (
             <>
               {latest !== sigRead ? <p style={{ fontSize: 15, color: "var(--on-navy-muted)", marginTop: 16 }}>{recWhen}</p> : null}
@@ -142,7 +142,7 @@ function ReadGroup({ label, rows, time, punchOf, units }: { label: string; rows:
           const ups = ch.filter((c) => c!.tone === "up").length, downs = ch.length - ups;
           const sub = r.kind === "session"
             ? (ch.length ? [ups ? `${ups} up` : null, downs ? `${downs} back off` : null].filter(Boolean).join(", ") : "Same weights next time")
-            : `${mdyText(punchOf(r)).replace(/\.$/, "")}${n > 1 ? `, ${n} similar reads` : ""}`;
+            : `${writeDates(punchOf(r)).replace(/\.$/, "")}${n > 1 ? `, ${n} similar reads` : ""}`;
           return (
             <details key={r.id} className="readrow">
               <summary style={{ alignItems: "center", gap: 12 }}>
@@ -174,6 +174,6 @@ function ReadDetail({ r, units }: { r: ReadRow; units: "metric" | "imperial" }) 
       </div>
     );
   }
-  const line = mdyText((r.weight ?? r.headline).split(/(?<=[.!?])\s/).slice(0, 2).join(" "));
+  const line = writeDates((r.weight ?? r.headline).split(/(?<=[.!?])\s/).slice(0, 2).join(" "));
   return <p style={{ marginTop: 10, fontSize: 16, lineHeight: 1.45 }}>{line}</p>;
 }

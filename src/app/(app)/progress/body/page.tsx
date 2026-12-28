@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { BackHeader } from "@/components/ui";
 import { getContext } from "@/lib/data";
-import { addDays, daysBetween, fmtDay, fmtShort, mondayOf } from "@/lib/dates";
+import { addDays, daysBetween, fmtDay, fmtDate, mondayOf } from "@/lib/dates";
 import { unit, w } from "@/lib/units";
 import { BodyCompChart, type CompPoint, type MetricKey } from "../body-comp-chart";
 import { WeighInForm } from "../weigh-in-form";
@@ -102,7 +102,7 @@ export default async function BodyPage() {
             </div>
             {scans.map((s) => (
               <div key={s.id} style={{ display: "grid", gridTemplateColumns: "1.3fr 1fr 1fr 1fr", gap: 8, padding: "12px 0", borderBottom: "1px solid var(--line-soft)", fontSize: 15, color: "var(--navy)" }}>
-                <span style={{ fontWeight: 600 }}>{fmtShort(s.scanned_on)}</span>
+                <span style={{ fontWeight: 600 }}>{fmtDate(s.scanned_on)}</span>
                 <span className="num" style={{ textAlign: "right" }}>{s.body_fat_pct != null ? `${s.body_fat_pct}%` : "–"}</span>
                 <span className="num" style={{ textAlign: "right" }}>{s.muscle_mass_kg != null ? w(s.muscle_mass_kg, units) : "–"}</span>
                 <span className="num" style={{ textAlign: "right" }}>{s.weight_kg != null ? w(s.weight_kg, units) : "–"}</span>

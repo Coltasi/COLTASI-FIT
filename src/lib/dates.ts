@@ -28,26 +28,22 @@ export function daysBetween(a: string, b: string): number {
 const fmt = (iso: string, o: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat("en-US", { timeZone: "UTC", ...o }).format(new Date(iso + "T12:00:00Z"));
 
-/** Month-day-year with dashes, e.g. 11-29-2026. The one date format used across the app. */
-export const fmtMDY = (iso: string) => `${iso.slice(5, 7)}-${iso.slice(8, 10)}-${iso.slice(0, 4)}`;
-/** "Thu 11-29-2026" */
-export const fmtDay = (iso: string) => `${fmt(iso, { weekday: "short" })} ${fmtMDY(iso)}`;
-/** "11-29-2026" */
-export const fmtShort = (iso: string) => fmtMDY(iso);
-/** "Thursday, 11-29-2026" */
-export const fmtLong = (iso: string) => `${fmt(iso, { weekday: "long" })}, ${fmtMDY(iso)}`;
+const ordinal = (n: number) => `${n}${n >= 11 && n <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
+
+/** "January 7th, 2027". The one date format used across the app: dates are always written out, never 01-07-2027. */
+export const fmtDate = (iso: string) => `${fmt(iso, { month: "long" })} ${ordinal(Number(iso.slice(8, 10)))}, ${iso.slice(0, 4)}`;
+/** "Thu, January 7th, 2027" */
+export const fmtDay = (iso: string) => `${fmt(iso, { weekday: "short" })}, ${fmtDate(iso)}`;
+/** "Thursday, January 7th, 2027" */
+export const fmtLong = (iso: string) => `${fmt(iso, { weekday: "long" })}, ${fmtDate(iso)}`;
+/** "Jan 7th": only for labels under a chart, where the full date can't fit. */
+export const fmtTick = (iso: string) => `${fmtMonth(iso)} ${ordinal(Number(iso.slice(8, 10)))}`;
 /** "Thu" */
 export const fmtDow = (iso: string) => fmt(iso, { weekday: "short" });
 /** "Oct" (chart month labels only) */
 export const fmtMonth = (iso: string) => fmt(iso, { month: "short" });
 
-/** Rewrites any YYYY-MM-DD inside a piece of text as MM-DD-YYYY (Coach reads store raw dates). */
-export const mdyText = (text: string) => text.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, "$2-$3-$1");
-
-/** "December 12th, 2026": the Today header and the break notice on Train. */
-export function fmtHeaderDate(iso: string): string {
-  const [y, m, d] = iso.split("-").map(Number);
-  const month = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-US", { month: "long", timeZone: "UTC" });
-  const suffix = d >= 11 && d <= 13 ? "th" : (["th", "st", "nd", "rd"][d % 10] ?? "th");
-  return `${month} ${d}${suffix}, ${y}`;
-}
+/** Writes out any 2027-01-07 or 01-07-2027 inside a piece of text (Coach answers, and reads saved before dates were written out). */
+export const writeDates = (text: string) => text
+  .replace(/\b(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])\b/g, (iso) => fmtDate(iso))
+  .replace(/\b(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])-(\d{4})\b/g, (_, m, d, y) => fmtDate(`${y}-${m}-${d}`));

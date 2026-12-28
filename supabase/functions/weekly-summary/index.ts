@@ -37,8 +37,11 @@ function mondayOf(iso: string) {
 }
 const DAY = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const LONG_DAY = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-function shortDate(iso: string) {
-  return `${iso.slice(5, 7)}-${iso.slice(8, 10)}-${iso.slice(0, 4)}`;
+/** "January 7th, 2027", the same as the app (src/lib/dates.ts). */
+function writtenDate(iso: string) {
+  const d = Number(iso.slice(8, 10));
+  const month = new Date(iso + "T12:00:00Z").toLocaleDateString("en-US", { month: "long", timeZone: "UTC" });
+  return `${month} ${d}${d >= 11 && d <= 13 ? "th" : (["th", "st", "nd", "rd"][d % 10] ?? "th")}, ${iso.slice(0, 4)}`;
 }
 const r1 = (n: number) => Math.round(n * 10) / 10;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
@@ -159,7 +162,7 @@ async function buildFor(userId: string, monday: string) {
     const n = sessions.filter((s) => s.session_date >= start && s.session_date <= end).length;
     const nights = Array.from({ length: 7 }, (_, i) => sleepByNight.get(addDays(start, i - 1))).filter(Boolean) as any[];
     const sl = nights.length ? nights.reduce((a, s) => a + Number(s.hours), 0) / nights.length : null;
-    return { label: w === 0 ? "This wk" : shortDate(start), workouts: n, sleep: sl == null ? null : r1(sl) };
+    return { label: w === 0 ? "This wk" : writtenDate(start), workouts: n, sleep: sl == null ? null : r1(sl) };
   });
 
   // Steps.
@@ -412,8 +415,8 @@ function renderEmail(d: Awaited<ReturnType<typeof buildFor>>, recs: string[], te
       ? (() => { const x = delta(Math.round((d.avgSteps! - d.avgStepsLast!) / 100) * 100); x.t = x.t.replace(/(\d)(\d{3})/, "$1,$2"); return { t: `a day · ${x.t}`, c: x.c }; })()
       : { t: `a day · ${d.stepDays} of 7 days logged`, c: C.stone };
   const wtVal = d.latestW ? `${r1(d.latestW.kg)}` : "—";
-  const wtSub = d.latestW && d.prevW ? delta(r1(d.latestW.kg - d.prevW.kg), " kg", true) : { t: d.latestW ? `kg · ${shortDate(d.latestW.date)}` : "not logged", c: C.stone };
-  if (d.latestW && d.prevW) wtSub.t = `${wtSub.t.replace(" vs last wk", "")} since ${shortDate(d.prevW.date)}`;
+  const wtSub = d.latestW && d.prevW ? delta(r1(d.latestW.kg - d.prevW.kg), " kg", true) : { t: d.latestW ? `kg · ${writtenDate(d.latestW.date)}` : "not logged", c: C.stone };
+  if (d.latestW && d.prevW) wtSub.t = `${wtSub.t.replace(" vs last wk", "")} since ${writtenDate(d.prevW.date)}`;
 
   const workoutList = d.thisWeek.map((s) => `${DAY[(new Date(s.session_date + "T12:00:00Z").getUTCDay() + 6) % 7]} ${esc(s.title ?? s.kind)}`).join(" · ");
 
@@ -428,7 +431,7 @@ function renderEmail(d: Awaited<ReturnType<typeof buildFor>>, recs: string[], te
 
   const recsHtml = recs.map((r, i) => `<tr><td valign="top" style="font-size:13px;color:${C.king};font-weight:700;padding:4px 8px 4px 0;">${i + 1}</td><td style="font-size:13px;color:${C.navy};line-height:1.55;padding:4px 0;">${esc(r)}</td></tr>`).join("");
 
-  const range = `${shortDate(d.monday)} – ${shortDate(d.sunday)}`;
+  const range = `${writtenDate(d.monday)} – ${writtenDate(d.sunday)}`;
   const html = `<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"></head>
 <body style="margin:0;padding:0;background:#F4F2EC;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F4F2EC;"><tr><td align="center" style="padding:20px 10px;">

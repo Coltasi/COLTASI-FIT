@@ -2,7 +2,7 @@
 
 import { score } from "@/lib/load";
 import { useRef, useState } from "react";
-import { daysBetween, fmtMonth, fmtShort } from "@/lib/dates";
+import { daysBetween, fmtMonth, fmtDate } from "@/lib/dates";
 import { signed, unit, w, type Units } from "@/lib/units";
 
 export type LiftPoint = { date: string; top: number; reps: (number | null)[]; pr: boolean };
@@ -86,12 +86,12 @@ export function LiftChart({ points, units, assisted = false }: { points: LiftPoi
         {[...new Set(points.map((q) => fmtMonth(q.date)))].map((l) => <span key={l}>{l}</span>)}
       </div>
       <div style={{ marginTop: 12, borderTop: "1px solid var(--line-soft)", paddingTop: 10, display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
-        <strong style={{ fontSize: 15 }}>{fmtShort(p.date)}</strong>
+        <strong style={{ fontSize: 15 }}>{fmtDate(p.date)}</strong>
         <span className="num" style={{ fontSize: 20 }}>{w(p.top, units)}<span style={{ fontSize: 15 }}> {unit(units)}</span></span>
         <span className="cap">× {p.reps.map((r) => r ?? "?").join(", ")}</span>
         {prev ? (
           <span style={{ fontSize: 15, fontWeight: 700, color: score(p.top, assisted) > score(prev.top, assisted) ? "var(--kingfisher-text)" : p.top !== prev.top ? "var(--rust)" : "var(--muted)" }}>
-            {p.top === prev.top ? "Same as" : `${signed(conv(p.top) - conv(prev.top))} ${unit(units)}${assisted ? " help" : ""} vs`} {fmtShort(prev.date)}
+            {p.top === prev.top ? "Same as" : `${signed(conv(p.top) - conv(prev.top))} ${unit(units)}${assisted ? " help" : ""} vs`} {fmtDate(prev.date)}
           </span>
         ) : null}
         {p.pr ? <span className="tag ember">PR</span> : null}

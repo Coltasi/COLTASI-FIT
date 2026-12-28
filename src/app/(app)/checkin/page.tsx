@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { IconX } from "@/components/icons";
 import { getContext } from "@/lib/data";
-import { addDays } from "@/lib/dates";
+import { addDays, fmtDay } from "@/lib/dates";
 import { TIMING_LABEL, doseText, type CheckInRow, type StackItem } from "@/lib/mind";
 import { MorningForm } from "./morning-form";
 
@@ -22,7 +22,7 @@ export default async function CheckinPage() {
     id: i.id, name: i.name, kind: i.kind, done: done.has(i.id), timing: i.timing,
     sub: [doseText(i), i.timing ? TIMING_LABEL[i.timing]?.toLowerCase() : null].filter(Boolean).join(" · "),
   }));
-  const dateLabel = `${new Date(today + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" })} ${today.slice(5, 7)}-${today.slice(8, 10)}-${today.slice(0, 4)}`;
+  const dateLabel = fmtDay(today);
 
   return (
     <main className="screen no-tabs" style={{ gap: 16 }}>

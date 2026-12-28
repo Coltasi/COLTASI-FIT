@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { addDays, fmtLong, fmtShort } from "@/lib/dates";
+import { addDays, fmtLong, fmtDate } from "@/lib/dates";
 import { Sheet } from "@/components/sheet";
 import { isPlanned, type SkipDayReason } from "@/lib/skip-day";
 import { SkipDayButton } from "../skip-day";
@@ -86,7 +86,7 @@ export function WorkoutCalendar({ sessions, skips = [], days = [], today, bare =
           const sel = picked === d;
           return (
             <button key={d} type="button" disabled={future} aria-pressed={sel} onClick={() => setPicked(sel ? null : d)}
-              aria-label={`${fmtShort(d)}${ss.length ? `: ${ss.map((s) => s.title).join(", ")}` : off ? `: ${off.title}` : ""}`}
+              aria-label={`${fmtDate(d)}${ss.length ? `: ${ss.map((s) => s.title).join(", ")}` : off ? `: ${off.title}` : ""}`}
               style={{
                 aspectRatio: "1", borderRadius: 8, padding: 0, fontFamily: "inherit", fontSize: 15, fontWeight: isToday ? 800 : 600,
                 border: sel ? "2px solid var(--navy)" : isToday ? "2px solid var(--rust)" : skip ? "1px solid var(--crimson)" : "1px solid transparent",
@@ -134,8 +134,8 @@ export function WorkoutCalendar({ sessions, skips = [], days = [], today, bare =
       ) : null}
 
       {logOpen && picked ? (
-        <Sheet title={`Log a workout · ${fmtShort(picked)}`} onClose={() => setLogOpen(false)}>
-          <p style={{ fontSize: 16, lineHeight: 1.45, color: "var(--muted)" }}>It opens with the usual lifts so you can fill in what you did, and it&apos;s saved under {fmtShort(picked)}.</p>
+        <Sheet title={`Log a workout · ${fmtDate(picked)}`} onClose={() => setLogOpen(false)}>
+          <p style={{ fontSize: 16, lineHeight: 1.45, color: "var(--muted)" }}>It opens with the usual lifts so you can fill in what you did, and it&apos;s saved under {fmtDate(picked)}.</p>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 }}>
             {days.map((d) => (
               <form key={d.id} action={startSession}>

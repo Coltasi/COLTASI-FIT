@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { MAX_TRIES, readPhotos, removePhoto, usePhotos, type HeldPhoto } from "@/lib/offline/food-photos";
 import { useSync } from "@/lib/offline/use-sync";
-import { fmtMDY } from "@/lib/dates";
+import { fmtDate } from "@/lib/dates";
 
 /** Photos taken with no signal, waiting to be read. They aren't counted in the totals yet. */
 export function HeldPhotos({ day, onType }: { day?: string; onType?: (p: HeldPhoto) => void }) {
@@ -26,7 +26,7 @@ export function HeldPhotos({ day, onType }: { day?: string; onType?: (p: HeldPho
               <img src={p.photo} alt="" style={{ width: 64, height: 64, borderRadius: 12, objectFit: "cover", flexShrink: 0 }} />
               <div style={{ minWidth: 0 }}>
                 <p style={{ fontSize: 17, fontWeight: 700, lineHeight: 1.3 }}>{p.name || "Photo"}</p>
-                <p style={{ fontSize: 16, color: "var(--muted)" }}>{Math.round(p.grams)} g{day && p.day !== day ? ` · ${fmtMDY(p.day)}` : ""}</p>
+                <p style={{ fontSize: 16, color: "var(--muted)" }}>{Math.round(p.grams)} g{day && p.day !== day ? ` · ${fmtDate(p.day)}` : ""}</p>
                 {p.problem ? <p style={{ fontSize: 16, fontWeight: 600, color: "var(--rust)" }}>{p.problem}</p> : null}
               </div>
             </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { addDays, daysBetween, fmtShort } from "@/lib/dates";
+import { addDays, daysBetween, fmtDate } from "@/lib/dates";
 import { avgFive } from "@/lib/mind";
 
 export type MindDay = { day: string; mood: number; energy: number; anxiety: number };
@@ -59,14 +59,14 @@ export function MindChart({ data, today }: { data: MindDay[]; today: string }) {
             <b style={{ color: avg == null ? undefined : good(tab, avg) ? "var(--jade)" : "var(--crimson)" }}>{avg == null ? "–" : `${avgFive(avg)} / 5`}</b>
             <span>avg {label.toLowerCase()}{avg != null && avgPrev != null ? `, ${avg >= avgPrev ? "up" : "down"} from ${avgFive(avgPrev)}` : ""}</span>
           </div>
-          <div style={{ position: "relative", height: 110 }} role="img" aria-label={`${label} ${weekly ? "per week on average" : "per day"} since ${fmtShort(from)}, out of 5. Green is a good day, red isn't.`}>
+          <div style={{ position: "relative", height: 110 }} role="img" aria-label={`${label} ${weekly ? "per week on average" : "per day"} since ${fmtDate(from)}, out of 5. Green is a good day, red isn't.`}>
             <div style={{ display: "grid", gridTemplateColumns: `repeat(${bars.length}, minmax(0,1fr))`, gap: bars.length > 20 ? 3 : 6, alignItems: "end", height: "100%" }}>
               {bars.map((b) => (
                 <div key={b.key} style={{ height: b.v ? `${Math.max(6, b.v * 10)}%` : 3, borderRadius: 3, background: b.v == null ? "var(--line-soft)" : good(tab, b.v) ? "var(--jade)" : "var(--crimson)" }} />
               ))}
             </div>
           </div>
-          <p className="cap">{fmtShort(from)} to {fmtShort(today)}{weekly ? ", one bar per week" : ""}. Out of 5.</p>
+          <p className="cap">{fmtDate(from)} to {fmtDate(today)}{weekly ? ", one bar per week" : ""}. Out of 5.</p>
         </>
       ) : (
         <div style={{ background: "var(--field)", borderRadius: 12, padding: "22px 16px", textAlign: "center", display: "grid", gap: 6 }}>

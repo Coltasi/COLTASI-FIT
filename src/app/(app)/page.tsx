@@ -10,7 +10,7 @@ import { EVENING_COLS, eveningDone, type EveningRow } from "@/lib/mind";
 import { InstallCard } from "@/components/install-card";
 import { IconChevron } from "@/components/icons";
 import { getContext, getProgram, getWeekState } from "@/lib/data";
-import { addDays, daysBetween, fmtHeaderDate, fmtShort } from "@/lib/dates";
+import { addDays, daysBetween, fmtDate } from "@/lib/dates";
 import { isWeighDay } from "@/lib/weigh";
 import { startSession } from "./train/actions";
 import { PhoneStartForm } from "@/components/phone-start";
@@ -187,7 +187,7 @@ export default async function OverviewPage() {
 
   return (
     <main className="screen" style={{ gap: 24 }}>
-      <PageHeader gear aboveGap={14} above={fmtHeaderDate(today)} title={firstName ? `Hello, ${firstName}` : "Hello"} />
+      <PageHeader gear aboveGap={14} above={fmtDate(today)} title={firstName ? `Hello, ${firstName}` : "Hello"} />
 
       <StoicCard line={stoicFor(today)} />
 
@@ -239,9 +239,9 @@ export default async function OverviewPage() {
       <InstallCard />
 
       {brk ? (
-        <section className="card cream" style={{ padding: 16, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+        <section className="card cream" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 4 }}>
           <p className="lab" style={{ color: "var(--rust)", fontWeight: 700 }}>Holiday mode · {breakLabel(brk)}</p>
-          <p className="cap">{brk.end_date === today ? "Last day" : `Back ${fmtShort(addDays(brk.end_date, 1))}`}</p>
+          <p className="cap">{brk.end_date === today ? "Last day" : `Back ${fmtDate(addDays(brk.end_date, 1))}`}</p>
         </section>
       ) : null}
 

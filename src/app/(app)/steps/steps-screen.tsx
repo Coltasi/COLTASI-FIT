@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { addDays, daysBetween, fmtDay, fmtShort } from "@/lib/dates";
+import { addDays, daysBetween, fmtDay, fmtDate } from "@/lib/dates";
 import { enqueue, flushMe } from "@/lib/offline/outbox";
 import { useSync } from "@/lib/offline/use-sync";
 import { stepTotalLine } from "@/lib/step-total";
@@ -146,12 +146,12 @@ export function StepsScreen({ data, today, initialDay }: { data: { day: string; 
 
         {week ? (
           <p aria-live="polite" style={{ fontSize: 17, fontWeight: 700 }}>
-            Week of {fmtShort(week.key)}: <span style={{ color: week.v == null ? undefined : txt(week.v) }}>{week.v == null ? "nothing logged" : `${n0(week.v)} avg`}</span>
+            Week of {fmtDate(week.key)}: <span style={{ color: week.v == null ? undefined : txt(week.v) }}>{week.v == null ? "nothing logged" : `${n0(week.v)} avg`}</span>
           </p>
         ) : null}
 
         <div style={{ position: "relative", height: 150 }} role="group"
-          aria-label={`Steps ${weekly ? "per week on average" : "per day"} since ${fmtShort(from)}. Dashed line is 10,000. Blue hit it, orange didn't.`}>
+          aria-label={`Steps ${weekly ? "per week on average" : "per day"} since ${fmtDate(from)}. Dashed line is 10,000. Blue hit it, orange didn't.`}>
           <div style={{ position: "absolute", left: 0, right: 0, bottom: `${(GOAL / top) * 100}%`, borderTop: "2px dashed var(--mist)" }} />
           <div style={{ display: "grid", gridTemplateColumns: `repeat(${bars.length}, minmax(0,1fr))`, gap: bars.length > 20 ? 3 : 8, alignItems: "end", height: "100%" }}>
             {bars.map((b) => {
@@ -159,7 +159,7 @@ export function StepsScreen({ data, today, initialDay }: { data: { day: string; 
               return (
                 <button key={b.key} type="button" aria-pressed={on}
                   onClick={() => (b.daily ? (setDay(b.key), setPickedWeek(null)) : setPickedWeek(on ? null : b.key))}
-                  aria-label={`${b.daily ? fmtDay(b.key) : `Week of ${fmtShort(b.key)}`}: ${b.v == null ? "nothing logged" : n0(b.v)}`}
+                  aria-label={`${b.daily ? fmtDay(b.key) : `Week of ${fmtDate(b.key)}`}: ${b.v == null ? "nothing logged" : n0(b.v)}`}
                   style={{ height: "100%", padding: 0, border: 0, background: "none", cursor: "pointer", display: "flex", alignItems: "flex-end", minWidth: 0 }}>
                   <span style={{ display: "block", width: "100%", height: b.v ? `${Math.max(4, (b.v / top) * 100)}%` : 4, borderRadius: bars.length > 20 ? 3 : 8,
                     outline: on ? "3px solid var(--navy)" : "none", outlineOffset: 2,

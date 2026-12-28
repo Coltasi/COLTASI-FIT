@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { fmtShort } from "@/lib/dates";
+import { fmtDate } from "@/lib/dates";
 
 export type GarminStatus = { key_hint: string | null; connected_at: string; last_sync_at: string | null; last_error: string | null; last_error_at: string | null };
 
@@ -11,7 +11,7 @@ const when = (iso: string) => {
   const d = new Date(iso);
   const time = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
   const day = d.toLocaleDateString("en-CA");
-  return day === new Date().toLocaleDateString("en-CA") ? `today at ${time}` : `${fmtShort(day)} at ${time}`;
+  return day === new Date().toLocaleDateString("en-CA") ? `today at ${time}` : `${fmtDate(day)} at ${time}`;
 };
 
 /** Connect with a pasted key, sync now, or disconnect. Talks to the garmin-sync function as the signed-in user. */

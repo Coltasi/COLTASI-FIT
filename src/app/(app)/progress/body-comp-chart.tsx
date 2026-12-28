@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { addDays, daysBetween, fmtMonth, fmtShort } from "@/lib/dates";
+import { addDays, daysBetween, fmtMonth, fmtDate } from "@/lib/dates";
 import { unit, type Units } from "@/lib/units";
 
 export type MetricKey = "weight" | "muscle" | "water" | "fat";
@@ -169,8 +169,8 @@ export function BodyCompChart({ series: raw, units, weightNote, initial }: {
   const signed = (v: number) => (Math.abs(v) < 0.05 ? "0" : `${v < 0 ? "−" : "+"}${fmt(Math.abs(v))}`);
 
   const changeText = Math.abs(change) < 0.05
-    ? `No change since ${fmtShort(first.d)}`
-    : `${change < 0 ? "↓" : "↑"} ${fmt(Math.abs(change))}${isPct(sel) ? " pts" : ` ${unit(units)}`} since ${fmtShort(first.d)}`;
+    ? `No change since ${fmtDate(first.d)}`
+    : `${change < 0 ? "↓" : "↑"} ${fmt(Math.abs(change))}${isPct(sel) ? " pts" : ` ${unit(units)}`} since ${fmtDate(first.d)}`;
 
   return (
     <div style={{ background: bg, color: "#fff", borderRadius: 18, padding: 18, display: "flex", flexDirection: "column", gap: 16, transition: "background .2s" }}>
@@ -194,7 +194,7 @@ export function BodyCompChart({ series: raw, units, weightNote, initial }: {
             <div style={{ minWidth: 0 }}>
               <p style={{ fontSize: 22, fontWeight: 800, color: "#fff", lineHeight: 1.2 }}>Change</p>
               <p style={{ fontSize: 16, color: "rgba(255,255,255,.75)", marginTop: 2 }}>
-                {pick ? `${fmtShort(allDates[0])} to ${fmtShort(allActive)}` : `since ${fmtShort(allDates[0])}`}
+                {pick ? `${fmtDate(allDates[0])} to ${fmtDate(allActive)}` : `since ${fmtDate(allDates[0])}`}
               </p>
             </div>
             <div role="radiogroup" aria-label="Show as" style={{ display: "flex", flexShrink: 0, background: idle, borderRadius: 12, padding: 3 }}>
@@ -247,7 +247,7 @@ export function BodyCompChart({ series: raw, units, weightNote, initial }: {
         </p>
         {isPct(sel) && sel.key === "muscle" ? <p style={{ fontSize: 16, color: "rgba(255,255,255,.85)" }}>of your body weight</p> : null}
         <p style={{ fontSize: 16, fontWeight: 700, marginTop: 4, color: active.d === first.d ? "rgba(255,255,255,.75)" : goodColor(change, sel.goodDown) }}>
-          {active.d === first.d ? fmtShort(active.d) : pick ? `${fmtShort(active.d)} · ${changeText}` : changeText}
+          {active.d === first.d ? fmtDate(active.d) : pick ? `${fmtDate(active.d)} · ${changeText}` : changeText}
         </p>
         {sel.key === "weight" && weightNote ? (
           <p style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 16, marginTop: 8, color: "#fff" }}>

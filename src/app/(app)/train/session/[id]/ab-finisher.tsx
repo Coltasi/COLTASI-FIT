@@ -4,10 +4,10 @@ import { useState } from "react";
 import { IconCheck, IconMinus, IconPlus } from "@/components/icons";
 import { AB_FINISHER_NAME, clampSets, pickSurprise, type AbMove, type AbPick } from "@/lib/finisher";
 import { enqueue } from "@/lib/offline/outbox";
+import { fmtDate } from "@/lib/dates";
 
 /** The outer columns fit their content; the middle one takes what's left and wraps, so long reps never run into the date. */
 export const cols = (n: number) => (n === 3 ? "auto minmax(0, 1fr) auto" : "minmax(0, 0.6fr) minmax(0, 1.6fr)");
-const mdy = (iso: string) => `${iso.slice(5, 7)}-${iso.slice(8, 10)}-${iso.slice(0, 4)}`;
 
 /**
  * One ab finisher per workout, picked for you: never what you did last workout, favouring what you
@@ -76,7 +76,7 @@ export function AbFinisher({ sessionId, initial, pool, skip, onDone, onChange }:
   const patch = (p: Partial<AbMove>) => move && save({ ...move, ...p });
 
   const ld = move ? lastDone(move.name) : null;
-  const cells: [string, string][] = move ? [["Sets", String(move.sets ?? 3)], ...(move.dose ? [["Reps", move.dose] as [string, string]] : []), ["Last done", ld ? mdy(ld) : "New"]] : [];
+  const cells: [string, string][] = move ? [["Sets", String(move.sets ?? 3)], ...(move.dose ? [["Reps", move.dose] as [string, string]] : []), ["Last done", ld ? fmtDate(ld) : "New"]] : [];
 
   return (
     <div className="row" style={{ flexDirection: "column", alignItems: "stretch", gap: 12, padding: 16 }}>
@@ -104,7 +104,7 @@ export function AbFinisher({ sessionId, initial, pool, skip, onDone, onChange }:
           {cells.map(([l, v]) => (
             <div key={l} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
               <span style={{ fontSize: 15, color: "var(--muted)" }}>{l}</span>
-              <span className="disp num" style={{ fontSize: 18, color: "var(--navy)", whiteSpace: l === "Reps" ? "normal" : "nowrap" }}>{v}</span>
+              <span className="disp num" style={{ fontSize: 18, color: "var(--navy)", whiteSpace: l === "Sets" ? "nowrap" : "normal" }}>{v}</span>
             </div>
           ))}
         </div>
@@ -152,7 +152,7 @@ export function AbFinisher({ sessionId, initial, pool, skip, onDone, onChange }:
             <button key={p.name} type="button" className="btn2" aria-pressed={move?.name === p.name} onClick={() => choose(p)}
               style={{ width: "100%", minWidth: 0, height: "auto", minHeight: 48, padding: "8px 14px", justifyContent: "space-between", gap: 12, textAlign: "left", whiteSpace: "normal" }}>
               <span style={{ minWidth: 0 }}>{p.name}</span>
-              <span style={{ fontSize: 15, color: "var(--muted)", flexShrink: 0, whiteSpace: "nowrap" }}>{p.lastDone ? mdy(p.lastDone) : "New"}</span>
+              <span style={{ fontSize: 15, color: "var(--muted)", flexShrink: 0, maxWidth: "45%", textAlign: "right" }}>{p.lastDone ? fmtDate(p.lastDone) : "New"}</span>
             </button>
           ))}
         </div>

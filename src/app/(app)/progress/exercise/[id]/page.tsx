@@ -2,7 +2,7 @@ import { isAssisted, score, topKg } from "@/lib/load";
 import { notFound } from "next/navigation";
 import { BackHeader } from "@/components/ui";
 import { getContext } from "@/lib/data";
-import { fmtShort } from "@/lib/dates";
+import { fmtDate } from "@/lib/dates";
 import { unit, w } from "@/lib/units";
 import { getLiftHistory } from "@/lib/lifts";
 import { LiftChart } from "./lift-chart";
@@ -87,7 +87,7 @@ export default async function ExercisePage({ params, searchParams }: PageProps<"
             <p style={{ fontSize: 16, color: "var(--on-navy-muted)" }}>Bodyweight lift, so progress is reps, not weight.</p>
           ) : (
             <>
-              <p style={{ fontSize: 16, color: "var(--on-navy-muted)" }}>Lifted on <span style={{ whiteSpace: "nowrap" }}>{fmtShort(bestS!.date)}</span></p>
+              <p style={{ fontSize: 16, color: "var(--on-navy-muted)" }}>Lifted on <span style={{ whiteSpace: "nowrap" }}>{fmtDate(bestS!.date)}</span></p>
               {firstS && score(best!, assisted) > score(firstS.top, assisted) ? (
                 <p style={{ alignSelf: "flex-start", background: "var(--lagoon)", color: "var(--ink-fixed)", borderRadius: 14, padding: "6px 12px", fontSize: 15, fontWeight: 700 }}>
                   {assisted ? `${w(firstS.top - best!, units)} ${u} less help` : `Up ${w(best! - firstS.top, units)} ${u}`} since your first session
@@ -100,7 +100,7 @@ export default async function ExercisePage({ params, searchParams }: PageProps<"
 
       {sessions.length ? (
         <div style={{ display: "grid", gap: 10 }}>
-          <StatRow color="#1b6f89" label="Last workout" note={fmtShort(latestS!.date)}
+          <StatRow color="#1b6f89" label="Last workout" note={fmtDate(latestS!.date)}
             value={bw ? `${Math.max(0, ...latestS!.sets.map((z) => z.reps ?? 0))} reps` : latestS?.top != null ? `${w(latestS.top, units)} ${u}` : "–"} />
           <StatRow color="#b44824" label={bw || assisted ? "Total reps" : "One-rep max"} note={bw || assisted ? "Last workout, all sets" : "Estimate of your single heaviest lift"}
             value={bw || assisted ? `${repsOf(latestS!)}` : e1rm ? `${w(Math.round(e1rm * 2) / 2, units)} ${u}` : "–"} />
@@ -135,7 +135,7 @@ export default async function ExercisePage({ params, searchParams }: PageProps<"
           </div>
           {[...sessions].reverse().map((s, i) => (
             <div key={i} style={{ display: "grid", gridTemplateColumns: "98px minmax(0,1fr) 64px", gap: 8, alignItems: "center", padding: "12px 8px", borderBottom: "1px solid var(--line-strong)", background: prDates.has(s.date) ? "var(--tint-ember)" : undefined }}>
-              <span style={{ fontSize: 15, fontWeight: 600, whiteSpace: "nowrap" }}>{fmtShort(s.date)}</span>
+              <span style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.3 }}>{fmtDate(s.date)}</span>
               <span style={{ fontSize: 15, color: "var(--muted)", fontVariantNumeric: "tabular-nums" }}>
                 {s.sets.map((z) => z.reps ?? "?").join(", ")}
                 {prDates.has(s.date) ? <span className="tag" style={{ display: "table", marginTop: 4, background: "var(--rust)", color: "#fff", whiteSpace: "nowrap" }}>New best</span> : null}

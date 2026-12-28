@@ -7,7 +7,7 @@ import { PrefToggle, UnitsToggle } from "./toggles";
 import { PushSettings } from "./push-settings";
 import { AppearanceSetting } from "./appearance";
 import { breakLabel, getBreaks } from "@/lib/breaks";
-import { fmtShort } from "@/lib/dates";
+import { fmtDate } from "@/lib/dates";
 
 export default async function SettingsPage() {
   const { supabase, user, profile, units, today } = await getContext();
@@ -21,7 +21,7 @@ export default async function SettingsPage() {
   const stackCount = (stackRows ?? []).length;
   const upcoming = breaks.filter((b) => b.end_date >= today);
   const breakLine = upcoming.length
-    ? `${breakLabel(upcoming[0])}: ${fmtShort(upcoming[0].start_date)} to ${fmtShort(upcoming[0].end_date)}${upcoming.length > 1 ? ` (+${upcoming.length - 1} more)` : ""}`
+    ? `${breakLabel(upcoming[0])}: ${fmtDate(upcoming[0].start_date)} to ${fmtDate(upcoming[0].end_date)}${upcoming.length > 1 ? ` (+${upcoming.length - 1} more)` : ""}`
     : "Set dates you'll be away";
   const name = displayName(profile, user.email);
   const others = (members ?? []) as { id: string; display_name: string | null }[];

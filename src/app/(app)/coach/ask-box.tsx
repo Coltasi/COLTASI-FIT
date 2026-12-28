@@ -5,6 +5,7 @@ import { IconSend } from "@/components/icons";
 import { Sheet } from "@/components/sheet";
 import { CoachMark } from "@/components/ui";
 import { ask } from "./actions";
+import { writeDates } from "@/lib/dates";
 
 /** The bird button at the bottom right: tap it to chat with the Coach. */
 export function AskBox() {
@@ -29,7 +30,7 @@ export function AskBox() {
               {state && !pending ? (
                 <div style={{ display: "flex", gap: 10, marginTop: 10 }}>
                   <CoachMark size={22} />
-                  <p style={{ fontSize: 16, lineHeight: 1.5, whiteSpace: "pre-line" }}>{state.a}</p>
+                  <p style={{ fontSize: 16, lineHeight: 1.5, whiteSpace: "pre-line" }}>{writeDates(state.a)}</p>
                 </div>
               ) : null}
             </div>

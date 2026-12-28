@@ -1,6 +1,6 @@
 import type { Supa } from "@/lib/data";
 import { getExerciseRows } from "@/lib/exercise-rows";
-import { addDays, fmtShort } from "@/lib/dates";
+import { addDays, fmtDate } from "@/lib/dates";
 import { GUIDES } from "@/lib/exercise-guides";
 import { isLift } from "@/lib/library";
 import { groupExercises } from "@/lib/exercise-match";
@@ -104,5 +104,5 @@ export function owedFor(owed: Owed[], workoutTitle: string, liftNames: string[])
 }
 
 export function owedLine(o: Owed) {
-  return `Skipped ${fmtShort(o.date)} in ${o.from} · ${SKIP_LABEL[o.reason]}`;
+  return `Skipped ${fmtDate(o.date)} in ${o.from} · ${SKIP_LABEL[o.reason]}`;
 }

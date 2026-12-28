@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { Profile } from "@/lib/data";
 import { saveProfile } from "../actions";
 import { w, unit, type Units } from "@/lib/units";
+import { fmtDate } from "@/lib/dates";
 
 function Field({ label, name, value, hint, inputMode = "decimal", placeholder }: {
   label: string; name: string; value: string | number | null | undefined; hint?: string; inputMode?: "decimal" | "numeric" | "text"; placeholder?: string;
@@ -37,7 +38,6 @@ function suggestions(scan: LatestScan | null, sex: string | null, phase: string,
   return opts;
 }
 
-const fmtScan = (iso: string) => `${iso.slice(5, 7)}-${iso.slice(8, 10)}-${iso.slice(0, 4)}`;
 
 function GoalPicker({ units, scan, sex, phase, initialKg }: { units: Units; scan: LatestScan | null; sex: string | null; phase: string; initialKg: number | null }) {
   const [val, setVal] = useState(initialKg == null ? "" : w(initialKg, units));
@@ -50,7 +50,7 @@ function GoalPicker({ units, scan, sex, phase, initialKg }: { units: Units; scan
       </label>
       {opts.length ? (
         <div role="radiogroup" aria-label="Suggested goal weights" style={{ display: "grid", gap: 8 }}>
-          <p className="cap" style={{ fontSize: 15 }}>Suggestions from your {fmtScan(scan!.on)} scan</p>
+          <p className="cap" style={{ fontSize: 15 }}>Suggestions from your {fmtDate(scan!.on)} scan</p>
           {opts.map((o) => {
             const shown = w(o.kg, units);
             const on = val === shown;

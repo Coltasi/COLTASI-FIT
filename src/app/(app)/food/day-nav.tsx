@@ -13,8 +13,8 @@ export function DayNav({ day, today, min, edit, label }: { day: string; today: s
     <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
       {prev >= min ? <Link prefetch={false} href={href(prev)} className="btn2" aria-label="Previous day" style={arrow}>‹</Link> : <span className="btn2" style={{ ...arrow, opacity: 0.35 }} aria-hidden>‹</span>}
       {/* The readable day name, with the native date picker laid invisibly over it so a tap opens the calendar. */}
-      <label className="fld" style={{ position: "relative", flexGrow: 1, minWidth: 0, height: 44, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, cursor: "pointer" }}>
-        <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{label}</span>
+      <label className="fld" style={{ position: "relative", flexGrow: 1, minWidth: 0, height: "auto", minHeight: 44, padding: "4px 10px", textAlign: "center", lineHeight: 1.25, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, cursor: "pointer" }}>
+        <span>{label}</span>
         <input type="date" value={day} min={min} max={today} aria-label="Pick a day"
           onChange={(e) => { const v = e.target.value; if (v && v >= min && v <= today) router.push(href(v)); }}
           style={{ position: "absolute", inset: 0, width: "100%", height: "100%", opacity: 0, cursor: "pointer" }} />

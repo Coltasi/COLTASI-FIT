@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { BackHeader } from "@/components/ui";
 import { getContext } from "@/lib/data";
-import { addDays, fmtShort } from "@/lib/dates";
+import { addDays, fmtDate } from "@/lib/dates";
 import { doseText, type StackItem } from "@/lib/mind";
 import { StopButton } from "../stop-button";
 import { ItemForm } from "./item-form";
@@ -36,7 +36,7 @@ export default async function StackItemPage({ params }: { params: Promise<{ id: 
           {hist.map((h, i) => (
             <div key={h.from_date} style={{ padding: "8px 0" }}>
               <p style={{ fontSize: 17, fontWeight: 700 }}>{doseText(h) || "No dose set"}</p>
-              <p className="cap">{fmtShort(h.from_date)} → {i === 0 ? (item.stopped_on ? fmtShort(item.stopped_on) : "now") : fmtShort(addDays(hist[i - 1].from_date, -1))}</p>
+              <p className="cap">{fmtDate(h.from_date)} → {i === 0 ? (item.stopped_on ? fmtDate(item.stopped_on) : "now") : fmtDate(addDays(hist[i - 1].from_date, -1))}</p>
             </div>
           ))}
         </section>

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { BackHeader } from "@/components/ui";
 import { getContext } from "@/lib/data";
 import { breakLabel, getBreaks } from "@/lib/breaks";
-import { fmtShort } from "@/lib/dates";
+import { fmtDate } from "@/lib/dates";
 import { BreakForm } from "./break-form";
 import { deleteBreak } from "./actions";
 
@@ -30,7 +30,7 @@ export default async function BreaksPage({ searchParams }: PageProps<"/settings/
               <span className={`tag ${live ? "ember" : "blue"}`}>{live ? "On now" : "Upcoming"}</span>
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 12 }}>
-              <div className="stat"><span>Dates</span><p style={{ fontSize: 17, fontWeight: 700 }}>{fmtShort(b.start_date)} to {fmtShort(b.end_date)}</p></div>
+              <div className="stat"><span>Dates</span><p style={{ fontSize: 17, fontWeight: 700 }}>{fmtDate(b.start_date)} to {fmtDate(b.end_date)}</p></div>
               <div className="stat"><span>Target</span><p style={{ fontSize: 17, fontWeight: 700 }}>{b.workouts_per_week} {b.workouts_per_week === 1 ? "workout" : "workouts"} / week</p></div>
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 10 }}>

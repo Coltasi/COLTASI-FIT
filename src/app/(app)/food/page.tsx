@@ -3,7 +3,7 @@ import Link from "next/link";
 import { PageHeader } from "@/components/ui";
 import { IconBack, IconChevron, IconCoach, IconPen, IconPlus } from "@/components/icons";
 import { getContext } from "@/lib/data";
-import { addDays, fmtLong } from "@/lib/dates";
+import { addDays, fmtLong, fmtDate, fmtTick } from "@/lib/dates";
 import { getEnergy, dayTotals, FOOD_DAYS_BACK, KCAL_PER_KG, type Energy, type DayTotal } from "@/lib/energy";
 import { w, unit, type Units } from "@/lib/units";
 import { applySuggestedTarget } from "./actions";
@@ -102,7 +102,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
   const weekUnder = counted.length ? counted.reduce((t, x) => t + (x.diff as number), 0) : null;
   const weekLine = weekUnder == null ? "Log full days to see your week"
     : `${Math.abs(weekUnder).toLocaleString("en-US")} kcal ${weekUnder >= 0 ? "under" : "over"} your burn this week${Math.abs(weekUnder) / KCAL_PER_KG >= 0.05 ? ` (~${(Math.abs(weekUnder) / KCAL_PER_KG).toFixed(1)} kg)` : ""}`;
-  const dayTitle = day === today ? `Today, ${fmtShortDay(day)}` : day === yesterday ? `Yesterday, ${fmtShortDay(day)}` : fmtLong(day);
+  const dayTitle = day === today ? `Today, ${fmtDate(day)}` : day === yesterday ? `Yesterday, ${fmtDate(day)}` : fmtLong(day);
   const loggedKcal = Math.round(kcal).toLocaleString("en-US");
 
   const foodLog = (
@@ -246,7 +246,6 @@ function Chevron() {
 
 const legend = { display: "inline-flex", alignItems: "center", gap: 6 } as const;
 const sw = { display: "inline-block", width: 14, height: 14, borderRadius: 4 } as const;
-const fmtShortDay = (d: string) => `${d.slice(5, 7)}-${d.slice(8, 10)}-${d.slice(0, 4)}`;
 
 /** Sunday that starts the week containing `iso` (week strips are Sunday-first). */
 const RANGES = ["week", "1m", "3m", "6m", "ytd", "1y"] as const;
@@ -306,7 +305,6 @@ function TdeeBlock({ energy, sub }: { energy: Energy; sub: string | null }) {
   );
 }
 
-const fmtDM = (iso: string) => `${iso.slice(5, 7)}-${iso.slice(8, 10)}-${iso.slice(0, 4)}`;
 
 /** This week (Sun to Sat): deficit vs TDEE, the chart, then weight, protein and goal rows. */
 function WeekView({ today, day, range, totals, energy, proteinTarget, currentKg, goalKg, units }: {
@@ -335,17 +333,17 @@ function WeekView({ today, day, range, totals, energy, proteinTarget, currentKg,
         key: x.d, label: new Date(x.d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "narrow", timeZone: "UTC" }), strong: x.isToday || x.d === day,
         kcal: x.kcal, full: x.full, partial: !x.full && x.kcal > 0, future: x.future, isToday: x.isToday,
         href: x.isToday ? "/food?view=week" : `/food?day=${x.d}&view=week`,
-        aria: `${x.d}: ${x.kcal ? `${Math.round(x.kcal)} kcal${x.full ? "" : ", not a full day"}` : "nothing logged"}`,
+        aria: `${fmtDate(x.d)}: ${x.kcal ? `${Math.round(x.kcal)} kcal${x.full ? "" : ", not a full day"}` : "nothing logged"}`,
       }))
     : groupDays(days, range).map((g, gi, all) => {
         const f = g.days.filter((x) => x.full);
         const avg = f.length ? f.reduce((a, x) => a + x.kcal, 0) / f.length : 0;
         const first = g.days[0].d;
         const monthName = (iso: string, style: "short" | "narrow") => new Date(iso + "T12:00:00Z").toLocaleDateString("en-GB", { month: style, timeZone: "UTC" });
-        const label = range === "1m" ? fmtDM(first)
+        const label = range === "1m" ? fmtTick(first)
           : range === "3m" ? (gi === 0 || first.slice(5, 7) !== all[gi - 1].days[0].d.slice(5, 7) ? monthName(first, "short") : "")
           : monthName(first, all.length > 7 ? "narrow" : "short");
-        const what = WEEKLY.has(range) ? `Week of ${fmtDM(first)}` : monthName(first, "short");
+        const what = WEEKLY.has(range) ? `Week of ${fmtDate(first)}` : monthName(first, "short");
         return { key: first, label, strong: gi === all.length - 1, kcal: avg, full: f.length > 0, partial: false, future: false, isToday: false, href: null,
           aria: `${what}: ${f.length ? `average ${Math.round(avg)} kcal over ${f.length} full day${f.length === 1 ? "" : "s"}` : "no full days"}` };
       });
@@ -369,8 +367,8 @@ function WeekView({ today, day, range, totals, energy, proteinTarget, currentKg,
     else if (energy.source !== "measured" || rate == null || currentKg == null) goalSub = "Projection starts once your TDEE is measured";
     else if (toGo! > 0 === rate < 0 && Math.abs(rate) >= 0.05) {
       const weeks = Math.abs(toGo!) / Math.abs(rate);
-      goalSub = `${w(Math.abs(toGo!), units)} ${unit(units)} to go, at this pace`;
-      goalVal = weeks > 104 ? "2+ years" : `by ${fmtDM(addDays(today, Math.round(weeks * 7)))}`;
+      const by = weeks > 104 ? "more than 2 years" : fmtDate(addDays(today, Math.round(weeks * 7)));
+      goalSub = `${w(Math.abs(toGo!), units)} ${unit(units)} to go. At this pace: ${by}`;
     } else goalSub = "Not moving toward it yet";
   }
 

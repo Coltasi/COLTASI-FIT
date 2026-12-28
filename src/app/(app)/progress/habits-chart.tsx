@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { stepTotalLine } from "@/lib/step-total";
-import { addDays, daysBetween, fmtDay, fmtShort } from "@/lib/dates";
+import { addDays, daysBetween, fmtDay, fmtDate } from "@/lib/dates";
 
 /** One logged day. `target` is that day's goal. */
 export type HabitDay = { day: string; value: number; target?: number | null; protein?: number };
@@ -143,12 +143,12 @@ export function HabitsChart({ data, stages = [], lastDay, kcalTarget, proteinTar
       {rows.length ? (
         <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) auto", gap: 8 }}>
         <div style={{ position: "relative", height: tab === "sleep" ? 140 : 96 }} role="group"
-          aria-label={`${TABS.find((t) => t.k === tab)!.l} ${weekly ? "per week on average" : "per day"} since ${fmtShort(from)}. Dashed line is ${lineText}. ${tab === "steps" ? "Blue hit it, orange didn't." : "Green hit it, red didn't."}`}>
+          aria-label={`${TABS.find((t) => t.k === tab)!.l} ${weekly ? "per week on average" : "per day"} since ${fmtDate(from)}. Dashed line is ${lineText}. ${tab === "steps" ? "Blue hit it, orange didn't." : "Green hit it, red didn't."}`}>
           {ticks.map((t) => <div key={t} style={{ position: "absolute", left: 0, right: 0, bottom: `${(t / top) * 100}%`, borderTop: t === line ? "1.5px dashed var(--mist)" : "1px solid var(--line-soft)" }} />)}
           <div style={{ display: "grid", gridTemplateColumns: `repeat(${bars.length}, minmax(0,1fr))`, gap: bars.length > 20 ? 3 : 6, alignItems: "end", height: "100%" }}>
             {bars.map((b) => (
               <button key={b.key} type="button" onClick={() => setSel(sel === b.key ? null : b.key)} aria-pressed={sel === b.key}
-                aria-label={`${weekly ? `Week of ${fmtShort(b.key)}` : fmtDay(b.key)}: ${b.v == null ? "nothing logged" : fmt(b.v)}`}
+                aria-label={`${weekly ? `Week of ${fmtDate(b.key)}` : fmtDay(b.key)}: ${b.v == null ? "nothing logged" : fmt(b.v)}`}
                 style={{ height: "100%", padding: 0, border: 0, background: "none", cursor: "pointer", display: "flex", alignItems: "flex-end", minWidth: 0 }}>
                 <span style={{ display: "block", width: "100%", height: b.v ? `${Math.max(4, (b.v / top) * 100)}%` : 3, borderRadius: 3,
                   opacity: sel && sel !== b.key ? 0.35 : 1, outline: sel === b.key ? "2px solid var(--navy)" : "none", outlineOffset: 2,
@@ -171,7 +171,7 @@ export function HabitsChart({ data, stages = [], lastDay, kcalTarget, proteinTar
       {rows.length && (picked || tab !== "sleep") ? (
         <p aria-live="polite" style={{ fontSize: 17, fontWeight: 600, minHeight: 24, margin: 0, color: picked ? "var(--navy)" : "var(--muted)", display: "flex", alignItems: "baseline", flexWrap: "wrap", columnGap: 10 }}>
           {picked
-            ? <><span>{weekly ? `Week of ${fmtShort(picked.key)}` : fmtDay(picked.key)}</span><b style={{ fontSize: 30, fontWeight: 800, color: picked.v == null || picked.ok == null ? undefined : picked.ok ? tone.goodText : tone.badText }}>{picked.v == null ? "nothing logged" : `${fmt(picked.v)}${tab === "steps" ? " steps" : tab === "food" ? " kcal" : ""}${weekly && picked.v != null ? " avg" : ""}`}</b></>
+            ? <><span>{weekly ? `Week of ${fmtDate(picked.key)}` : fmtDay(picked.key)}</span><b style={{ fontSize: 30, fontWeight: 800, color: picked.v == null || picked.ok == null ? undefined : picked.ok ? tone.goodText : tone.badText }}>{picked.v == null ? "nothing logged" : `${fmt(picked.v)}${tab === "steps" ? " steps" : tab === "food" ? " kcal" : ""}${weekly && picked.v != null ? " avg" : ""}`}</b></>
             : tab !== "sleep" && scored.length ? `${hits} of ${scored.length} ${goalShort}` : null}
         </p>
       ) : null}
@@ -179,7 +179,7 @@ export function HabitsChart({ data, stages = [], lastDay, kcalTarget, proteinTar
         // The tapped night (or week), otherwise the average over the range.
         const inRange = stages.filter((x) => x.day >= from && x.day <= lastDay);
         const pool = !sel ? inRange : weekly ? inRange.filter((x) => x.day >= sel && x.day < addDays(sel, 7)) : inRange.filter((x) => x.day === sel);
-        const title = !sel ? "Average sleep stages" : weekly ? `Average sleep stages, week of ${fmtShort(sel)}` : `Sleep stages for ${fmtDay(sel)}`;
+        const title = !sel ? "Average sleep stages" : weekly ? `Average sleep stages, week of ${fmtDate(sel)}` : `Sleep stages for ${fmtDay(sel)}`;
         return <StageBlock title={title} pool={pool} />;
       })() : null}
     </section>

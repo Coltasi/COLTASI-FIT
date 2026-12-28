@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { IconDoc } from "@/components/icons";
 import { readScan, saveScan, type FormState, type ScanValues } from "../actions";
 import { photoDate } from "@/lib/photo-date";
+import { fmtDate } from "@/lib/dates";
 
 const FIELDS = [
   { name: "weight_kg", label: "Weight", unit: "kg" },
@@ -33,7 +34,6 @@ async function shrink(file: File): Promise<Blob> {
 
 const MAX = 8;
 
-const fmtDay = (d: string) => `${d.slice(5, 7)}-${d.slice(8, 10)}-${d.slice(0, 4)}`;
 
 export function ScanForm({ userId, today }: { userId: string; today: string }) {
   const [state, action, pending] = useActionState<FormState, FormData>(saveScan, { error: null });
@@ -72,10 +72,10 @@ export function ScanForm({ userId, today }: { userId: string; today: string }) {
     if (distinct.length === 1) {
       setDay(distinct[0]);
       const sure = allDays.some((d) => d.from === "camera");
-      setDayNote({ text: sure ? `Photos taken ${fmtDay(distinct[0])}.` : `Date guessed from the file (${fmtDay(distinct[0])}). Check it's right.`, warn: !sure });
+      setDayNote({ text: sure ? `Photos taken ${fmtDate(distinct[0])}.` : `Date guessed from the file (${fmtDate(distinct[0])}). Check it's right.`, warn: !sure });
     } else if (distinct.length > 1) {
       setDay(distinct[distinct.length - 1]);
-      setDayNote({ text: `These photos are from different days (${distinct.map(fmtDay).join(", ")}). Add one scan at a time, or set the right date below.`, warn: true });
+      setDayNote({ text: `These photos are from different days (${distinct.map(fmtDate).join(", ")}). Add one scan at a time, or set the right date below.`, warn: true });
     }
     if (!added.length) { setMsg({ text: "Couldn't upload the photo. Type the values in below.", err: true }); return; }
 

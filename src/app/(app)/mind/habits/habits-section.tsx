@@ -5,7 +5,7 @@ import { IconChevron } from "@/components/icons";
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { addDays, daysBetween, fmtShort, weekStartOf } from "@/lib/dates";
+import { addDays, daysBetween, fmtDate, weekStartOf } from "@/lib/dates";
 import { logHabit } from "./actions";
 
 export type Habit = { id: string; name: string; kind: "build" | "cut"; line: string | null; source: "breathwork" | "journaling" | null; created_on: string; done: Record<string, boolean> };
@@ -120,13 +120,13 @@ export function HabitsSection({ habits, today, compact = false }: { habits: Habi
               </div>
               <div style={{ display: "grid", gridTemplateColumns: `repeat(${WEEKS}, minmax(0,1fr))`, gap: 4 }}>
                 {scores.map(({ w, s }) => (
-                  <button key={w} type="button" aria-label={`Week of ${fmtShort(w)}: ${s ? s.tone.label : "No data"}`} onClick={() => setPicked((p) => ({ ...p, [h.id]: w }))}
+                  <button key={w} type="button" aria-label={`Week of ${fmtDate(w)}: ${s ? s.tone.label : "No data"}`} onClick={() => setPicked((p) => ({ ...p, [h.id]: w }))}
                     style={{ height: 48, padding: 0, border: 0, background: "transparent", display: "flex", alignItems: "flex-end", cursor: "pointer" }}>
                     <span style={{ display: "block", width: "100%", borderRadius: 4, height: s ? Math.max(10, Math.round(s.ratio * 48)) : 4, background: s ? s.tone.fg : "var(--line-strong)" }} />
                   </button>
                 ))}
               </div>
-              <span className="cap">Week of {fmtShort(shown.w)}: {shown.s ? `${shown.s.yes} of ${shown.s.of} days${h.kind === "cut" ? " yes" : ""}` : "nothing logged"}</span>
+              <span className="cap">Week of {fmtDate(shown.w)}: {shown.s ? `${shown.s.yes} of ${shown.s.of} days${h.kind === "cut" ? " yes" : ""}` : "nothing logged"}</span>
             </div>
           );
         };

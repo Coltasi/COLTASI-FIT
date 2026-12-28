@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { IconCoach } from "@/components/icons";
 import type { Plate } from "@/lib/plate";
+import { fmtDate } from "@/lib/dates";
 
-const mmdd = (d: string) => `${d.slice(5, 7)}-${d.slice(8, 10)}`;
 
 /** Nutrition: the Coach's read on the last 14 days of food, easy swaps, best protein, and entries that look wrong. */
 export function PlateCard({ plate }: { plate: Plate }) {
@@ -59,7 +59,7 @@ export function PlateCard({ plate }: { plate: Plate }) {
         <div key={c.id} style={{ background: "var(--tint-ember)", border: "1.5px solid var(--ember)", borderRadius: 16, padding: "14px 16px", display: "flex", flexDirection: "column", gap: 10 }}>
           <p style={{ fontSize: 17, fontWeight: 800, color: "var(--rust)", margin: 0 }}>Check this entry</p>
           <p style={{ fontSize: 16, lineHeight: 1.45, color: "var(--navy)", margin: 0 }}>
-            {c.name} on {mmdd(c.day)} says {c.kcal} kcal, but its fat, carbs and protein add up to {c.adds}. One of the numbers is wrong.
+            {c.name} on {fmtDate(c.day)} says {c.kcal} kcal, but its fat, carbs and protein add up to {c.adds}. One of the numbers is wrong.
           </p>
           <Link prefetch={false} href={`/food?day=${c.day}&edit=1&item=${c.id}`} className="btn" style={{ alignSelf: "flex-start", height: 44, padding: "0 18px", fontSize: 16, boxShadow: "none" }}>Fix entry</Link>
         </div>

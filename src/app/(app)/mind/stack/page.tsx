@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { BackHeader } from "@/components/ui";
 import { getContext } from "@/lib/data";
-import { fmtShort } from "@/lib/dates";
+import { fmtDate } from "@/lib/dates";
 import { TIMING_LABEL, doseText, type StackItem } from "@/lib/mind";
 import { StopButton } from "./stop-button";
 import { StackBadge } from "@/components/stack-badge";
 
 function Row({ i }: { i: StackItem }) {
-  const bits = [doseText(i), i.timing ? TIMING_LABEL[i.timing]?.toLowerCase() : null, i.stopped_on ? `stopped ${fmtShort(i.stopped_on)}` : `since ${fmtShort(i.started_on)}`].filter(Boolean);
+  const bits = [doseText(i), i.timing ? TIMING_LABEL[i.timing]?.toLowerCase() : null, i.stopped_on ? `stopped ${fmtDate(i.stopped_on)}` : `since ${fmtDate(i.started_on)}`].filter(Boolean);
   return (
     <div className="row" style={{ padding: "14px 16px", opacity: i.stopped_on ? 0.6 : 1 }}>
       <StackBadge name={i.name} kind={i.kind} />

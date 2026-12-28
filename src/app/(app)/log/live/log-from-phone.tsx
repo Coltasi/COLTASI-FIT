@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { IconBack, IconMoon, IconScale, IconShoe, IconSun } from "@/components/icons";
 import { StackBadge } from "@/components/stack-badge";
-import { addDays, fmtDay, fmtShort } from "@/lib/dates";
+import { addDays, fmtDay, fmtDate } from "@/lib/dates";
 import { TIMING_LABEL, doseText, eveningWeek, needsSupport, type StackItem } from "@/lib/mind";
 import { isWeighDay } from "@/lib/weigh";
 import { w } from "@/lib/units";
@@ -126,7 +126,7 @@ export function LogFromPhone() {
         <StackBadge name={i.name} kind={i.kind} />
         <div style={{ flex: 1, minWidth: 0 }}>
           <p style={{ fontSize: 17, fontWeight: 700 }}>{i.name}</p>
-          <p className="cap">{[doseText(i), i.timing ? TIMING_LABEL[i.timing]?.toLowerCase() : null, i.stopped_on ? `stopped ${fmtShort(i.stopped_on)}` : `since ${fmtShort(i.started_on)}`].filter(Boolean).join(" · ")}</p>
+          <p className="cap">{[doseText(i), i.timing ? TIMING_LABEL[i.timing]?.toLowerCase() : null, i.stopped_on ? `stopped ${fmtDate(i.stopped_on)}` : `since ${fmtDate(i.started_on)}`].filter(Boolean).join(" · ")}</p>
         </div>
         {i.stopped_on
           ? <StopButton itemId={i.id} restart className="pill" onDone={() => {}}>Restart</StopButton>
@@ -179,7 +179,7 @@ export function LogFromPhone() {
       <main className="screen">
         {header("Weigh-in", home, "Back")}
         <WeighInForm units={kit.units} placeholder={latest ? w(latest.kg, kit.units) : kit.units === "imperial" ? "lb" : "kg"} due={due} label={due ? "Due today" : "Today"} />
-        {latest ? <p className="cap">Last: {w(latest.kg, kit.units)} on {fmtShort(latest.day)}.</p> : null}
+        {latest ? <p className="cap">Last: {w(latest.kg, kit.units)} on {fmtDate(latest.day)}.</p> : null}
       </main>
     );
   }

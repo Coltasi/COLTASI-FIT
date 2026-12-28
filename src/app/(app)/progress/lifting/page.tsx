@@ -3,7 +3,7 @@ import Link from "next/link";
 import { BackHeader, Section } from "@/components/ui";
 import { getContext, getProgram } from "@/lib/data";
 import { getLiftHistory, type ExHistory } from "@/lib/lifts";
-import { fmtShort } from "@/lib/dates";
+import { fmtDate } from "@/lib/dates";
 import { unit, w } from "@/lib/units";
 import { Sparkline } from "../parts";
 
@@ -47,7 +47,7 @@ export default async function LiftingPage({ searchParams }: PageProps<"/progress
 
       {filter === "All" && latestPr ? (
         <Link prefetch={false} href={`/progress/exercise/${latestPr.id}`} className="feature" style={{ color: "var(--on-navy)" }}>
-          <p className="eyebrow">Latest recorded best · {fmtShort(latestPr.bestDate)}</p>
+          <p className="eyebrow">Latest recorded best · {fmtDate(latestPr.bestDate)}</p>
           <p className="feature-title">{latestPr.name} · {w(latestPr.best, units)} {unit(units)}{isAssisted(latestPr.name) ? " help" : ""}</p>
           {prFirst != null && prFirst !== latestPr.best ? <p style={{ fontSize: 16, color: "var(--on-navy-muted)" }}>First logged at {w(prFirst, units)} {unit(units)}</p> : null}
           {prs.length > 1 ? (
@@ -78,8 +78,8 @@ export default async function LiftingPage({ searchParams }: PageProps<"/progress
               const lastS = h.sessions.at(-1);
               const latestTop = lastS?.top ?? null;
               const sub = best != null
-                ? `Latest ${latestTop != null ? `${w(latestTop, units)} ${unit(units)}` : "–"}${lastS ? ` · ${fmtShort(lastS.date)}` : ""}`
-                : `Bodyweight · ${h.sessions.length} ${h.sessions.length === 1 ? "session" : "sessions"}${lastS ? ` · ${fmtShort(lastS.date)}` : ""}`;
+                ? `Latest ${latestTop != null ? `${w(latestTop, units)} ${unit(units)}` : "–"}${lastS ? ` · ${fmtDate(lastS.date)}` : ""}`
+                : `Bodyweight · ${h.sessions.length} ${h.sessions.length === 1 ? "session" : "sessions"}${lastS ? ` · ${fmtDate(lastS.date)}` : ""}`;
               return (
                 <Link prefetch={false} key={h.exercise_id} href={`/progress/exercise/${h.exercise_id}`} className="li">
                   <div style={{ flexGrow: 1, minWidth: 0 }}>
