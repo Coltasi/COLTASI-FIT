@@ -3,6 +3,7 @@ import { getContext, getProgram, getWeekState } from "@/lib/data";
 import { fmtDow, fmtDate } from "@/lib/dates";
 import { startCustom } from "../actions";
 import { PickLink } from "../pick-link";
+import { bellsLabel, DEFAULT_TRAVEL_BELLS } from "@/lib/bells";
 import { pickValue } from "@/lib/train-pick";
 import { CustomButton } from "./custom-button";
 import { PhoneStartForm } from "@/components/phone-start";
@@ -50,7 +51,7 @@ export default async function ChoosePage() {
       <div className="card clip">
         <div style={{ padding: "14px 16px 10px" }}>
           <p className="ln" style={{ fontSize: 17 }}>Holiday</p>
-          <p className="cap">Short workouts for your 8 kg and 12 kg bells</p>
+          <p className="cap">Short workouts for your bells: {bellsLabel((week.brk ?? week.soon)?.kettlebells_kg ?? DEFAULT_TRAVEL_BELLS)}</p>
         </div>
         {program.filter((d) => d.program === "holiday").map((d) => <Row key={d.id} d={d} />)}
       </div>

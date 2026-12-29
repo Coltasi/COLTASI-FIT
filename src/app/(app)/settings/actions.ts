@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { currentUser } from "@/lib/supabase/user";
+import { parseBells } from "@/lib/bells";
 import { toKg } from "@/lib/units";
 
 async function ctx() {
@@ -32,7 +33,7 @@ const n = (v: FormDataEntryValue | null) => {
 
 export async function saveProfile(_prev: { error: string | null }, fd: FormData) {
   const { supabase, user } = await ctx();
-  const kbs = String(fd.get("kettlebells_kg") ?? "").split(/[,\s]+/).map(Number).filter((x) => x > 0).sort((a, b) => a - b);
+  const kbs = parseBells(String(fd.get("kettlebells_kg") ?? ""));
   const phase = String(fd.get("phase") ?? "cut");
   const sex = String(fd.get("sex") ?? "");
   const rate = n(fd.get("target_rate_kg_week"));

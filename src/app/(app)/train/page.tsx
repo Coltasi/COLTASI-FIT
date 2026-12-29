@@ -5,7 +5,7 @@ import { PageHeader, Section } from "@/components/ui";
 import { MuscleMap } from "@/components/muscle-map";
 import { finisherLifts } from "@/lib/muscle-map";
 import { DEFAULT_AB_MOVES } from "@/lib/finisher";
-import { liftChange } from "@/components/coach-plan";
+import { liftTag } from "@/components/coach-plan";
 import type { LiftSignal } from "@/lib/coach-signals";
 import { getContext, getFinishers, getLastTimes, getProgram, getWeekState } from "@/lib/data";
 import { addDays, daysBetween, fmtDow, fmtDate, weekStartOf as week0 } from "@/lib/dates";
@@ -66,6 +66,8 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
     const k = l.name.toLowerCase();
     if (!calls.has(k)) calls.set(k, l);
   }
+  // A kettlebell or holiday workout around a break is done with the bells you have with you.
+  const bells = day && day.program !== "split" ? brk?.kettlebells_kg ?? null : null;
   const totalSets = day ? day.exercises.reduce((s, e) => s + e.target_sets, 0) : 0;
   const suggested = !!day && day.id === nextDay?.id;
   // Skip is offered for the next workout, Split or holiday, before anything is started or done today.
@@ -149,16 +151,15 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
           canSkip={canSkip}
           backTo={!suggested && nextDay ? nextDay.name : null}
           lifts={day.exercises.map((e) => {
-            const call = calls.get(e.name.toLowerCase());
-            const c = call ? liftChange(call, units) : null;
+            const lastKg = last.get(e.exercise_id)?.top ?? null;
             return {
               key: `${e.position}:${e.exercise_id}`,
               position: e.position,
               name: e.name,
               plan: `${e.target_sets} × ${e.rep_range}${e.sub_for && e.sub_for.name !== e.name ? ` · in for ${e.sub_for.name}` : e.added ? " · added last time" : ""}`,
-              lastKg: last.get(e.exercise_id)?.top ?? null,
+              lastKg,
               hasLast: last.has(e.exercise_id),
-              coach: c ? { tone: c.tone, text: c.short } : null,
+              coach: liftTag(calls.get(e.name.toLowerCase()) ?? null, lastKg, bells, units),
             };
           })}
           disabled={!!week.inProgress}

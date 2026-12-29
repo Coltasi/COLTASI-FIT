@@ -6,13 +6,12 @@
 import type { Supa, ProgramDay } from "./data";
 import { addDays } from "./dates";
 
-export type Break = { id: string; name: string | null; start_date: string; end_date: string; workouts_per_week: number };
+export type Break = { id: string; name: string | null; start_date: string; end_date: string; workouts_per_week: number; /** The bells you have with you. */ kettlebells_kg: number[] };
 
-/** The bells travel workouts are written for. The Coach never suggests heavier while you're away. */
-export const TRAVEL_BELLS = [8, 12];
+const COLUMNS = "id, name, start_date, end_date, workouts_per_week, kettlebells_kg";
 
 export async function getBreaks(supabase: Supa): Promise<Break[]> {
-  const { data } = await supabase.from("breaks").select("id, name, start_date, end_date, workouts_per_week").order("start_date");
+  const { data } = await supabase.from("breaks").select(COLUMNS).order("start_date");
   return (data ?? []) as Break[];
 }
 
@@ -21,7 +20,7 @@ export function activeBreak(breaks: Break[], today: string): Break | null {
 }
 
 export async function getActiveBreak(supabase: Supa, today: string): Promise<Break | null> {
-  const { data } = await supabase.from("breaks").select("id, name, start_date, end_date, workouts_per_week")
+  const { data } = await supabase.from("breaks").select(COLUMNS)
     .lte("start_date", today).gte("end_date", today).order("start_date").limit(1);
   return ((data ?? [])[0] as Break | undefined) ?? null;
 }

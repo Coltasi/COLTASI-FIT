@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import Link from "next/link";
 import { saveBreak } from "./actions";
+import { DEFAULT_TRAVEL_BELLS } from "@/lib/bells";
 import type { Break } from "@/lib/breaks";
 
 export function BreakForm({ editing }: { editing: Break | null }) {
@@ -41,6 +42,11 @@ export function BreakForm({ editing }: { editing: Break | null }) {
           <button type="button" aria-label="More workouts" onClick={() => step(1)} disabled={perWeek >= 7}
             style={{ width: 56, height: 48, borderRadius: 10, border: 0, background: "var(--surface)", fontSize: 24, fontWeight: 700, color: "var(--rust)", cursor: "pointer", opacity: perWeek >= 7 ? 0.4 : 1 }}>+</button>
         </div>
+      </div>
+
+      <div>
+        <label className="flab" htmlFor="brk-kb">Kettlebells with you (kg)</label>
+        <input id="brk-kb" name="kettlebells_kg" className="fld" required placeholder="e.g. 8, 12" defaultValue={(editing?.kettlebells_kg ?? DEFAULT_TRAVEL_BELLS).join(", ")} />
       </div>
 
       {state.error ? <p style={{ color: "var(--crimson)", fontSize: 16, fontWeight: 600 }}>{state.error}</p> : null}

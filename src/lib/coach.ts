@@ -13,7 +13,7 @@ import { FEEL_LABEL, PAIN_AREAS, PAIN_LABEL, type Feel, type PainArea } from "@/
 import { praise } from "@/lib/praise";
 import { kg, liftSignal, sleepSignal, splitDue, type DayDue, type LiftSignal, type Night, type Perf, type SleepSignal } from "@/lib/coach-signals";
 import type { FoodRow, HistoryRow, Num, NightRow, WeighRow } from "@/lib/rows";
-import { getActiveBreak, TRAVEL_BELLS } from "@/lib/breaks";
+import { getActiveBreak } from "@/lib/breaks";
 import { avgFive, mindSignal, type MindSignal } from "@/lib/mind";
 
 export const COACH_MODEL = "claude-haiku-4-5-20251001";
@@ -176,9 +176,10 @@ export async function gatherSignals(supabase: Supa, kind: ReadKind, sourceId?: s
     .filter((r) => isSkipReason(r.reason))
     .map((r) => ({ date: r.day, day: r.day_name, reason: r.reason as DayOff["reason"], note: r.note }));
 
-  // On a break you only have the travel bells, so the Coach never suggests going heavier than 12 kg.
   const onBreak = await getActiveBreak(supabase, today);
-  const kettlebells = onBreak ? TRAVEL_BELLS : ((prof?.kettlebells_kg as number[] | null) ?? [8, 12, 16, 20, 24, 30]).map(Number);
+  let kettlebells = ((prof?.kettlebells_kg as number[] | null) ?? [8, 12, 16, 20, 24, 30]).map(Number);
+  /** A kettlebell workout on a break: every weighted lift in it uses the bells you have with you. */
+  let away = false;
 
   // History grouped by exercise (synonyms like "KB Swing" / "Kettlebell Swing" are one lift), oldest first.
   const { keyById } = groupExercises((exRows ?? []) as ExerciseRow[]);
@@ -213,10 +214,11 @@ export async function gatherSignals(supabase: Supa, kind: ReadKind, sourceId?: s
   if (kind === "session" && sourceId) {
     const { data: s } = await supabase
       .from("sessions")
-      .select("title, session_date, feel, pain_areas, notes, extra_note, session_exercises(exercise_id, position, rep_range, skipped_reason, skill, exercises(name))")
+      .select("kind, title, session_date, feel, pain_areas, notes, extra_note, session_exercises(exercise_id, position, rep_range, skipped_reason, skill, exercises(name))")
       .eq("id", sourceId)
       .single();
     sessionTitle = s?.title ?? null;
+    if (onBreak && s?.kind === "kettlebell") { away = true; kettlebells = onBreak.kettlebells_kg; }
     if (s?.session_date) drinks = await drinkSignal(supabase, s.session_date as string);
     const pains = ((s?.pain_areas ?? []) as string[]);
     // What they told the Coach mid-workout (from "Want more?") rides along with the finish notes.
@@ -274,8 +276,9 @@ export async function gatherSignals(supabase: Supa, kind: ReadKind, sourceId?: s
     };
   }
 
+  const modalityOf = (id: string) => { const m = modality.get(id) ?? null; return away && m !== "bodyweight" ? "kettlebell" : m; };
   const lifts = plan
-    .map((p) => liftSignal({ name: p.name, modality: modality.get(p.exercise_id) ?? null, repRange: p.rep_range, history: perfs.get(keyOf(p.exercise_id)) ?? [] }, kettlebells, ease, easeWhy))
+    .map((p) => liftSignal({ name: p.name, modality: modalityOf(p.exercise_id), repRange: p.rep_range, history: perfs.get(keyOf(p.exercise_id)) ?? [] }, kettlebells, ease, easeWhy))
     .filter((x): x is LiftSignal => x != null);
 
   // Fuel: every read looks at the last 7 full days of food, so the Coach can flag low protein or eating far under target.

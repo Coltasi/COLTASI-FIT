@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { BackHeader } from "@/components/ui";
 import { getContext } from "@/lib/data";
+import { bellsLabel } from "@/lib/bells";
 import { breakLabel, getBreaks } from "@/lib/breaks";
 import { fmtDate } from "@/lib/dates";
 import { BreakForm } from "./break-form";
@@ -18,7 +19,7 @@ export default async function BreaksPage({ searchParams }: PageProps<"/settings/
     <main className="screen" style={{ gap: 20 }}>
       <BackHeader href="/settings" label="Settings" title="Breaks" />
       <p style={{ fontSize: 16, color: "var(--muted)", lineHeight: 1.45 }}>
-        Away from the gym? Set the dates and how many workouts you want. The app switches to kettlebell workouts for your 8 kg and 12 kg bells, with your calorie target unchanged.
+        Away from the gym? Set the dates, how many workouts you want and the kettlebells you have with you. The app switches to kettlebell workouts, with your calorie target unchanged.
       </p>
 
       {shown.map((b) => {
@@ -32,6 +33,7 @@ export default async function BreaksPage({ searchParams }: PageProps<"/settings/
             <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 12 }}>
               <div className="stat"><span>Dates</span><p style={{ fontSize: 17, fontWeight: 700 }}>{fmtDate(b.start_date)} to {fmtDate(b.end_date)}</p></div>
               <div className="stat"><span>Target</span><p style={{ fontSize: 17, fontWeight: 700 }}>{b.workouts_per_week} {b.workouts_per_week === 1 ? "workout" : "workouts"} / week</p></div>
+              <div className="stat"><span>Kettlebells</span><p style={{ fontSize: 17, fontWeight: 700 }}>{bellsLabel(b.kettlebells_kg)}</p></div>
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 10 }}>
               <Link prefetch={false} href={`/settings/breaks?edit=${b.id}`} className="ghost">Edit</Link>

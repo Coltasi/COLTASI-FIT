@@ -5,7 +5,7 @@ import type { ProgramDay } from "@/lib/data";
 const day = (id: string, program: string, day_order: number) => ({ id, name: id, program, day_order, exercises: [] }) as unknown as ProgramDay;
 const A = day("A", "holiday", 1), B = day("B", "holiday", 2);
 const rotation = ["Pull", "Legs", "Upper", "Lower", "Push"].map((n, i) => day(n, "split", i + 1));
-const brk: Break = { id: "x", name: null, start_date: "2026-12-28", end_date: "2027-01-06", workouts_per_week: 3 };
+const brk: Break = { id: "x", name: null, start_date: "2026-12-28", end_date: "2027-01-06", workouts_per_week: 3, kettlebells_kg: [20] };
 
 const plan = (today: string, o: { done?: number; breakDone?: number; doneToday?: boolean; next?: ProgramDay } = {}) =>
   weekAroundBreak(brk, {

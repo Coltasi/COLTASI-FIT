@@ -1,4 +1,5 @@
 /** The signals stored with a Coach read, and the next-time change they imply for a lift. */
+import { nearestBell } from "@/lib/bells";
 import { isAssisted } from "@/lib/load";
 import { w, unit, type Units } from "@/lib/units";
 import type { LiftSignal, SleepSignal, DayDue } from "@/lib/coach-signals";
@@ -25,4 +26,18 @@ export function liftChange(l: Pick<LiftSignal, "name" | "call" | "bodyweight" | 
   if (l.call === "up") return { tone: "up" as const, text: noKg ? "+2 reps" : `${w(l.top, units)} → ${w(l.nextKg, units)} ${u}`, short: noKg ? "↑ +2 reps" : `↑ ${w(l.nextKg, units)} ${u}` };
   if (l.call === "back_off") return { tone: "down" as const, text: noKg ? "Drop a set" : `${w(l.top, units)} → ${w(l.nextKg, units)} ${u}`, short: noKg ? "↓ Drop a set" : `↓ ${w(l.nextKg, units)} ${u}` };
   return null;
+}
+
+/**
+ * The Coach's tag for a lift in the workout you're about to do, and the weight it fills in.
+ * With `bells` (a kettlebell workout on a break) it only ever points at a bell you have with you.
+ */
+export function liftTag(call: LiftSignal | null, lastKg: number | null, bells: number[] | null, units: Units) {
+  const change = call ? liftChange(call, units) : null;
+  const tag = call && change ? { tone: change.tone, text: change.short, kg: call.bodyweight ? null : call.nextKg } : null;
+  const wanted = tag?.kg || lastKg;
+  if (!bells || !wanted) return tag;
+  const kg = nearestBell(wanted, bells);
+  if (kg === lastKg) return null;
+  return kg === tag?.kg ? tag : { tone: kg > (lastKg ?? 0) ? "up" as const : "down" as const, text: `Use ${w(kg, units)} ${unit(units)}`, kg };
 }

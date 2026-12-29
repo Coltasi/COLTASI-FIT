@@ -1,9 +1,10 @@
 import { getCandidates, getDoneSetsByLift, getExerciseRows, getLastTimes, type Profile, type Supa } from "@/lib/data";
 import { GROUPS, balance, extrasFor, pickNudge, type Group } from "@/lib/muscles";
+import { getActiveBreak } from "@/lib/breaks";
 import { addDays } from "@/lib/dates";
 import { AB_POOL, abFamily, type AbPick } from "@/lib/finisher";
 import { sleepSignal, type LiftSignal, type Night } from "@/lib/coach-signals";
-import { liftChange } from "@/components/coach-plan";
+import { liftTag } from "@/components/coach-plan";
 import { getOwed, owedFor, type Owed } from "@/lib/owed";
 import { isSetEffort } from "@/lib/set-effort";
 import type { Units } from "@/lib/units";
@@ -25,7 +26,7 @@ export type LiveSessionRow = {
 
 /** Everything the workout screen needs that doesn't depend on which session it is. Fetched once, shared by every day in the start kit. */
 export async function loadLiveShared(supabase: Supa, today: string, excludeSessionId?: string) {
-  const [allEx, candidates, { data: reads }, { data: nights }, owedAll, doneByLift, { data: finRows }, { data: finLib }] = await Promise.all([
+  const [allEx, candidates, { data: reads }, { data: nights }, owedAll, doneByLift, { data: finRows }, { data: finLib }, brk] = await Promise.all([
     getExerciseRows(supabase),
     getCandidates(supabase, excludeSessionId),
     supabase.from("coach_reads").select("signals").not("signals", "is", null).order("created_at", { ascending: false }).limit(15),
@@ -34,8 +35,9 @@ export async function loadLiveShared(supabase: Supa, today: string, excludeSessi
     getDoneSetsByLift(supabase),
     supabase.from("sessions").select("session_date, finisher_moves").eq("status", "done").gte("session_date", addDays(today, -30)).not("finisher_moves", "is", null).order("session_date", { ascending: false }),
     supabase.from("finishers").select("moves").eq("is_default", true).limit(1),
+    getActiveBreak(supabase, today),
   ]);
-  return { allEx: (allEx ?? []) as { id: string; name: string }[], candidates, reads, nights, owedAll, doneByLift, finRows, finLib, excludeSessionId };
+  return { allEx: (allEx ?? []) as { id: string; name: string }[], candidates, reads, nights, owedAll, doneByLift, finRows, finLib, brk, excludeSessionId };
 }
 export type LiveShared = Awaited<ReturnType<typeof loadLiveShared>>;
 
@@ -55,11 +57,10 @@ export async function buildLiveProps(supabase: Supa, ctx: { today: string; units
     if (!calls.has(k)) calls.set(k, l);
   }
   const easeOff = sleepSignal(((sh.nights ?? []) as NightRow[]).map((n) => ({ ...n, hours: Number(n.hours), flags: n.flags ?? [] })) as Night[], today).call === "ease";
-  const coachFor = (name: string) => {
-    const l = calls.get(name.toLowerCase());
-    if (!l || (easeOff && l.call === "up")) return null;
-    const c = liftChange(l, units);
-    return c ? { tone: c.tone, text: c.short, kg: l.bodyweight ? null : l.nextKg } : null;
+  const bells = s.kind === "kettlebell" ? sh.brk?.kettlebells_kg ?? null : null;
+  const coachFor = (name: string, lastKg: number | null) => {
+    const l = calls.get(name.toLowerCase()) ?? null;
+    return liftTag(easeOff && l?.call === "up" ? null : l, lastKg, bells, units);
   };
 
   const exercises: SEx[] = ses.map((x) => ({
@@ -72,7 +73,7 @@ export async function buildLiveProps(supabase: Supa, ctx: { today: string; units
     skill: !!x.skill,
     added: !!x.added || !!x.one_off,
     last: last.get(x.exercise_id) ?? null,
-    coach: coachFor(x.exercises?.name ?? ""),
+    coach: coachFor(x.exercises?.name ?? "", last.get(x.exercise_id)?.top ?? null),
     sets: [...(x.session_sets ?? [])]
       .sort((a, b) => a.set_no - b.set_no)
       .map((z) => ({ id: z.id, set_no: z.set_no, weight_kg: z.weight_kg == null ? null : Number(z.weight_kg), reps: z.reps, done: z.done, effort: isSetEffort(z.effort) ? z.effort : null })),

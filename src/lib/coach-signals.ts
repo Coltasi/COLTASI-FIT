@@ -142,6 +142,7 @@ export function liftSignal(l: LiftInput, kettlebells: number[], easeOff: boolean
       // Never tell someone who just went heavier to back off: a heavier top set with fewer reps is progress in the making.
       call = "back_off";
       nextKg = bodyweight ? null : stepDown(last.top as number, l.modality, kettlebells, assisted);
+      if (nextKg != null && nextKg === last.top) { call = "hold"; nextKg = null; stalledFor = 0; } // already on the lightest kettlebell
     } else stalledFor = 0;
   }
 
