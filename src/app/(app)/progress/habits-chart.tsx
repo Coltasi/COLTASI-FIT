@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import { barTouchStyle, useBarTouch } from "@/components/bar-touch";
 import { stepTotalLine } from "@/lib/step-total";
 import { addDays, daysBetween, fmtDay, fmtDate } from "@/lib/dates";
 
@@ -77,6 +78,7 @@ export function HabitsChart({ data, stages = [], lastDay, kcalTarget, proteinTar
       bars.push({ key: s, v: mean(wk.map((d) => d.value)), ok: oks.length ? oks.filter(Boolean).length >= oks.length / 2 : null });
     }
   }
+  const touch = useBarTouch(bars.map((b) => b.key), sel, setSel);
   const line = tab === "sleep" ? SLEEP_H : tab === "steps" ? STEPS : kcalTarget;
   const top = Math.max(line ?? 0, ...rows.map((d) => d.value), tab === "sleep" ? 9 : 0) * 1.08 || 1;
 
@@ -145,11 +147,11 @@ export function HabitsChart({ data, stages = [], lastDay, kcalTarget, proteinTar
         <div style={{ position: "relative", height: tab === "sleep" ? 140 : 96 }} role="group"
           aria-label={`${TABS.find((t) => t.k === tab)!.l} ${weekly ? "per week on average" : "per day"} since ${fmtDate(from)}. Dashed line is ${lineText}. ${tab === "steps" ? "Blue hit it, orange didn't." : "Green hit it, red didn't."}`}>
           {ticks.map((t) => <div key={t} style={{ position: "absolute", left: 0, right: 0, bottom: `${(t / top) * 100}%`, borderTop: t === line ? "1.5px dashed var(--mist)" : "1px solid var(--line-soft)" }} />)}
-          <div style={{ display: "grid", gridTemplateColumns: `repeat(${bars.length}, minmax(0,1fr))`, gap: bars.length > 20 ? 3 : 6, alignItems: "end", height: "100%" }}>
+          <div {...touch.area} style={{ display: "grid", gridTemplateColumns: `repeat(${bars.length}, minmax(0,1fr))`, alignItems: "end", height: "100%", ...barTouchStyle }}>
             {bars.map((b) => (
-              <button key={b.key} type="button" onClick={() => setSel(sel === b.key ? null : b.key)} aria-pressed={sel === b.key}
+              <button key={b.key} type="button" onClick={touch.onKey(b.key)} aria-pressed={sel === b.key}
                 aria-label={`${weekly ? `Week of ${fmtDate(b.key)}` : fmtDay(b.key)}: ${b.v == null ? "nothing logged" : fmt(b.v)}`}
-                style={{ height: "100%", padding: 0, border: 0, background: "none", cursor: "pointer", display: "flex", alignItems: "flex-end", minWidth: 0 }}>
+                style={{ height: "100%", padding: bars.length > 20 ? "0 1.5px" : "0 3px", border: 0, background: "none", cursor: "pointer", display: "flex", alignItems: "flex-end", minWidth: 0 }}>
                 <span style={{ display: "block", width: "100%", height: b.v ? `${Math.max(4, (b.v / top) * 100)}%` : 3, borderRadius: 3,
                   opacity: sel && sel !== b.key ? 0.35 : 1, outline: sel === b.key ? "2px solid var(--navy)" : "none", outlineOffset: 2,
                   background: b.v == null ? "var(--line-soft)" : b.ok == null ? "var(--kingfisher)" : b.ok ? tone.good : tone.bad }} />

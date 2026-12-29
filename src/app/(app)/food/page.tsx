@@ -214,10 +214,6 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
 
       <CaloriesCard kcal={kcal} protein={protein} carbs={carbs} fat={fat} targets={{ kcal: tK, protein: tP, carbs: profile.carbs_g ?? null, fat: profile.fat_g ?? null }} coachLine={coachLine} />
 
-      {day === today ? <MealIdea /> : null}
-
-      {foodLog}
-
       <Link prefetch={false} href={q({ view: "week" })} className="card" aria-label="Food trends"
         style={{ display: "flex", alignItems: "center", gap: 12, padding: "14px 16px", color: "var(--navy)", textDecoration: "none",
           boxShadow: check ? `inset 5px 0 0 ${check.ok ? "var(--jade)" : "var(--crimson)"}` : undefined }}>
@@ -229,6 +225,10 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
         </span>
         <IconChevron className="chev" />
       </Link>
+
+      {day === today ? <MealIdea /> : null}
+
+      {foodLog}
 
       {day === today ? <PlateCard plate={plate} /> : null}
       </>

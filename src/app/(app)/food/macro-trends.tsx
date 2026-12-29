@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef, useState, type PointerEvent } from "react";
+import { useState } from "react";
+import { barTouchStyle, useBarTouch } from "@/components/bar-touch";
 import { IconChevron } from "@/components/icons";
 import { fmtDate, fmtTick } from "@/lib/dates";
 import { mean, onTarget, trendBars, type MacroDay, type MacroKey, type Step, type TrendBar, type TrendKey } from "@/lib/food-trends";
@@ -35,31 +36,7 @@ export function MacroTrends({ days, from, to, step, targets }: {
   const name = macro ? MACROS.find((m) => m.k === macro)!.l : "Calories";
   const top = Math.max(target ?? 0, ...bars.map((b) => b[k] ?? 0)) * 1.06 || 1;
 
-  // Fingers are wider than a day's bar: the whole chart is one touch area. A tap picks the day under it (again to clear),
-  // a sideways slide runs through the days, and an up-down swipe still scrolls the page (the browser cancels the pointer).
-  const press = useRef<{ x: number; slid: boolean } | null>(null);
-  const keyAt = (e: PointerEvent<HTMLElement>) => {
-    const box = e.currentTarget.getBoundingClientRect();
-    const i = Math.floor(((e.clientX - box.left) / box.width) * bars.length);
-    return bars[Math.min(bars.length - 1, Math.max(0, i))].key;
-  };
-  const touch = {
-    onPointerDown: (e: PointerEvent<HTMLElement>) => { if (e.isPrimary && e.button === 0) press.current = { x: e.clientX, slid: false }; },
-    onPointerMove: (e: PointerEvent<HTMLElement>) => {
-      const p = press.current;
-      if (!p || !e.isPrimary || (!p.slid && Math.abs(e.clientX - p.x) < 8)) return;
-      if (!p.slid) { p.slid = true; e.currentTarget.setPointerCapture(e.pointerId); }
-      setSel(keyAt(e));
-    },
-    onPointerUp: (e: PointerEvent<HTMLElement>) => {
-      const p = press.current;
-      if (!p || !e.isPrimary) return;
-      press.current = null;
-      const key = keyAt(e);
-      setSel(!p.slid && picked?.key === key ? null : key);
-    },
-    onPointerCancel: () => { press.current = null; },
-  };
+  const touch = useBarTouch(bars.map((b) => b.key), picked?.key ?? null, setSel);
 
   const scored = inRange.map((d) => onTarget(k, d[k], target)).filter((x): x is boolean => x != null);
   const hits = scored.filter(Boolean).length;
@@ -88,12 +65,12 @@ export function MacroTrends({ days, from, to, step, targets }: {
       {inRange.length ? (
         <div>
           <div style={{ position: "relative", height: H }} role="group" aria-label={`${name} per ${step}${target ? `. Dashed line is your target of ${n0(target)} ${unit}` : ""}`}>
-            <div {...touch} style={{ display: "grid", gridTemplateColumns: `repeat(${bars.length}, minmax(0,1fr))`, height: "100%", marginRight: 56, touchAction: "pan-y", userSelect: "none", WebkitUserSelect: "none" }}>
+            <div {...touch.area} style={{ display: "grid", gridTemplateColumns: `repeat(${bars.length}, minmax(0,1fr))`, height: "100%", marginRight: 56, ...barTouchStyle }}>
               {bars.map((b) => {
                 const v = b[k];
                 const missed = macro != null && onTarget(k, v, target) === false;
                 return (
-                  <button key={b.key} type="button" aria-pressed={picked?.key === b.key} onClick={(e) => { if (e.detail === 0) setSel(picked?.key === b.key ? null : b.key); /* keyboard only: touch and mouse are handled above */ }}
+                  <button key={b.key} type="button" aria-pressed={picked?.key === b.key} onClick={touch.onKey(b.key)}
                     aria-label={`${barName(b)}: ${v == null ? "no full day logged" : `${n0(v)} ${unit}`}`}
                     style={{ height: "100%", minWidth: 0, padding: bars.length > 20 ? "0 1.5px" : "0 4px", border: 0, background: "none", cursor: "pointer", display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
                     <span style={{ display: "flex", flexDirection: "column", width: "100%", maxWidth: 36, height: v == null ? 3 : `${(v / top) * 100}%`, minHeight: 3, borderRadius: "4px 4px 0 0", overflow: "hidden",
