@@ -115,7 +115,7 @@ export type SleepValues = { night: string; hours: number; wake_feeling: string |
 export type StackValues = { id: string; name: string; kind: "medication" | "supplement"; dose: number | null; unit: string | null; timing: string | null };
 
 export type MeOp =
-  /** `sleep` only when the Sleep section was opened; `wake` is how you woke up, saved onto Garmin's night. */
+  /** `sleep` is always null now (older app versions could queue hours); `wake` is how you woke up, saved onto Garmin's night. */
   | { a: "morning"; day: string; mind: MindValues & { sick: boolean; pain_areas: string[]; body_note: string | null }; sleep: SleepValues | null; wake: { night: string; wake_feeling: string | null } | null }
   /** A wake-up answer held on the phone until Garmin's night appeared. */
   | { a: "wake"; night: string; wake_feeling: string }

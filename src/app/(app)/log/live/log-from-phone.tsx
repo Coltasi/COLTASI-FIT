@@ -93,8 +93,8 @@ export function LogFromPhone() {
     return (
       <main className="screen" style={{ gap: 16 }}>
         {header("Morning check-in", home, "Back", fmtDay(today))}
-        <MorningForm key={today} offline night={night} today={today}
-          sleep={lastNight ? { hours: lastNight.hours, wake_feeling: lastNight.wake_feeling, flags: lastNight.flags, source: lastNight.source } : null}
+        <MorningForm key={today} night={night} today={today}
+          sleep={lastNight ? { wake_feeling: lastNight.wake_feeling } : null}
           mind={todays} last={todays ?? kit.checkins.at(-1) ?? null} stack={ticks(kit, today)} onDone={checked} dock="dock" />
       </main>
     );

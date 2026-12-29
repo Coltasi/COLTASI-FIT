@@ -3,7 +3,7 @@ import { after } from "next/server";
 import type { createClient } from "@/lib/supabase/server";
 import { addDays, todayIn } from "@/lib/dates";
 import { BadOp } from "@/lib/train-ops";
-import { sleepSource } from "@/lib/sleep-source";
+import { sleepHours } from "@/lib/sleep-source";
 import { writeCoachRead } from "@/lib/coach";
 import { EVENING_Q, SCALES, SIDE_EFFECTS, TIMINGS } from "@/lib/mind";
 import { NOTE_MAX, PAIN_AREAS } from "@/lib/check-in";
@@ -48,7 +48,7 @@ async function saveSleepRow(c: Ctx, s: SleepValues, note?: string | null) {
   const hours = Number(s.hours);
   if (!(hours >= 0 && hours <= 24)) throw new BadOp("bad hours");
   fail((await c.supabase.from("sleep_logs").upsert({
-    night_of: night, hours, source: await sleepSource(c.supabase, night, hours),
+    night_of: night, ...(await sleepHours(c.supabase, night, hours)),
     wake_feeling: s.wake_feeling && FEELINGS.includes(s.wake_feeling) ? s.wake_feeling : null,
     flags: (s.flags ?? []).filter((f) => FLAGS.includes(f)),
     ...(note !== undefined ? { note: String(note ?? "").trim().slice(0, 1000) || null } : {}),

@@ -52,6 +52,9 @@ const MESSAGES: Record<Kind, { title: string; body: string; url: string }> = {
   evening: { title: "Evening check-in", body: "Tick your habits and say how today went.", url: "/" },
 };
 
+// With Garmin linked the hours arrive on their own, so only how you woke up is asked.
+const SLEEP_GARMIN = { title: "How did you wake up?", body: "Garmin has your hours. Do your morning check-in.", url: "/checkin" };
+
 type Sub = { id: string; user_id: string; endpoint: string; p256dh: string; auth: string; last_seen: string; timezone: string };
 type PushError = { statusCode?: number; body?: unknown; message?: string };
 
@@ -105,6 +108,9 @@ Deno.serve(async (req) => {
       .select("id, notify_sleep, sleep_time, notify_weigh_in, weigh_in_time, notify_evening, evening_time")
       .in("id", [...byUser.keys()]);
 
+    const { data: links } = await admin.from("garmin_links").select("user_id");
+    const garmin = new Set((links ?? []).map((l) => l.user_id as string));
+
     const sent: string[] = [];
     const failed: string[] = [];
     for (const p of profiles ?? []) {
@@ -147,7 +153,7 @@ Deno.serve(async (req) => {
           .select();
         if (!claimed?.length) continue;
 
-        const m = MESSAGES[kind];
+        const m = kind === "sleep" && garmin.has(p.id) ? SLEEP_GARMIN : MESSAGES[kind];
         const payload = JSON.stringify({ ...m, tag: kind.startsWith("weigh") ? "weigh-in" : kind });
         const r = await sendToDevices(userSubs, payload);
         if (r.ok === 0) {

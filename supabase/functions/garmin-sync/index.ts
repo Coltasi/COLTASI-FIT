@@ -117,13 +117,8 @@ async function syncRange(link: Link, from: string, to: string) {
 
   // Sleep: Garmin files sleep under the morning you woke; the app files it under the night before.
   // Only hours are written, so how you woke up, flags and notes are kept.
-  // A night whose hours you corrected yourself (source 'manual') is left alone: your number wins.
-  let sleep = rows.filter((r) => r.sleep_seconds).map((r) => ({ user_id: uid, night_of: addDays(r.day, -1), hours: Math.round((r.sleep_seconds! / 3600) * 10) / 10, source: "garmin" }));
-  if (sleep.length) {
-    const { data: mine } = await admin.from("sleep_logs").select("night_of").eq("user_id", uid).eq("source", "manual").in("night_of", sleep.map((x) => x.night_of));
-    const keep = new Set(((mine ?? []) as { night_of: string }[]).map((x) => x.night_of));
-    sleep = sleep.filter((x) => !keep.has(x.night_of));
-  }
+  // The watch always wins, including over hours typed by hand. Kept to the minute, not rounded to 0.1 h.
+  const sleep = rows.filter((r) => r.sleep_seconds).map((r) => ({ user_id: uid, night_of: addDays(r.day, -1), hours: Math.round((r.sleep_seconds! / 3600) * 1000) / 1000, source: "garmin" }));
   if (sleep.length) await admin.from("sleep_logs").upsert(sleep, { onConflict: "user_id,night_of" });
 
   // Daily burn for Food: average total calories over the last 14 finished days (needs 7).

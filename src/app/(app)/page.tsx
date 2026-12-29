@@ -133,7 +133,7 @@ export default async function OverviewPage() {
 
   const tProt = profile.protein_g ?? null;
 
-  // Morning check-in: mood and supplements (sleep comes from Garmin, optional in the form) in one place, plus the weigh-in on Mon and Thu.
+  // Morning check-in: mood and supplements (sleep hours come from Garmin) in one place, plus the weigh-in on Mon and Thu.
   const weighDay = isWeighDay(today);
   const weighedToday = wi?.measured_on === today;
   const checkParts = [

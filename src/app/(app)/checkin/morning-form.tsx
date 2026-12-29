@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { SleepDuration, fmtSleep } from "@/components/sleep-duration";
 import { SCALES, type CheckInRow, type ScaleKey } from "@/lib/mind";
 import { Scale } from "../mind/checkin/checkin-form";
 import { StackTicks, type TickItem } from "../mind/stack-ticks";
@@ -17,32 +16,22 @@ const WAKE = [
   { v: "tired", l: "Tired", c: "var(--ember)", t: "var(--tint-ember)" },
   { v: "exhausted", l: "Exhausted", c: "var(--crimson)", t: "var(--tint-crimson)" },
 ];
-const FLAGS = [
-  { v: "interrupted", l: "Interrupted" }, { v: "woke_early", l: "Woke early" }, { v: "restless", l: "Restless" },
-  { v: "nightmares", l: "Nightmares" }, { v: "good_dreams", l: "Good dreams" }, { v: "slept_through", l: "Slept through" },
-];
 const FRONT: ScaleKey[] = ["mood", "energy", "anxiety"];
 
-/** How you feel, body, supplements and habits on one screen with one Save. Sleep sits last and is optional (Garmin logs it). */
-export function MorningForm({ night, today, sleep, mind, last, stack, offline = false, onDone, dock = "dock no-tabs" }: {
+/** How you feel, body, supplements and habits on one screen with one Save. Sleep hours are never asked: they come from Garmin. */
+export function MorningForm({ night, today, sleep, mind, last, stack, onDone, dock = "dock no-tabs" }: {
   night: string; today: string;
-  sleep: { hours: number; wake_feeling: string | null; flags: string[]; source: string | null } | null;
+  /** Last night's row, once Garmin has delivered it. Only the wake-up answer is edited here. */
+  sleep: { wake_feeling: string | null } | null;
   mind: CheckInRow | null; last: CheckInRow | null; stack: TickItem[];
-  /** Drawn from the phone: it may not know Garmin's night yet. */
-  offline?: boolean;
   onDone?: (support: boolean) => void;
   dock?: string;
 }) {
   const { save, pending, error } = useSave(onDone);
-  const [sleepOpen, setSleepOpen] = useState(false);
-  const [hours, setHours] = useState(sleep?.hours ?? 7.5);
   const [wake, setWake] = useState(sleep?.wake_feeling ?? "");
-  // Wake-up is saved onto last night's sleep. If Garmin hasn't synced the night yet, open Sleep so hours go in with it.
-  // With no signal, "no night yet" can't be trusted, so don't open the hours (7.5 would overwrite Garmin's real night).
+  // Wake-up is saved onto last night's sleep. If Garmin hasn't synced the night yet, the phone holds the answer until it has.
   const [wakeTouched, setWakeTouched] = useState(false);
-  const pickWake = (v: string) => { setWake(v); setWakeTouched(true); if (v && !sleep && !offline && navigator.onLine !== false) setSleepOpen(true); };
-  const [flags, setFlags] = useState<string[]>(sleep?.flags ?? []);
-  const [showFlags, setShowFlags] = useState((sleep?.flags ?? []).length > 0);
+  const pickWake = (v: string) => { setWake(v); setWakeTouched(true); };
   // The three sliders up front start empty unless you've already checked in today; the rest carry over from last time.
   const [vals, setVals] = useState<Record<ScaleKey, number | null>>(() => Object.fromEntries(SCALES.map((s) => [
     s.k, mind ? (mind[s.k] as number | null) : FRONT.includes(s.k) ? null : last ? (last[s.k] as number | null) : null,
@@ -83,12 +72,12 @@ export function MorningForm({ night, today, sleep, mind, last, stack, offline = 
       breathwork: breath, journaling: journal, sick, pain_areas: pains, body_note: sick || pains.length ? note.trim() || null : null,
     };
     const support = needsSupport({ notes: mind?.notes ?? null, depression: row.depression });
-    // Hours left to Garmin: hold the wake-up answer in case the night isn't there yet.
-    void holdWake(night, !sleepOpen && !sleep ? wake || null : null);
+    // Hold the wake-up answer in case Garmin's night isn't there yet.
+    void holdWake(night, !sleep ? wake || null : null);
     void save({
       a: "morning", day: today, mind: row,
-      sleep: sleepOpen ? { night, hours, wake_feeling: wake || null, flags } : null,
-      wake: !sleepOpen && (wake || wakeTouched) ? { night, wake_feeling: wake || null } : null,
+      sleep: null,
+      wake: wake || wakeTouched ? { night, wake_feeling: wake || null } : null,
     }, support ? "/mind?support=1" : "/?checked=1", support ? "/log/live?view=mind&support=1" : "/log/live?view=mind", support);
   };
 
@@ -99,7 +88,7 @@ export function MorningForm({ night, today, sleep, mind, last, stack, offline = 
         <h2 className="sec" style={{ fontSize: 17 }}>How did you wake up?</h2>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 8 }}>{WAKE.slice(0, 3).map(wakeBtn)}</div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 8 }}>{WAKE.slice(3).map(wakeBtn)}</div>
-        {offline && !sleep && wake && !sleepOpen ? <p className="cap">Saved onto Garmin&apos;s night once it arrives. To add hours yourself, open Sleep below.</p> : null}
+        {!sleep && wake ? <p className="cap">Saved onto last night&apos;s sleep once Garmin syncs it.</p> : null}
       </section>
 
       <section className="card" style={{ padding: "14px 16px", display: "flex", flexDirection: "column", gap: 6 }}>
@@ -144,31 +133,6 @@ export function MorningForm({ night, today, sleep, mind, last, stack, offline = 
           </section>
         ) : null;
       })}
-
-      {/* Sleep is optional: Garmin logs the hours. Open this only to log or correct it yourself. */}
-      <section className="card" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 14 }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-          <div>
-            <h2 className="sec" style={{ fontSize: 17 }}>Sleep</h2>
-            <p style={{ fontSize: 16, color: "var(--muted)", marginTop: 2 }}>{sleep ? `${fmtSleep(sleep.hours)}${sleep.source === "garmin" ? " from Garmin" : ", logged by you"}` : "Nothing logged yet"}</p>
-          </div>
-          <button type="button" className="pill" onClick={() => setSleepOpen(!sleepOpen)} aria-expanded={sleepOpen}>{sleepOpen ? "Cancel" : sleep ? "Edit" : "Log sleep"}</button>
-        </div>
-        {sleepOpen ? <>
-        <SleepDuration hours={hours} onChange={setHours} />
-        <button type="button" className="pill" style={{ alignSelf: "center" }} onClick={() => setShowFlags(!showFlags)} aria-expanded={showFlags}>
-          {showFlags ? "Hide" : "Anything unusual?"}
-        </button>
-        {showFlags ? (
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center" }}>
-            {FLAGS.map((f) => {
-              const on = flags.includes(f.v);
-              return <button key={f.v} type="button" aria-pressed={on} className={`chip${on ? " on" : ""}`} onClick={() => setFlags(on ? flags.filter((x) => x !== f.v) : [...flags, f.v])}>{f.l}</button>;
-            })}
-          </div>
-        ) : null}
-        </> : null}
-      </section>
 
       {error ? <p className="err">{error}</p> : null}
       <div className={dock}><div><button className="btn" type="submit" disabled={pending || missing.length > 0}>
