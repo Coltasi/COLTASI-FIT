@@ -3,7 +3,7 @@ import Link from "next/link";
 import { PageHeader } from "@/components/ui";
 import { IconBack, IconChevron, IconCoach, IconPen, IconPlus } from "@/components/icons";
 import { getContext } from "@/lib/data";
-import { addDays, fmtLong, fmtDate, fmtTick } from "@/lib/dates";
+import { addDays, fmtLong, fmtDate } from "@/lib/dates";
 import { getEnergy, dayTotals, FOOD_DAYS_BACK, KCAL_PER_KG, type Energy, type DayTotal } from "@/lib/energy";
 import { w, unit, type Units } from "@/lib/units";
 import { applySuggestedTarget } from "./actions";
@@ -14,6 +14,9 @@ import type { FoodRow } from "@/lib/rows";
 import { todayLine, liftTrend, muscleCheck, proteinHitAt, type DayFull } from "@/lib/food-coach";
 import { trendPoints, trendRate } from "@/lib/coach";
 import { analyzePlate, type PlateRow } from "@/lib/plate";
+import { fetchAll } from "@/lib/fetch-all";
+import { macroDays, type MacroRow, type Step } from "@/lib/food-trends";
+import { MacroTrends } from "./macro-trends";
 import { PlateCard } from "./plate-card";
 import { MealIdea } from "./meal-idea";
 import { CaloriesCard } from "./calories-card";
@@ -37,10 +40,11 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
       .eq("sessions.status", "done").gte("sessions.session_date", addDays(today, -42)),
     supabase.from("food_logs").select("id, day, name, kcal, protein_g, carbs_g, fat_g, source").gte("day", addDays(today, -13)).lte("day", today),
   ]);
-  const [{ data: rows }, energy, { data: week }, { data: lastWeigh }, { data: lastScan }] = await Promise.all([
+  const [{ data: rows }, energy, week, { data: lastWeigh }, { data: lastScan }] = await Promise.all([
     supabase.from("food_logs").select("id, name, kcal, protein_g, carbs_g, fat_g, portion, source, saved_food_id, saved_foods(kcal, protein_g, carbs_g, fat_g, base_g)").eq("day", day).order("created_at"),
     getEnergy(supabase, today, profile.sex, profile.target_rate_kg_week == null ? null : Number(profile.target_rate_kg_week), profile.burn_kcal ?? null),
-    supabase.from("food_logs").select("day, kcal, protein_g").gte("day", rangeStart).lte("day", today),
+    // Paged: a few months of food is more rows than one request returns. A failed load leaves the rest of the page working.
+    fetchAll<MacroRow>((a, b) => supabase.from("food_logs").select("day, kcal, protein_g, carbs_g, fat_g").gte("day", rangeStart < checkFrom ? rangeStart : checkFrom).lte("day", today).order("id").range(a, b)).catch((): MacroRow[] => []),
     supabase.from("weigh_ins").select("measured_on, weight_kg").order("measured_on", { ascending: false }).limit(1),
     supabase.from("scans").select("scanned_on, weight_kg").not("weight_kg", "is", null).order("scanned_on", { ascending: false }).limit(1),
   ]);
@@ -51,7 +55,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
   const carbs = items.reduce((s, r) => s + Number(r.carbs_g ?? 0), 0);
   const fat = items.reduce((s, r) => s + Number(r.fat_g ?? 0), 0);
   const tK = profile.target_kcal ?? null, tP = profile.protein_g ?? null;
-  const totals = new Map(dayTotals((week ?? []) as FoodRow[]).map((d) => [d.day, d]));
+  const totals = new Map(dayTotals(week as FoodRow[]).map((d) => [d.day, d]));
 
   // Latest known body weight: newest of the last weigh-in and the last scan.
   const wi = lastWeigh?.[0] as { measured_on: string; weight_kg: number } | undefined;
@@ -170,10 +174,10 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
     <main className="screen" style={{ gap: 20 }}>
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         <PageHeader
-          title="Food"
+          title={view === "week" && !edit ? "Food trends" : "Food"}
           above={edit ? <span style={{ color: "var(--rust)", fontWeight: 700 }}>Editing</span> : undefined}
         />
-        <DayNav day={day} today={today} min={min} edit={edit} label={dayTitle} />
+        {view === "week" && !edit ? null : <DayNav day={day} today={today} min={min} edit={edit} label={dayTitle} />}
       </div>
 
       <PhoneWhenOffline to={day === today ? "/food/live" : `/food/live?day=${day}`} />
@@ -192,8 +196,11 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
       {view === "week" ? (
         <>
           <Link prefetch={false} href={q({})} className="pill" style={{ alignSelf: "flex-start" }}><IconBack size={18} />Back to today</Link>
-          <section className="feature" aria-label="Trends" style={{ padding: 20, gap: 20, borderRadius: 20 }}>
-            <WeekView today={today} day={day} range={range} totals={totals} energy={energy} proteinTarget={tP} currentKg={currentKg} goalKg={profile.goal_weight_kg == null ? null : Number(profile.goal_weight_kg)} units={units} />
+          <RangePills range={range} />
+          <MacroTrends days={macroDays(week).filter((d) => d.kcal >= FULL_DAY_KCAL)} from={range === "week" ? checkFrom : rangeStart} to={yesterday} step={STEP[range]}
+            targets={{ kcal: tK, fat: profile.fat_g ?? null, carbs: profile.carbs_g ?? null, protein: tP }} />
+          <section className="feature" aria-label="Deficit" style={{ padding: 20, gap: 20, borderRadius: 20 }}>
+            <WeekView today={today} range={range} totals={totals} energy={energy} proteinTarget={tP} currentKg={currentKg} goalKg={profile.goal_weight_kg == null ? null : Number(profile.goal_weight_kg)} units={units} />
           </section>
           {check ? <MuscleCard c={check} units={units} /> : null}
           {burnDetails}
@@ -211,11 +218,11 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
 
       {foodLog}
 
-      <Link prefetch={false} href={q({ view: "week" })} className="card" aria-label="This week"
+      <Link prefetch={false} href={q({ view: "week" })} className="card" aria-label="Food trends"
         style={{ display: "flex", alignItems: "center", gap: 12, padding: "14px 16px", color: "var(--navy)", textDecoration: "none",
           boxShadow: check ? `inset 5px 0 0 ${check.ok ? "var(--jade)" : "var(--crimson)"}` : undefined }}>
         <span style={{ flex: 1, minWidth: 0 }}>
-          <span style={{ display: "block", fontSize: 17, fontWeight: 700 }}>This week</span>
+          <span style={{ display: "block", fontSize: 17, fontWeight: 700 }}>Food trends</span>
           <span style={{ display: "block", fontSize: 16, fontWeight: 600, lineHeight: 1.35, marginTop: 2, color: check ? (check.ok ? "var(--jade)" : "var(--crimson)") : "var(--muted)" }}>
             {check ? check.title : weekLine}
           </span>
@@ -244,15 +251,12 @@ function Chevron() {
   );
 }
 
-const legend = { display: "inline-flex", alignItems: "center", gap: 6 } as const;
-const sw = { display: "inline-block", width: 14, height: 14, borderRadius: 4 } as const;
-
 /** Sunday that starts the week containing `iso` (week strips are Sunday-first). */
 const RANGES = ["week", "1m", "3m", "6m", "ytd", "1y"] as const;
 type Range = (typeof RANGES)[number];
 const RANGE_LABEL: Record<Range, string> = { week: "1W", "1m": "1M", "3m": "3M", "6m": "6M", ytd: "YTD", "1y": "1Y" };
-/** 1 and 3 months chart one bar per week; longer ranges one bar per month. */
-const WEEKLY = new Set<Range>(["1m", "3m"]);
+/** One bar per day for a week or a month, per week for 3 months, per month beyond that. */
+const STEP: Record<Range, Step> = { week: "day", "1m": "day", "3m": "week", "6m": "month", ytd: "month", "1y": "month" };
 
 const daysBetweenIso = (a: string, b: string) => Math.round((Date.parse(b + "T12:00:00Z") - Date.parse(a + "T12:00:00Z")) / 86400000);
 const monthStart = (iso: string, back: number) => { const d = new Date(iso.slice(0, 7) + "-01T12:00:00Z"); d.setUTCMonth(d.getUTCMonth() - back); return d.toISOString().slice(0, 10); };
@@ -267,24 +271,13 @@ function startOfRange(r: Range, today: string): string {
   return monthStart(today, 11);
 }
 
-/** Splits days into Sunday-start weeks (1 and 3 months) or calendar months (longer ranges). */
-function groupDays<T extends { d: string }>(days: T[], r: Range): { days: T[] }[] {
-  const out: { key: string; days: T[] }[] = [];
-  for (const x of days) {
-    const key = WEEKLY.has(r) ? sundayOf(x.d) : x.d.slice(0, 7);
-    if (out.at(-1)?.key !== key) out.push({ key, days: [] });
-    out.at(-1)!.days.push(x);
-  }
-  return out;
-}
-
 function sundayOf(iso: string): string {
   return addDays(iso, -new Date(iso + "T12:00:00Z").getUTCDay());
 }
 
 /** A logged day under this is treated as unfinished: shown, but left out of the weekly maths (same bar as the TDEE maths). */
 const FULL_DAY_KCAL = 1000;
-const C_EATEN = "#aebad0", C_DEFICIT = "#4fc59f", C_OVER = "#e0605a", C_PROTEIN = "#d0612f";
+const C_DEFICIT = "#4fc59f", C_OVER = "#e0605a", C_PROTEIN = "#d0612f";
 
 /** The terracotta TDEE block, the same on both tabs: label row, then one big number with its unit beside it. */
 function TdeeBlock({ energy, sub }: { energy: Energy; sub: string | null }) {
@@ -306,9 +299,23 @@ function TdeeBlock({ energy, sub }: { energy: Energy; sub: string | null }) {
 }
 
 
-/** This week (Sun to Sat): deficit vs TDEE, the chart, then weight, protein and goal rows. */
-function WeekView({ today, day, range, totals, energy, proteinTarget, currentKg, goalKg, units }: {
-  today: string; day: string; range: Range; totals: Map<string, DayTotal>; energy: Energy; proteinTarget: number | null; currentKg: number | null; goalKg: number | null; units: Units;
+/** One set of ranges for the whole Food trends page. */
+function RangePills({ range }: { range: Range }) {
+  return (
+    <div role="group" aria-label="Time range" style={{ display: "grid", gridTemplateColumns: `repeat(${RANGES.length}, minmax(0,1fr))`, gap: 6 }}>
+      {RANGES.map((r) => (
+        <Link key={r} prefetch={false} replace scroll={false} href={`/food?view=week${r === "week" ? "" : `&range=${r}`}`} aria-current={range === r ? "true" : undefined}
+          className="pill" style={{ padding: 0, minWidth: 0, ...(range === r ? { background: "var(--rust)", borderColor: "var(--rust)", color: "#fff", fontWeight: 800 } : {}) }}>
+          {RANGE_LABEL[r]}
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+/** Deficit vs TDEE over the range (1W is this week, Sun to Sat), then weight, protein and goal rows. */
+function WeekView({ today, range, totals, energy, proteinTarget, currentKg, goalKg, units }: {
+  today: string; range: Range; totals: Map<string, DayTotal>; energy: Energy; proteinTarget: number | null; currentKg: number | null; goalKg: number | null; units: Units;
 }) {
   const tdee = energy.tdee;
   const start = startOfRange(range, today);
@@ -317,7 +324,7 @@ function WeekView({ today, day, range, totals, energy, proteinTarget, currentKg,
     const d = addDays(start, i);
     const t = totals.get(d);
     const kcal = t?.kcal ?? 0;
-    return { d, kcal, protein: t?.protein ?? 0, full: d < today && kcal >= FULL_DAY_KCAL, future: d > today, isToday: d === today };
+    return { d, kcal, protein: t?.protein ?? 0, full: d < today && kcal >= FULL_DAY_KCAL };
   });
   const fullDays = days.filter((x) => x.full);
   const counted = tdee ? fullDays : [];
@@ -325,30 +332,6 @@ function WeekView({ today, day, range, totals, energy, proteinTarget, currentKg,
   const has = counted.length > 0;
   const under = total >= 0;
   const kg = Math.abs(total) / KCAL_PER_KG;
-  const H = 140;
-  // One bar per day for a week; one bar per week (average of its full days) for 1 and 3 months.
-  type Bar = { key: string; label: string; strong: boolean; kcal: number; full: boolean; partial: boolean; future: boolean; isToday: boolean; href: string | null; aria: string };
-  const bars: Bar[] = range === "week"
-    ? days.map((x) => ({
-        key: x.d, label: new Date(x.d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "narrow", timeZone: "UTC" }), strong: x.isToday || x.d === day,
-        kcal: x.kcal, full: x.full, partial: !x.full && x.kcal > 0, future: x.future, isToday: x.isToday,
-        href: x.isToday ? "/food?view=week" : `/food?day=${x.d}&view=week`,
-        aria: `${fmtDate(x.d)}: ${x.kcal ? `${Math.round(x.kcal)} kcal${x.full ? "" : ", not a full day"}` : "nothing logged"}`,
-      }))
-    : groupDays(days, range).map((g, gi, all) => {
-        const f = g.days.filter((x) => x.full);
-        const avg = f.length ? f.reduce((a, x) => a + x.kcal, 0) / f.length : 0;
-        const first = g.days[0].d;
-        const monthName = (iso: string, style: "short" | "narrow") => new Date(iso + "T12:00:00Z").toLocaleDateString("en-GB", { month: style, timeZone: "UTC" });
-        const label = range === "1m" ? fmtTick(first)
-          : range === "3m" ? (gi === 0 || first.slice(5, 7) !== all[gi - 1].days[0].d.slice(5, 7) ? monthName(first, "short") : "")
-          : monthName(first, all.length > 7 ? "narrow" : "short");
-        const what = WEEKLY.has(range) ? `Week of ${fmtDate(first)}` : monthName(first, "short");
-        return { key: first, label, strong: gi === all.length - 1, kcal: avg, full: f.length > 0, partial: false, future: false, isToday: false, href: null,
-          aria: `${what}: ${f.length ? `average ${Math.round(avg)} kcal over ${f.length} full day${f.length === 1 ? "" : "s"}` : "no full days"}` };
-      });
-  const top = Math.max((tdee ?? 2500) * 1.06, ...bars.map((x) => x.kcal));
-  const px = (k: number) => Math.round((k / top) * H);
   const rate = energy.rateKgWeek;
   const hits = proteinTarget ? fullDays.map((x) => x.protein >= proteinHitAt(proteinTarget)) : [];
 
@@ -374,14 +357,6 @@ function WeekView({ today, day, range, totals, energy, proteinTarget, currentKg,
 
   return (
     <>
-      <div role="group" aria-label="Time range" style={{ display: "grid", gridTemplateColumns: `repeat(${RANGES.length}, minmax(0,1fr))`, gap: 6, marginTop: -4 }}>
-        {RANGES.map((r) => (
-          <Link key={r} prefetch={false} replace scroll={false} href={`/food?view=week${r === "week" ? "" : `&range=${r}`}`} aria-current={range === r ? "true" : undefined}
-            className="pill" style={{ padding: 0, minWidth: 0, ...(range === r ? { background: "var(--rust)", borderColor: "var(--rust)", color: "#fff", fontWeight: 800 } : {}) }}>
-            {RANGE_LABEL[r]}
-          </Link>
-        ))}
-      </div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
         <div>
           <p className="num" style={{ fontSize: 44, fontWeight: 800, letterSpacing: "-0.03em", lineHeight: 1 }}>
@@ -390,7 +365,7 @@ function WeekView({ today, day, range, totals, energy, proteinTarget, currentKg,
           <p style={{ fontSize: 17, color: "var(--on-navy-muted)", marginTop: 8, lineHeight: 1.4 }}>
             {!tdee ? "Log a Tanita scan so your TDEE can be worked out."
               : !has ? (range === "week" ? "No full days yet this week. Today counts once it's over." : "No full days logged in this period yet.")
-              : `${under ? "under" : "over"} your TDEE${kg >= 0.05 ? `, about ${kg.toFixed(1)} kg of fat` : ""}${range === "week" ? "" : ` over ${counted.length} full day${counted.length === 1 ? "" : "s"}`}`}
+              : `${under ? "under" : "over"} your TDEE${kg >= 0.05 ? `, about ${kg.toFixed(1)} kg of fat` : ""}${range === "week" ? " this week" : ` over ${counted.length} full day${counted.length === 1 ? "" : "s"}`}`}
           </p>
         </div>
         {has ? (
@@ -401,45 +376,6 @@ function WeekView({ today, day, range, totals, energy, proteinTarget, currentKg,
       </div>
 
       <TdeeBlock energy={energy} sub={null} />
-
-      {tdee ? (
-        <div>
-          <div role="img" aria-label={range === "week" ? "Calories eaten each day this week against your TDEE" : "Average calories eaten each week against your TDEE"}
-            style={{ position: "relative", height: H, display: "grid", gridTemplateColumns: `repeat(${bars.length}, minmax(0,1fr))`, gap: bars.length > 8 ? 4 : 8, alignItems: "end" }}>
-            <div aria-hidden style={{ position: "absolute", left: 0, right: 0, bottom: px(tdee), borderTop: "3px dashed #f08a5d" }} />
-            {bars.map((x) => {
-              const eat = px(Math.min(x.kcal, tdee));
-              const gap = x.full ? px(Math.max(0, tdee - x.kcal)) : 0;
-              const over = x.full || x.isToday ? px(Math.max(0, x.kcal - tdee)) : 0;
-              const bw = bars.length > 8 ? "80%" : 26;
-              const inner = (
-                <>
-                  {over ? <span style={{ width: bw, height: over, background: C_OVER, borderRadius: "6px 6px 0 0" }} /> : null}
-                  {gap ? <span style={{ width: bw, height: gap, background: C_DEFICIT, opacity: 0.85, borderRadius: "6px 6px 0 0" }} /> : null}
-                  {eat ? <span style={{ width: bw, height: eat, boxSizing: "border-box", background: x.partial ? "transparent" : C_EATEN, border: x.partial ? `2px dashed ${C_EATEN}` : undefined, borderRadius: over || gap ? 0 : "6px 6px 0 0" }} /> : null}
-                </>
-              );
-              const col = { display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", height: H } as const;
-              return x.future ? <div key={x.key} style={col} />
-                : x.href ? <Link prefetch={false} key={x.key} href={x.href} aria-label={x.aria} style={col}>{inner}</Link>
-                : <div key={x.key} aria-label={x.aria} style={col}>{inner}</div>;
-            })}
-          </div>
-          <div style={{ display: "grid", gridTemplateColumns: `repeat(${bars.length}, minmax(0,1fr))`, gap: bars.length > 8 ? 4 : 8, marginTop: 8 }}>
-            {bars.map((x) => (
-              <p key={x.key} style={{ textAlign: range === "3m" ? "left" : "center", whiteSpace: "nowrap", overflow: "visible", fontSize: 15, fontWeight: x.strong ? 800 : 500, color: x.strong ? "#fff" : "var(--on-navy-muted)" }}>
-                {x.label}
-              </p>
-            ))}
-          </div>
-          {range !== "week" ? <p style={{ fontSize: 15, color: "var(--on-navy-muted)", marginTop: 10 }}>Each bar is one {WEEKLY.has(range) ? "week" : "month"}: your average on fully logged days.</p> : null}
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "8px 16px", marginTop: 16, fontSize: 15, color: "var(--on-navy-muted)" }}>
-            <span style={legend}><i style={{ ...sw, background: C_EATEN }} />Eaten</span>
-            <span style={legend}><i style={{ ...sw, background: C_DEFICIT }} />Deficit</span>
-            <span style={legend}><i style={{ ...sw, background: C_OVER }} />Over</span>
-          </div>
-        </div>
-      ) : null}
 
       <div style={{ display: "flex", flexDirection: "column", marginBottom: -14 }}>
         <Row title="Weight trend" value={rate == null ? "–" : `${rate > 0 ? "+" : rate < 0 ? "−" : ""}${w(Math.abs(rate), units)} ${unit(units)}/wk`}
