@@ -79,7 +79,7 @@ export function WorkoutOptions({ sessionId, editing = false, label = "Options" }
                   <button key={c.key} type="button" className="li" onClick={() => setPick(c.key)}
                     style={{ width: "100%", background: "none", border: 0, borderBottom: i < list.length - 1 ? "1px solid var(--line-strong)" : 0, textAlign: "left", cursor: "pointer", font: "inherit" }}>
                     <span>
-                      <span className="t" style={{ display: "block", color: c.key === "restart" || c.key === "undo" ? "var(--navy)" : "var(--crimson)" }}>{c.title}</span>
+                      <span className="t" style={{ display: "block", color: c.key === "restart" || c.key === "undo" ? "var(--navy)" : "var(--bad-text)" }}>{c.title}</span>
                       <span className="s" style={{ display: "block" }}>{c.sub}</span>
                     </span>
                   </button>

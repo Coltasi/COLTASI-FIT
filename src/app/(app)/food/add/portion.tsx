@@ -112,7 +112,7 @@ export function Portion({ draft: d, onChange, saveIt, onSaveIt, busy, onSubmit }
               <Num label="Protein" unit="g" value={d.protein} onChange={(v) => set({ protein: v })} />
             </div>
             {label && kcalMismatch(label) != null ? (
-              <p role="alert" style={{ fontSize: 15, fontWeight: 600, color: "var(--rust)", lineHeight: 1.4 }}>
+              <p role="alert" style={{ fontSize: 15, fontWeight: 600, color: "var(--ember-text)", lineHeight: 1.4 }}>
                 These don&apos;t add up: fat, carbs and protein come to about {kcalMismatch(label)} kcal, not {label.kcal}. Check the numbers against the label.
               </p>
             ) : null}

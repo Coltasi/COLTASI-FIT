@@ -24,11 +24,11 @@ export function PlateCard({ plate }: { plate: Plate }) {
               <div key={s.name} style={{ padding: "14px 0", borderTop: i ? "1px solid var(--line-soft)" : undefined }}>
                 <div style={rowLine}>
                   <span>{s.name}</span>
-                  <span className="num" style={{ color: "var(--rust)", fontWeight: 800 }}>{s.per100} g</span>
+                  <span className="num" style={{ color: "var(--ember-text)", fontWeight: 800 }}>{s.per100} g</span>
                 </div>
                 <div style={{ ...rowLine, fontSize: 16, color: "var(--kingfisher-text)", marginTop: 4 }}>
                   <span>{s.swap ? `Swap for ${s.swap}` : "Use less of it"}</span>
-                  {s.swapPer100 ? <span className="num" style={{ color: "var(--jade)", fontWeight: 800, whiteSpace: "nowrap" }}>{s.swapPer100} g</span> : null}
+                  {s.swapPer100 ? <span className="num" style={{ color: "var(--good-text)", fontWeight: 800, whiteSpace: "nowrap" }}>{s.swapPer100} g</span> : null}
                 </div>
               </div>
             ))}
@@ -44,7 +44,7 @@ export function PlateCard({ plate }: { plate: Plate }) {
             {best.map((b, i) => (
               <div key={b.name} style={{ ...rowLine, padding: "10px 0", borderTop: i ? "1px solid var(--line-soft)" : undefined }}>
                 <span>{b.name}</span>
-                <span className="num" style={{ color: "var(--jade)", fontWeight: 800 }}>{b.per100} g</span>
+                <span className="num" style={{ color: "var(--good-text)", fontWeight: 800 }}>{b.per100} g</span>
               </div>
             ))}
           </div>
@@ -53,11 +53,11 @@ export function PlateCard({ plate }: { plate: Plate }) {
 
       {checks.map((c) => (
         <div key={c.id} style={{ background: "var(--tint-ember)", border: "1.5px solid var(--ember)", borderRadius: 16, padding: "14px 16px", display: "flex", flexDirection: "column", gap: 10 }}>
-          <p style={{ fontSize: 17, fontWeight: 800, color: "var(--rust)", margin: 0 }}>Check this entry</p>
+          <p style={{ fontSize: 17, fontWeight: 800, color: "var(--ember-text)", margin: 0 }}>Check this entry</p>
           <p style={{ fontSize: 16, lineHeight: 1.45, color: "var(--navy)", margin: 0 }}>
             {c.name} on {fmtDate(c.day)} says {c.kcal} kcal, but its fat, carbs and protein add up to {c.adds}. One of the numbers is wrong.
           </p>
-          <Link prefetch={false} href={`/food?day=${c.day}&edit=1&item=${c.id}`} className="btn" style={{ alignSelf: "flex-start", height: 44, padding: "0 18px", fontSize: 16, boxShadow: "none" }}>Fix entry</Link>
+          <Link prefetch={false} href={`/food?day=${c.day}&edit=1&item=${c.id}`} className="btn" style={{ alignSelf: "flex-start", height: 48, padding: "0 18px", fontSize: 16, boxShadow: "none" }}>Fix entry</Link>
         </div>
       ))}
     </section>

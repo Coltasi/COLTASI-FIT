@@ -72,12 +72,12 @@ export function MuscleMap({ lifts, mode = "session" }: { lifts: LiftSets[]; mode
         {(["front", "back"] as const).map((v) => (
           <figure key={v} style={{ margin: 0, textAlign: "center" }}>
             <svg viewBox={VIEWBOX[v]} role="img" aria-label={`${v === "front" ? "Front" : "Back"} of the body, muscles shaded by sets`} style={{ width: "100%", height: "auto", display: "block" }}>{draw(v)}</svg>
-            <figcaption className="cap" style={{ fontSize: 12, letterSpacing: "0.08em", textTransform: "uppercase" }}>{v === "front" ? "Front" : "Back"}</figcaption>
+            <figcaption className="cap" style={{ fontSize: 15, letterSpacing: "0.08em", textTransform: "uppercase" }}>{v === "front" ? "Front" : "Back"}</figcaption>
           </figure>
         ))}
       </div>
 
-      <div className="cap" style={{ display: "flex", alignItems: "center", justifyContent: "center", flexWrap: "wrap", gap: "6px 10px", fontSize: 12, marginTop: 8 }}>
+      <div className="cap" style={{ display: "flex", alignItems: "center", justifyContent: "center", flexWrap: "wrap", gap: "6px 10px", fontSize: 15, marginTop: 8 }}>
         <span>{week ? "1-5 sets" : "Fewer sets"}</span>
         <span style={{ display: "flex", borderRadius: 4, overflow: "hidden" }}>
           {RAMP.map((c) => <i key={c} style={{ display: "block", width: 22, height: 8, background: c }} />)}
@@ -91,33 +91,33 @@ export function MuscleMap({ lifts, mode = "session" }: { lifts: LiftSets[]; mode
           <div style={{ background: "var(--navy-fill)", color: "var(--on-navy)", borderRadius: 14, padding: "14px 16px", marginTop: 14 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
               <p className="ln" style={{ color: "var(--on-navy)" }}>{nameOf(sel)}</p>
-              <p style={{ fontSize: 14, color: "var(--on-navy-muted)", whiteSpace: "nowrap" }}>{score[sel] ? `${r1(score[sel] ?? 0)} sets` : "0 sets"}</p>
+              <p style={{ fontSize: 15, color: "var(--on-navy-muted)", whiteSpace: "nowrap" }}>{score[sel] ? `${r1(score[sel] ?? 0)} sets` : "0 sets"}</p>
             </div>
             {score[sel] ? (
               <ul style={{ listStyle: "none", padding: 0, margin: "10px 0 0", display: "grid", gap: 6 }}>
                 {detail.map((l, i) => (
-                  <li key={i} style={{ display: "flex", justifyContent: "space-between", gap: 12, fontSize: 14 }}>
+                  <li key={i} style={{ display: "flex", justifyContent: "space-between", gap: 12, fontSize: 15 }}>
                     <b style={{ fontWeight: 600 }}>{l.name}</b>
                     <span style={{ color: "var(--on-navy-muted)", whiteSpace: "nowrap" }}>{(tagFor(l.name)?.p ?? []).includes(sel) ? "Primary" : "Secondary"}, {r1(l.sets)}</span>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p style={{ fontSize: 14, color: "var(--on-navy-muted)", marginTop: 4 }}>{week ? "Nothing hits this." : "Nothing in this workout hits this."}</p>
+              <p style={{ fontSize: 15, color: "var(--on-navy-muted)", marginTop: 4 }}>{week ? "Nothing hits this." : "Nothing in this workout hits this."}</p>
             )}
           </div>
         ) : (
-          <p className="cap" style={{ fontSize: 13, textAlign: "center", marginTop: 12 }}>Tap a muscle to see the lifts behind it.</p>
+          <p className="cap" style={{ fontSize: 15, textAlign: "center", marginTop: 12 }}>Tap a muscle to see the lifts behind it.</p>
         )}
       </div>
 
       {week && (notHit.length || low.length) ? (
-        <div style={{ marginTop: 16, display: "grid", gap: 6, fontSize: 14, lineHeight: 1.4 }}>
+        <div style={{ marginTop: 16, display: "grid", gap: 6, fontSize: 15, lineHeight: 1.4 }}>
           {notHit.length ? <p><b>Missed:</b> {notHit.map((k) => nameOf(k)).join(", ")}</p> : null}
           {low.length ? <p><b>Light (under 6):</b> {low.map((k) => nameOf(k)).join(", ")}</p> : null}
         </div>
       ) : null}
-      {unmapped.length ? <p className="cap" style={{ fontSize: 12, marginTop: 12 }}>Not mapped yet: {unmapped.join(", ")}.</p> : null}
+      {unmapped.length ? <p className="cap" style={{ fontSize: 15, marginTop: 12 }}>Not mapped yet: {unmapped.join(", ")}.</p> : null}
     </div>
   );
 }

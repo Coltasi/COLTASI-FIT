@@ -29,7 +29,7 @@ export function BurnCard({ check, units, suggest }: { check: BurnCheck | null; u
         {c ? (
           <div style={{ borderTop: "1px solid var(--line-soft)", paddingTop: 20, display: "grid", gap: 14 }}>
             <div>
-              <p style={{ fontSize: 17, fontWeight: 700, color: good ? "var(--pill-good-fg)" : "var(--crimson)" }}>{title}</p>
+              <p style={{ fontSize: 17, fontWeight: 700, color: good ? "var(--pill-good-fg)" : "var(--bad-text)" }}>{title}</p>
               {c.state === "agrees" ? null : <p style={{ fontSize: 16, color: "var(--muted)", marginTop: 5 }}>Since {fmtDate(c.from)}</p>}
             </div>
             {c.state === "agrees" ? null : (

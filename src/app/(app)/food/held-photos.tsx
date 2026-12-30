@@ -27,7 +27,7 @@ export function HeldPhotos({ day, onType }: { day?: string; onType?: (p: HeldPho
               <div style={{ minWidth: 0 }}>
                 <p style={{ fontSize: 17, fontWeight: 700, lineHeight: 1.3 }}>{p.name || "Photo"}</p>
                 <p style={{ fontSize: 16, color: "var(--muted)" }}>{Math.round(p.grams)} g{day && p.day !== day ? ` · ${fmtDate(p.day)}` : ""}</p>
-                {p.problem ? <p style={{ fontSize: 16, fontWeight: 600, color: "var(--rust)" }}>{p.problem}</p> : null}
+                {p.problem ? <p style={{ fontSize: 16, fontWeight: 600, color: "var(--ember-text)" }}>{p.problem}</p> : null}
               </div>
             </div>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>

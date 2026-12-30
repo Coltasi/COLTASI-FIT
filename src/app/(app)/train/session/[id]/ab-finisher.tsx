@@ -123,7 +123,7 @@ export function AbFinisher({ sessionId, initial, pool, skip, onDone, onChange }:
             <input key={move.name} className="fld" defaultValue={move.dose} maxLength={40} placeholder="e.g. 10 per side" style={{ width: 170 }}
               onBlur={(e) => { const v = e.target.value.trim(); if (v !== move.dose) patch({ dose: v }); }} />
           </label>
-          <button type="button" className="btn" onClick={() => setEditing(false)} style={{ height: 44 }}>Done</button>
+          <button type="button" className="btn" onClick={() => setEditing(false)} style={{ height: 48 }}>Done</button>
         </div>
       ) : null}
 
@@ -167,7 +167,7 @@ export function AbFinisher({ sessionId, initial, pool, skip, onDone, onChange }:
   );
 }
 
-const stepBtn = { width: 44, height: 44, borderRadius: 12, border: "1.5px solid var(--line-strong)", background: "var(--surface)", display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: "var(--navy)", flexShrink: 0 } as const;
+const stepBtn = { width: 48, height: 48, borderRadius: 12, border: "1.5px solid var(--line-strong)", background: "var(--surface)", display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: "var(--navy)", flexShrink: 0 } as const;
 
 function Shuffle() {
   return (

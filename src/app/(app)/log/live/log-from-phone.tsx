@@ -157,7 +157,7 @@ export function LogFromPhone() {
       <main className="screen">
         {header(item ? item.name : "Add to stack", stack, "My stack")}
         <ItemForm key={item?.id ?? "new"} item={item} onDone={() => go(stack)} />
-        {item && !item.stopped_on ? <StopButton itemId={item.id} className="ghost" style={{ color: "var(--crimson)" }} onDone={() => go(stack)}>Stop taking {item.name}</StopButton> : null}
+        {item && !item.stopped_on ? <StopButton itemId={item.id} className="ghost" style={{ color: "var(--bad-text)" }} onDone={() => go(stack)}>Stop taking {item.name}</StopButton> : null}
       </main>
     );
   }

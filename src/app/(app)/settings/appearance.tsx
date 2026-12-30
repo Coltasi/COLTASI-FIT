@@ -67,7 +67,7 @@ export function AppearanceSetting() {
         <p style={{ fontSize: 16, fontWeight: 600 }}>Theme</p>
         <div className="segc" role="group" aria-label="Theme" style={{ width: 228, gridTemplateColumns: "repeat(3, minmax(0,1fr))", borderRadius: 10, padding: 3, gap: 3 }}>
           {opts.map((o) => (
-            <button key={o.k} type="button" aria-pressed={mode === o.k} className={mode === o.k ? "on" : ""} style={{ height: 32, fontSize: 15, borderRadius: 8 }}
+            <button key={o.k} type="button" aria-pressed={mode === o.k} className={mode === o.k ? "on" : ""} style={{ height: 48, fontSize: 15, borderRadius: 8 }}
               onClick={() => pick(o.k)}>{o.l}</button>
           ))}
         </div>

@@ -99,7 +99,7 @@ export function SessionView(props: LiveProps) {
     <main className="screen">
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between" }}>
         <div>
-          <p className="lab" style={{ color: "var(--rust)" }}>{editing ? "Editing" : "In progress"} · {label}</p>
+          <p className="lab" style={{ color: "var(--ember-text)" }}>{editing ? "Editing" : "In progress"} · {label}</p>
           <h1 className="disp" style={{ fontSize: 30, marginTop: 2 }}>{session.title.replace(/\s*·\s*.*$/, "")}</h1>
           {session.kind === "custom" ? <p className="cap" style={{ marginTop: 4 }}>No plan. Build it as you go.</p> : null}
         </div>
@@ -111,7 +111,7 @@ export function SessionView(props: LiveProps) {
       </div>
 
       {editing ? (
-        <div style={{ background: "var(--tint-ember)", border: "1.5px solid var(--ember)", borderRadius: 14, padding: "12px 14px", display: "flex", gap: 10, alignItems: "center", color: "var(--rust)" }}>
+        <div style={{ background: "var(--tint-ember)", border: "1.5px solid var(--ember)", borderRadius: 14, padding: "12px 14px", display: "flex", gap: 10, alignItems: "center", color: "var(--ember-text)" }}>
           <IconPen size={18} />
           <p style={{ fontSize: 15, fontWeight: 600, margin: 0 }}>Editing a finished workout. Changes save to the original date.</p>
         </div>
@@ -172,7 +172,7 @@ export function SessionView(props: LiveProps) {
       <div style={{ display: "grid", gridTemplateColumns: more && !editing ? "repeat(2, minmax(0, 1fr))" : "1fr", gap: 10 }}>
       <button type="button" onClick={() => setSheet({ mode: "add" })} className="card flat"
         style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", minHeight: 64, border: "1.5px dashed var(--mist)", background: "transparent", cursor: "pointer", textAlign: "left", width: "100%", color: "var(--navy)" }}>
-        <span style={{ width: 28, height: 28, borderRadius: "50%", background: "var(--tint-ember)", color: "var(--rust)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><IconPlus /></span>
+        <span style={{ width: 28, height: 28, borderRadius: "50%", background: "var(--tint-ember)", color: "var(--ember-text)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><IconPlus /></span>
         <span><span className="ln" style={{ display: "block" }}>Add exercise</span><span className="cap">{session.kind === "split" && !editing ? "Kept for next time" : "Add a lift to this session"}</span></span>
       </button>
       {more && !editing ? <WantMore sessionId={session.id} more={more} units={units} budget={budget} onAdd={addExtraLocal} /> : null}

@@ -28,7 +28,7 @@ export function StackSection({ day, items, ticks, edit }: { day: string; items: 
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
         <div>
           <p className="sec">{showPast ? "Yesterday's stack" : "Stack"}</p>
-          <p className="cap" style={{ fontWeight: 700, color: showPast ? "var(--rust)" : undefined }}>{showPast ? fmtDay(yesterday) : `Today, ${fmtDay(day)}`}</p>
+          <p className="cap" style={{ fontWeight: 700, color: showPast ? "var(--ember-text)" : undefined }}>{showPast ? fmtDay(yesterday) : `Today, ${fmtDay(day)}`}</p>
         </div>
         {showPast ? null : edit}
       </div>

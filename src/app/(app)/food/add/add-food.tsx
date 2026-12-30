@@ -216,13 +216,13 @@ export function AddFood({ day, back, saved: fromServer, onDone }: { day: string;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       {draft ? null : <div style={{ position: "relative" }}>
-        <span aria-hidden="true" style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "var(--rust)", display: "flex" }}><IconSearch size={20} /></span>
+        <span aria-hidden="true" style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "var(--ember-text)", display: "flex" }}><IconSearch size={20} /></span>
         <input className="fld" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search or describe a meal" aria-label="Search saved foods or describe a meal"
           onKeyDown={(e) => { if (e.key === "Enter" && q.trim() && !shown.length) { e.preventDefault(); onDescribe(); } }}
           style={{ paddingLeft: 44, paddingRight: q ? 52 : undefined, border: "2px solid var(--rust)", width: "100%" }} ref={searchRef} />
         {q ? (
           <button type="button" aria-label="Clear search" onClick={() => { setQ(""); setErr(null); searchRef.current?.focus(); }}
-            style={{ position: "absolute", right: 4, top: "50%", transform: "translateY(-50%)", width: 44, height: 44, border: 0, borderRadius: 10, background: "transparent", color: "var(--muted)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
+            style={{ position: "absolute", right: 4, top: "50%", transform: "translateY(-50%)", width: 48, height: 48, border: 0, borderRadius: 10, background: "transparent", color: "var(--muted)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
             <IconX size={22} />
           </button>
         ) : null}
@@ -313,8 +313,8 @@ export function AddFood({ day, back, saved: fromServer, onDone }: { day: string;
                     </button>
                     <button type="button" disabled={!!busy} onClick={() => (manage ? tapSaved(s) : quickSaved(s))}
                       aria-label={manage ? `Remove ${s.name} from saved foods` : `Log ${amt ?? "one"} ${s.name} now`}
-                      style={{ width: 44, height: 44, borderRadius: 10, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, fontWeight: 700, border: 0, cursor: "pointer",
-                        background: manage ? "var(--tint-crimson)" : "var(--kingfisher)", color: manage ? "var(--crimson)" : "#fff" }}>{manage ? "×" : "+"}</button>
+                      style={{ width: 48, height: 48, borderRadius: 10, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, fontWeight: 700, border: 0, cursor: "pointer",
+                        background: manage ? "var(--tint-crimson)" : "#1b6f89", color: manage ? "var(--bad-text)" : "#fff" }}>{manage ? "×" : "+"}</button>
                   </div>
                 );
               })}
@@ -351,7 +351,7 @@ export function AddFood({ day, back, saved: fromServer, onDone }: { day: string;
               <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>✓ {added[added.length - 1].name}</span>
               <span className="num" style={{ flexShrink: 0 }}>{Math.round(added[added.length - 1].kcal)} kcal</span>
             </p>
-            <button type="button" className="btn" onClick={finish} style={{ background: "var(--kingfisher)", borderColor: "var(--kingfisher)", color: "#fff", minWidth: 0, whiteSpace: "nowrap", overflow: "hidden" }}>
+            <button type="button" className="btn" onClick={finish} style={{ background: "#1b6f89", borderColor: "#1b6f89", color: "#fff", minWidth: 0, whiteSpace: "nowrap", overflow: "hidden" }}>
               Done · {added.length} added · {Math.round(added.reduce((t, a) => t + a.kcal, 0)).toLocaleString("en-US")} kcal
             </button>
           </div>

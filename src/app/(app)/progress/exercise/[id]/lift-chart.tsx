@@ -77,7 +77,7 @@ export function LiftChart({ points, units, assisted = false }: { points: LiftPoi
           return (
             <g key={q.date + i}>
               <circle cx={sx(q.date)} cy={sy(q.top)} r={hit ? 6 : q.pr ? 5 : 3.6} fill={hit ? "#fff" : c} stroke={c} strokeWidth={hit ? 2.4 : 0} />
-              {q.pr ? <text x={sx(q.date)} y={sy(q.top) - 9} textAnchor="middle" fontSize={12} fontWeight={800} fill="var(--rust)" fontFamily="Inter Variable, Inter, sans-serif">PR</text> : null}
+              {q.pr ? <text x={sx(q.date)} y={sy(q.top) - 9} textAnchor="middle" fontSize={14} fontWeight={800} fill="var(--ember-text)" fontFamily="Inter Variable, Inter, sans-serif">PR</text> : null}
             </g>
           );
         })}

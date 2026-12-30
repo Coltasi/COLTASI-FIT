@@ -15,8 +15,8 @@ type Mode = "kg" | "pct";
 type Metric = { key: MetricKey; label: string; mode: Mode; toggle: boolean; color: string; goodDown: boolean };
 const METRICS: Metric[] = [
   { key: "weight", label: "Weight", mode: "kg", toggle: false, color: "var(--navy-fill)", goodDown: true },
-  { key: "fat", label: "Body fat", mode: "pct", toggle: true, color: "var(--rust)", goodDown: true },
-  { key: "muscle", label: "Muscle", mode: "pct", toggle: true, color: "var(--kingfisher)", goodDown: false },
+  { key: "fat", label: "Body fat", mode: "pct", toggle: true, color: "var(--warn-fill)", goodDown: true },
+  { key: "muscle", label: "Muscle", mode: "pct", toggle: true, color: "#1b6f89", goodDown: false },
 ];
 const STORE_KEY = "coltasi.bodycomp.selected";
 /** "All" overlays the three as change in mass since one shared starting scan, so they share an honest axis. */
@@ -35,7 +35,7 @@ type RangeKey = (typeof RANGES)[number]["k"];
 /** On the coloured card: light green when moving the right way, light red when not. */
 const GOOD = "#7fe0bd", BAD = "#ffb3a6";
 const goodColor = (d: number, goodDown: boolean | null) =>
-  goodDown == null || Math.abs(d) < 0.05 ? "rgba(255,255,255,.75)" : (d < 0) === goodDown ? GOOD : BAD;
+  goodDown == null || Math.abs(d) < 0.05 ? "rgba(255,255,255,.94)" : (d < 0) === goodDown ? GOOD : BAD;
 
 /** Body: pick a metric, see one big number with its change, one chart, and a time range under it. */
 export function BodyCompChart({ series: raw, units, weightNote, initial }: {
@@ -100,7 +100,7 @@ export function BodyCompChart({ series: raw, units, weightNote, initial }: {
   // Buttons: terracotta on the navy card, navy on the terracotta and blue cards; idle ones are a soft tint.
   const onNavy = bg === ALL_COLOR || sel.key === "weight";
   const accent = onNavy ? "var(--rust)" : "var(--ink-fixed)";
-  const idle = onNavy ? "rgba(92,192,216,.22)" : "rgba(255,255,255,.18)";
+  const idle = onNavy ? "rgba(92,192,216,.22)" : "rgba(0,0,0,.18)";
   const first = pts[0];
   const active = pts.find((p) => p.d === pick) ?? pts.at(-1)!;
   const change = val(sel, active) - val(sel, first);
@@ -176,13 +176,13 @@ export function BodyCompChart({ series: raw, units, weightNote, initial }: {
     <div style={{ background: bg, color: "#fff", borderRadius: 18, padding: 18, display: "flex", flexDirection: "column", gap: 16, transition: "background .2s" }}>
       <div role="radiogroup" aria-label="Metric" style={{ display: "grid", gridTemplateColumns: `repeat(${METRICS.length + 1}, minmax(0,1fr))`, gap: 6 }}>
         <button type="button" role="radio" aria-checked={showAll} disabled={!hasAll} onClick={() => select("all")}
-          style={{ height: 46, borderRadius: 12, border: 0, padding: 0, cursor: hasAll ? "pointer" : "default", font: "inherit", fontSize: 16, fontWeight: 700, minWidth: 0,
+          style={{ height: 48, borderRadius: 12, border: 0, padding: 0, cursor: hasAll ? "pointer" : "default", font: "inherit", fontSize: 16, fontWeight: 700, minWidth: 0,
             background: showAll ? accent : idle, color: "#fff", opacity: hasAll ? 1 : 0.45 }}>All</button>
         {METRICS.map((m) => {
           const on = !showAll && m.key === sel.key, has = series[m.key].length > 0;
           return (
             <button key={m.key} type="button" role="radio" aria-checked={on} disabled={!has} onClick={() => select(m.key)}
-              style={{ height: 46, borderRadius: 12, border: 0, padding: 0, cursor: has ? "pointer" : "default", font: "inherit", fontSize: 16, fontWeight: 700, minWidth: 0,
+              style={{ height: 48, borderRadius: 12, border: 0, padding: 0, cursor: has ? "pointer" : "default", font: "inherit", fontSize: 16, fontWeight: 700, minWidth: 0,
                 background: on ? accent : idle, color: "#fff", opacity: has ? 1 : 0.45 }}>{m.key === "fat" ? "Fat" : m.label}</button>
           );
         })}
@@ -193,7 +193,7 @@ export function BodyCompChart({ series: raw, units, weightNote, initial }: {
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
             <div style={{ minWidth: 0 }}>
               <p style={{ fontSize: 22, fontWeight: 800, color: "#fff", lineHeight: 1.2 }}>Change</p>
-              <p style={{ fontSize: 16, color: "rgba(255,255,255,.75)", marginTop: 2 }}>
+              <p style={{ fontSize: 16, color: "rgba(255,255,255,.94)", marginTop: 2 }}>
                 {pick ? `${fmtDate(allDates[0])} to ${fmtDate(allActive)}` : `since ${fmtDate(allDates[0])}`}
               </p>
             </div>
@@ -201,7 +201,7 @@ export function BodyCompChart({ series: raw, units, weightNote, initial }: {
               {(["kg", "lb", "pct"] as const).map((v) => (
                 <button key={v} type="button" role="radio" aria-checked={allUnit === v}
                   onClick={() => { setAllUnit(v); try { localStorage.setItem(ALL_UNIT_KEY, v); } catch { /* ignore */ } }}
-                  style={{ height: 40, minWidth: 44, borderRadius: 10, border: 0, cursor: "pointer", font: "inherit", fontSize: 16, fontWeight: 700,
+                  style={{ height: 48, minWidth: 44, borderRadius: 10, border: 0, cursor: "pointer", font: "inherit", fontSize: 16, fontWeight: 700,
                     background: allUnit === v ? accent : "transparent", color: "#fff" }}>{v === "pct" ? "%" : v}</button>
               ))}
             </div>
@@ -209,7 +209,7 @@ export function BodyCompChart({ series: raw, units, weightNote, initial }: {
           <div style={{ display: "grid", gridTemplateColumns: `repeat(${lines.length}, minmax(0,1fr))`, gap: 12 }}>
             {lines.map((l) => (
               <div key={l.key} style={{ borderTop: `4px solid ${l.color}`, paddingTop: 8 }}>
-                <p style={{ fontSize: 16, color: "rgba(255,255,255,.75)" }}>{l.label}</p>
+                <p style={{ fontSize: 16, color: "rgba(255,255,255,.94)" }}>{l.label}</p>
                 <p className="num" style={{ fontSize: 28, fontWeight: 800, color: "#fff", lineHeight: 1.2 }}>{signed(delta(l.key, allActive))}</p>
               </div>
             ))}
@@ -222,7 +222,7 @@ export function BodyCompChart({ series: raw, units, weightNote, initial }: {
             {ticks0.map((t) => (
               <g key={t}>
                 <line x1={0} x2={right} y1={ay(t)} y2={ay(t)} stroke={t === 0 ? "rgba(255,255,255,.5)" : "rgba(255,255,255,.15)"} />
-                <text x={W} y={ay(t) + 5} textAnchor="end" fontSize={15} fill="rgba(255,255,255,.75)" fontFamily="Inter Variable, Inter, sans-serif">{t > 0 ? `+${t}` : t < 0 ? `−${-t}` : 0}</text>
+                <text x={W} y={ay(t) + 5} textAnchor="end" fontSize={15} fill="rgba(255,255,255,.94)" fontFamily="Inter Variable, Inter, sans-serif">{t > 0 ? `+${t}` : t < 0 ? `−${-t}` : 0}</text>
               </g>
             ))}
             {pick ? <line x1={ax(allActive)} x2={ax(allActive)} y1={top} y2={aBottom} stroke="rgba(255,255,255,.5)" strokeDasharray="3 3" /> : null}
@@ -234,7 +234,7 @@ export function BodyCompChart({ series: raw, units, weightNote, initial }: {
               </g>
             ))}
             {allMonths.map((m) => (
-              <text key={m.d} x={Math.min(Math.max(ax(m.d), 16), right - 12)} y={AH - 2} textAnchor="middle" fontSize={15} fill="rgba(255,255,255,.75)" fontFamily="Inter Variable, Inter, sans-serif">{m.l}</text>
+              <text key={m.d} x={Math.min(Math.max(ax(m.d), 16), right - 12)} y={AH - 2} textAnchor="middle" fontSize={15} fill="rgba(255,255,255,.94)" fontFamily="Inter Variable, Inter, sans-serif">{m.l}</text>
             ))}
           </svg>
         </>
@@ -243,10 +243,10 @@ export function BodyCompChart({ series: raw, units, weightNote, initial }: {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
       <div style={{ minWidth: 0 }}>
         <p className="num" style={{ fontSize: 40, fontWeight: 800, color: "#fff", letterSpacing: "-0.02em", lineHeight: 1.1 }}>
-          {fmt(val(sel, active))}<span style={{ fontSize: 18, fontWeight: 600, color: "rgba(255,255,255,.75)", marginLeft: isPct(sel) ? 2 : 6 }}>{suffix(sel)}</span>
+          {fmt(val(sel, active))}<span style={{ fontSize: 18, fontWeight: 600, color: "rgba(255,255,255,.94)", marginLeft: isPct(sel) ? 2 : 6 }}>{suffix(sel)}</span>
         </p>
-        {isPct(sel) && sel.key === "muscle" ? <p style={{ fontSize: 16, color: "rgba(255,255,255,.85)" }}>of your body weight</p> : null}
-        <p style={{ fontSize: 16, fontWeight: 700, marginTop: 4, color: active.d === first.d ? "rgba(255,255,255,.75)" : goodColor(change, sel.goodDown) }}>
+        {isPct(sel) && sel.key === "muscle" ? <p style={{ fontSize: 16, color: "rgba(255,255,255,.94)" }}>of your body weight</p> : null}
+        <p style={{ fontSize: 16, fontWeight: 700, marginTop: 4, color: !onNavy || active.d === first.d ? "#fff" : goodColor(change, sel.goodDown) }}>
           {active.d === first.d ? fmtDate(active.d) : pick ? `${fmtDate(active.d)} · ${changeText}` : changeText}
         </p>
         {sel.key === "weight" && weightNote ? (
@@ -262,7 +262,7 @@ export function BodyCompChart({ series: raw, units, weightNote, initial }: {
               const on = modes[sel.key] === v;
               return (
                 <button key={v} type="button" role="radio" aria-checked={on} onClick={() => setMode(sel.key, v)}
-                  style={{ height: 40, minWidth: 48, padding: "0 12px", borderRadius: 10, border: 0, cursor: "pointer", font: "inherit", fontSize: 16, fontWeight: 700,
+                  style={{ height: 48, minWidth: 48, padding: "0 12px", borderRadius: 10, border: 0, cursor: "pointer", font: "inherit", fontSize: 16, fontWeight: 700,
                     background: on ? accent : "transparent", color: "#fff" }}>{v === "kg" ? unit(units) : "%"}</button>
               );
             })}
@@ -278,7 +278,7 @@ export function BodyCompChart({ series: raw, units, weightNote, initial }: {
         {ticks.map((t, i) => (
           <g key={i}>
             <line x1={0} x2={right} y1={sy(t)} y2={sy(t)} stroke={i === 1 ? "rgba(255,255,255,.35)" : "rgba(255,255,255,.15)"} />
-            <text x={W} y={sy(t) + 5} textAnchor="end" fontSize={15} fill="rgba(255,255,255,.75)" fontFamily="Inter Variable, Inter, sans-serif">{t}</text>
+            <text x={W} y={sy(t) + 5} textAnchor="end" fontSize={15} fill="rgba(255,255,255,.94)" fontFamily="Inter Variable, Inter, sans-serif">{t}</text>
           </g>
         ))}
         {pick ? <line x1={sx(active.d)} x2={sx(active.d)} y1={top} y2={bottom} stroke="rgba(255,255,255,.5)" strokeDasharray="3 3" /> : null}
@@ -291,7 +291,7 @@ export function BodyCompChart({ series: raw, units, weightNote, initial }: {
           return <circle key={p.d} cx={sx(p.d)} cy={sy(val(sel, p))} r={hit ? 6 : 3} fill={hit ? sel.color : "#fff"} stroke="#fff" strokeWidth={hit ? 3 : 0} />;
         })}
         {months.map((m) => (
-          <text key={m.l} x={Math.min(Math.max(sx(m.d), 16), right - 12)} y={H - 2} textAnchor="middle" fontSize={15} fill="rgba(255,255,255,.75)" fontFamily="Inter Variable, Inter, sans-serif">{m.l}</text>
+          <text key={m.l} x={Math.min(Math.max(sx(m.d), 16), right - 12)} y={H - 2} textAnchor="middle" fontSize={15} fill="rgba(255,255,255,.94)" fontFamily="Inter Variable, Inter, sans-serif">{m.l}</text>
         ))}
       </svg>
       </>
@@ -302,7 +302,7 @@ export function BodyCompChart({ series: raw, units, weightNote, initial }: {
           const on = range === r.k;
           return (
             <button key={r.k} type="button" aria-pressed={on} onClick={() => { setRange(r.k); setPick(null); }}
-              style={{ height: 44, borderRadius: 12, cursor: "pointer", font: "inherit", fontSize: 16, fontWeight: 700,
+              style={{ height: 48, borderRadius: 12, cursor: "pointer", font: "inherit", fontSize: 16, fontWeight: 700,
                 border: 0, background: on ? accent : idle, color: "#fff" }}>{r.l}</button>
           );
         })}

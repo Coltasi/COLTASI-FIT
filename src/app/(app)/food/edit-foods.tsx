@@ -98,7 +98,7 @@ export function EditFoods({ items, day, today, min, exitHref, onExit }: { items:
               <input className="fld" aria-label="Name" value={r.name} disabled={r.remove} onChange={(e) => set(i, { name: e.target.value })}
                 style={{ flexGrow: 1, textDecoration: r.remove ? "line-through" : undefined }} />
               <button type="button" onClick={() => set(i, { remove: !r.remove })} aria-label={r.remove ? `Keep ${r.name}` : `Remove ${r.name}`}
-                style={{ height: 50, padding: "0 14px", borderRadius: 12, border: "1.5px solid var(--rust)", background: r.remove ? "var(--rust)" : "transparent", color: r.remove ? "#fff" : "var(--rust)", fontWeight: 700, fontSize: 15, cursor: "pointer" }}>
+                style={{ height: 50, padding: "0 14px", borderRadius: 12, border: "1.5px solid var(--rust)", background: r.remove ? "var(--rust)" : "transparent", color: r.remove ? "#fff" : "var(--ember-text)", fontWeight: 700, fontSize: 15, cursor: "pointer" }}>
                 {r.remove ? "Undo" : "Remove"}
               </button>
             </div>

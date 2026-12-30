@@ -116,13 +116,13 @@ export function PushSettings() {
   return (
     <div className="row" style={{ minHeight: 64, flexDirection: "column", alignItems: "stretch", gap: 12, background: paused ? "var(--tint-ember-soft)" : undefined }}>
       <div style={{ minWidth: 0 }}>
-        <p style={{ fontSize: 16, fontWeight: 700, color: paused ? "var(--rust)" : undefined }}>{paused ? "Reminders are paused" : state === "on" ? "Reminders are on" : "Phone notifications"}</p>
+        <p style={{ fontSize: 16, fontWeight: 700, color: paused ? "var(--ember-text)" : undefined }}>{paused ? "Reminders are paused" : state === "on" ? "Reminders are on" : "Phone notifications"}</p>
         <p className="cap">{msg ?? note}</p>
       </div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        {state === "on" && <button type="button" className="btn2" style={{ height: 44 }} disabled={busy} onClick={() => { setBusy(true); sendTest().finally(() => setBusy(false)); }}>Send test</button>}
+        {state === "on" && <button type="button" className="btn2" style={{ height: 48 }} disabled={busy} onClick={() => { setBusy(true); sendTest().finally(() => setBusy(false)); }}>Send test</button>}
         {state === "off" && <button type="button" className="btn small" disabled={busy} onClick={enable}>Turn on</button>}
-        {state === "on" && <button type="button" className="btn2" style={{ height: 44 }} disabled={busy} onClick={disable}>Turn off</button>}
+        {state === "on" && <button type="button" className="btn2" style={{ height: 48 }} disabled={busy} onClick={disable}>Turn off</button>}
       </div>
     </div>
   );

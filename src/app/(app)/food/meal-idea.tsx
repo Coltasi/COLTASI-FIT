@@ -48,7 +48,7 @@ export function MealIdea() {
             fontSize: 18, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", gap: 10, cursor: "pointer", opacity: loading ? 0.7 : 1 }}>
           <Spark />{loading ? "Thinking up a meal…" : "Meal idea"}
         </button>
-        {err ? <p role="alert" style={{ fontSize: 16, fontWeight: 600, color: "var(--crimson)", margin: 0 }}>{err}</p> : null}
+        {err ? <p role="alert" style={{ fontSize: 16, fontWeight: 600, color: "var(--bad-text)", margin: 0 }}>{err}</p> : null}
       </div>
     );
   }
@@ -61,16 +61,16 @@ export function MealIdea() {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
         <h2 className="sec" style={{ marginRight: "auto" }}>Meal idea</h2>
         <button type="button" disabled={logging || loading} onClick={load} aria-label="Another idea"
-          style={{ width: 44, height: 44, margin: "-10px 12px -10px 0", border: 0, background: "transparent", color: "var(--kingfisher)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
+          style={{ width: 48, height: 48, margin: "-12px 10px -12px 0", border: 0, background: "transparent", color: "var(--kingfisher-text)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
           <Refresh spinning={loading} />
         </button>
         <button type="button" onClick={() => { setIdea(null); setErr(null); setLogErr(null); }} aria-label="Close meal idea"
-          style={{ width: 44, height: 44, margin: "-10px -12px -10px 0", border: 0, background: "transparent", color: "var(--muted)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
+          style={{ width: 48, height: 48, margin: "-12px -12px -12px 0", border: 0, background: "transparent", color: "var(--muted)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
           <IconX size={20} />
         </button>
       </div>
 
-      {err ? <p role="alert" style={{ fontSize: 16, fontWeight: 600, color: "var(--crimson)", margin: "8px 0" }}>{err}</p> : null}
+      {err ? <p role="alert" style={{ fontSize: 16, fontWeight: 600, color: "var(--bad-text)", margin: "8px 0" }}>{err}</p> : null}
 
       <p style={{ fontSize: 18, fontWeight: 800, lineHeight: 1.3, margin: "10px 0 6px" }}>{dishTitle(idea.title, foods)}</p>
 
@@ -79,7 +79,7 @@ export function MealIdea() {
         return (
           <button key={i} type="button" disabled={!can} aria-label={can ? `Swap ${f.name}, ${amountText(f)}` : undefined}
             onClick={() => setPick((p) => p.map((v, j) => (j === i ? v + 1 : v)))}
-            style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 14, width: "100%", minHeight: 44, padding: "6px 0", border: 0, background: "transparent", color: "var(--navy)", fontSize: 16, textAlign: "left", cursor: can ? "pointer" : "default" }}>
+            style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 14, width: "100%", minHeight: 48, padding: "6px 0", border: 0, background: "transparent", color: "var(--navy)", fontSize: 16, textAlign: "left", cursor: can ? "pointer" : "default" }}>
             <span style={{ minWidth: 0, lineHeight: 1.3 }}>{f.name}</span>
             <span style={{ color: "var(--muted)", whiteSpace: "nowrap" }}>{amountText(f)}</span>
           </button>
@@ -111,7 +111,7 @@ export function MealIdea() {
           <div key={k} style={{ marginTop: 14 }}>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 68px 68px", textAlign: "right", marginBottom: 6 }}>
               <span style={{ textAlign: "left" }}>{label}</span>
-              <span className="num" style={{ color: bad ? "var(--crimson)" : "var(--navy)" }}>{num(idea.eaten[k] + meal[k])}</span>
+              <span className="num" style={{ color: bad ? "var(--bad-text)" : "var(--navy)" }}>{num(idea.eaten[k] + meal[k])}</span>
               <span className="num" style={{ color: "var(--muted)", fontWeight: 500 }}>{target == null ? "–" : num(target)}</span>
             </div>
             <div aria-hidden style={{ display: "flex", height: 6, borderRadius: 3, overflow: "hidden", background: "var(--track)" }}>
@@ -123,7 +123,7 @@ export function MealIdea() {
       })}
       {idea.gaps ? <p style={{ fontSize: 15, color: "var(--muted)", marginTop: 14 }}>Some foods logged today have no fat or carbs, so those totals may be low.</p> : null}
 
-      {logErr ? <p role="alert" style={{ fontSize: 16, fontWeight: 600, color: "var(--crimson)", marginTop: 14 }}>{logErr}</p> : null}
+      {logErr ? <p role="alert" style={{ fontSize: 16, fontWeight: 600, color: "var(--bad-text)", marginTop: 14 }}>{logErr}</p> : null}
       <button type="button" className="btn" disabled={logging || loading} style={{ marginTop: 22 }}
         onClick={() => startLog(async () => {
           setLogErr(null);

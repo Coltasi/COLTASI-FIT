@@ -32,14 +32,14 @@ export default async function HowToPage({ params, searchParams }: PageProps<"/tr
             <div style={{ padding: "14px 16px 6px" }}><p className="ln">Steps</p></div>
             {g.steps.map((t, i) => (
               <div key={i} style={{ display: "grid", gridTemplateColumns: "26px minmax(0,1fr)", gap: 10, padding: "10px 16px", borderTop: i ? "1px solid var(--line-soft)" : undefined }}>
-                <span style={{ width: 24, height: 24, borderRadius: "50%", background: "var(--tint-ember)", color: "var(--rust)", fontSize: 15, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center" }}>{i + 1}</span>
+                <span style={{ width: 24, height: 24, borderRadius: "50%", background: "var(--tint-ember)", color: "var(--ember-text)", fontSize: 15, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center" }}>{i + 1}</span>
                 <p style={{ fontSize: 15, lineHeight: 1.45 }}>{t}</p>
               </div>
             ))}
           </div>
 
           <div className="card cream" style={{ padding: "14px 16px" }}>
-            <p className="ln" style={{ color: "var(--rust)" }}>Common mistake</p>
+            <p className="ln" style={{ color: "var(--ember-text)" }}>Common mistake</p>
             <p style={{ fontSize: 15, lineHeight: 1.45, marginTop: 4 }}>{g.mistake}</p>
           </div>
         </>

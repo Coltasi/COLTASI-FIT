@@ -6,10 +6,10 @@ export type Effort = "slacked" | "okay" | "solid" | "pushed";
 export const EFFORTS: Effort[] = ["slacked", "okay", "solid", "pushed"];
 export const EFFORT_LABEL: Record<Effort, string> = { slacked: "Slacked", okay: "Okay", solid: "Solid", pushed: "Pushed hard" };
 export const EFFORT_COLOR: Record<Effort, { bg: string; fg: string }> = {
-  pushed: { bg: "var(--tint-jade)", fg: "var(--jade)" },
+  pushed: { bg: "var(--tint-jade)", fg: "var(--good-text)" },
   solid: { bg: "var(--tint-blue)", fg: "var(--kingfisher-text)" },
   okay: { bg: "var(--tint-neutral)", fg: "var(--muted)" },
-  slacked: { bg: "var(--tint-ember)", fg: "var(--rust)" },
+  slacked: { bg: "var(--tint-ember)", fg: "var(--ember-text)" },
 };
 export const isEffort = (v: unknown): v is Effort => typeof v === "string" && (EFFORTS as string[]).includes(v);
 

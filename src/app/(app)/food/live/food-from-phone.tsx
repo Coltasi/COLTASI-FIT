@@ -92,9 +92,9 @@ export function FoodFromPhone() {
     <main className="screen" style={{ gap: 20 }}>
       <h1 className="sec">Food</h1>
       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <button type="button" className="btn2" aria-label="Previous day" disabled={day <= min} onClick={() => setDay(addDays(day, -1))} style={{ width: 44, height: 44, padding: 0, fontSize: 22 }}>‹</button>
-        <p className="fld" style={{ flex: 1, minWidth: 0, height: 44, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700 }}>{title}</p>
-        <button type="button" className="btn2" aria-label="Next day" disabled={day >= today} onClick={() => setDay(addDays(day, 1))} style={{ width: 44, height: 44, padding: 0, fontSize: 22 }}>›</button>
+        <button type="button" className="btn2" aria-label="Previous day" disabled={day <= min} onClick={() => setDay(addDays(day, -1))} style={{ width: 48, height: 48, padding: 0, fontSize: 22 }}>‹</button>
+        <p className="fld" style={{ flex: 1, minWidth: 0, height: 48, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700 }}>{title}</p>
+        <button type="button" className="btn2" aria-label="Next day" disabled={day >= today} onClick={() => setDay(addDays(day, 1))} style={{ width: 48, height: 48, padding: 0, fontSize: 22 }}>›</button>
       </div>
 
       <button type="button" className="btn" style={{ height: 60, borderRadius: 16, fontSize: 18 }} onClick={() => setView({ v: "add" })}><IconPlus size={22} />Add food</button>

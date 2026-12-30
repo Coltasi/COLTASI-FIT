@@ -40,7 +40,7 @@ export function GarminConnect({ status }: { status: GarminStatus | null }) {
     } finally { setBusy(null); }
   }
 
-  const note = msg ? <p style={{ fontSize: 16, fontWeight: 600, color: msg.ok ? "var(--jade)" : "var(--crimson)" }} role="status">{msg.text}</p> : null;
+  const note = msg ? <p style={{ fontSize: 16, fontWeight: 600, color: msg.ok ? "var(--good-text)" : "var(--bad-text)" }} role="status">{msg.text}</p> : null;
 
   if (status) {
     return (
@@ -53,7 +53,7 @@ export function GarminConnect({ status }: { status: GarminStatus | null }) {
             {status.key_hint ? ` · key ending ${status.key_hint}` : ""}
           </p>
           {status.last_error && (!status.last_sync_at || (status.last_error_at ?? "") > status.last_sync_at) ? (
-            <p style={{ fontSize: 16, fontWeight: 600, color: "var(--crimson)" }}>Last sync failed: {status.last_error} If your key expired, make a new one and paste it below.</p>
+            <p style={{ fontSize: 16, fontWeight: 600, color: "var(--bad-text)" }}>Last sync failed: {status.last_error} If your key expired, make a new one and paste it below.</p>
           ) : null}
           {note}
           <button type="button" className="btn" disabled={!!busy} onClick={() => call("sync")}>{busy === "sync" ? "Syncing…" : "Sync now"}</button>
@@ -61,7 +61,7 @@ export function GarminConnect({ status }: { status: GarminStatus | null }) {
 
         <KeyForm label="Replace key" hint="Garmin keys expire. When Garmin emails you, make a new key and paste it here." keyVal={key} setKey={setKey} busy={busy} onSubmit={() => call("connect", { key })} />
 
-        <button type="button" className="btn2" style={{ color: "var(--crimson)" }} disabled={!!busy} onClick={() => call("disconnect")}>{busy === "disconnect" ? "Disconnecting…" : "Disconnect Garmin"}</button>
+        <button type="button" className="btn2" style={{ color: "var(--bad-text)" }} disabled={!!busy} onClick={() => call("disconnect")}>{busy === "disconnect" ? "Disconnecting…" : "Disconnect Garmin"}</button>
       </>
     );
   }

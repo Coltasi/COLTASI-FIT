@@ -41,7 +41,7 @@ export function FinishBar({ sessionId, editing, pending, start }: { sessionId: s
           <div><button className="btn" type="submit" disabled={pending}>Finish workout</button></div>
         </form>
       )}
-      {finishNote ? <p style={{ margin: 0, fontSize: 16, fontWeight: 600, color: "var(--rust)" }}>{finishNote}</p> : null}
+      {finishNote ? <p style={{ margin: 0, fontSize: 16, fontWeight: 600, color: "var(--ember-text)" }}>{finishNote}</p> : null}
     </>
   );
 }

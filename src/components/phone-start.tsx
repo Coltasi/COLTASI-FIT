@@ -55,7 +55,7 @@ export function PhoneStartForm({ action, children, style }: {
   return (
     <form style={style} onSubmit={(e) => { e.preventDefault(); submit(new FormData(e.currentTarget)); }}>
       <fieldset disabled={pending} style={{ border: 0, padding: 0, margin: 0, minWidth: 0, display: "contents" }}>{children}</fieldset>
-      {note ? <p style={{ margin: 0, fontSize: 16, fontWeight: 600, color: "var(--rust)" }}>{note}</p> : null}
+      {note ? <p style={{ margin: 0, fontSize: 16, fontWeight: 600, color: "var(--ember-text)" }}>{note}</p> : null}
     </form>
   );
 }

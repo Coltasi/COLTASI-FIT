@@ -28,7 +28,7 @@ function StartButton({ label, disabled }: { label: string; disabled: boolean }) 
 }
 
 const secondary = {
-  height: 46, borderRadius: 12, border: 0, background: "var(--navy-2)", color: "#fff", fontSize: 16, fontWeight: 700,
+  height: 48, borderRadius: 12, border: 0, background: "var(--navy-2)", color: "#fff", fontSize: 16, fontWeight: 700,
   display: "flex", alignItems: "center", justifyContent: "center", textDecoration: "none", cursor: "pointer", fontFamily: "inherit",
   padding: "0 10px", whiteSpace: "nowrap" as const, overflow: "hidden", textOverflow: "ellipsis", minWidth: 0,
 };
@@ -110,7 +110,7 @@ export function StartForm({ dayId, dayName, program, eyebrow, meta, units, lifts
                 <p className="t" style={{ overflowWrap: "anywhere" }}>{l.name}</p>
                 <p className="s">{l.plan}</p>
                 {l.coach ? (
-                  <p style={{ marginTop: 6, fontSize: 15, fontWeight: 700, lineHeight: 1.35, color: l.coach.tone === "up" ? "var(--jade)" : "var(--rust)" }}>
+                  <p style={{ marginTop: 6, fontSize: 15, fontWeight: 700, lineHeight: 1.35, color: l.coach.tone === "up" ? "var(--good-text)" : "var(--ember-text)" }}>
                     Coach: {l.coach.text}
                   </p>
                 ) : null}
@@ -139,7 +139,7 @@ export function StartForm({ dayId, dayName, program, eyebrow, meta, units, lifts
                   style={{
                     height: 50, borderRadius: 12, fontSize: 16, fontWeight: 700, cursor: "pointer", fontFamily: "inherit",
                     border: on ? "2px solid var(--rust)" : "1px solid var(--line-strong)",
-                    background: on ? "var(--tint-ember)" : "var(--surface)", color: on ? "var(--rust)" : "var(--navy)",
+                    background: on ? "var(--tint-ember)" : "var(--surface)", color: on ? "var(--ember-text)" : "var(--navy)",
                   }}>
                   {on ? "✓ " : ""}{o.l}
                 </button>

@@ -57,8 +57,8 @@ export function InstallCard() {
       </div>
       {prompt ? (
         <div style={{ display: "flex", gap: 8 }}>
-          <button type="button" className="ghost" style={{ height: 44 }} onClick={dismiss}>Not now</button>
-          <button type="button" className="btn" style={{ height: 44 }}
+          <button type="button" className="ghost" style={{ height: 48 }} onClick={dismiss}>Not now</button>
+          <button type="button" className="btn" style={{ height: 48 }}
             onClick={async () => { await prompt.prompt(); const r = await prompt.userChoice; if (r.outcome === "accepted") setInstalled(true); setPrompt(null); }}>
             Install
           </button>

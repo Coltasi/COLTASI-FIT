@@ -94,7 +94,7 @@ export function DayOff({ skip }: { skip: { dayName: string | null; reason: SkipD
   return (
     <section className="card cream" aria-label="Not lifting today" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 10 }}>
       <div>
-        <p className="lab" style={{ color: "var(--rust)", fontWeight: 800 }}>{dayOffStatus(reason)}</p>
+        <p className="lab" style={{ color: "var(--ember-text)", fontWeight: 800 }}>{dayOffStatus(reason)}</p>
         <p style={{ fontSize: 17, fontWeight: 700, marginTop: 4, lineHeight: 1.35 }}>{dayName ? `${dayName} stays next.` : "Your next workout stays next."} {reason === "sport" ? "Enjoy it." : "Rest up."}</p>
         {note ? <p className="cap" style={{ marginTop: 4, lineHeight: 1.45 }}>{note}</p> : null}
       </div>

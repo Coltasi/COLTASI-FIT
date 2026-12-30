@@ -26,8 +26,8 @@ export function isGood(k: ScaleKey, v: number): boolean {
   return s.goodHigh ? v >= s.line : v <= s.line;
 }
 export const TONE = {
-  good: { fg: "var(--jade)", bg: "var(--tint-jade)", onNavy: "#7fd6b8" },
-  bad: { fg: "var(--crimson)", bg: "var(--tint-crimson)", onNavy: "#f5a08f" },
+  good: { fg: "var(--good-text)", bg: "var(--tint-jade)", onNavy: "#7fd6b8" },
+  bad: { fg: "var(--bad-text)", bg: "var(--tint-crimson)", onNavy: "#f5a08f" },
 } as const;
 export const tone = (k: ScaleKey, v: number) => (isGood(k, v) ? TONE.good : TONE.bad);
 

@@ -119,7 +119,7 @@ export function StepsScreen({ data, today, initialDay }: { data: { day: string; 
           <div style={{ display: "grid", gridAutoFlow: "column", gridAutoColumns: "minmax(0,1fr)", gap: 8 }}>
             <button type="button" className="btn2" onClick={() => setDay(today)} style={{ width: "100%", height: 48, borderRadius: 12, fontSize: 16, color: "var(--navy)" }}>Back to today</button>
             {cur != null && editable ? (
-              <button type="button" className="btn2" disabled={pending} onClick={() => void store(null)} style={{ width: "100%", height: 48, borderRadius: 12, fontSize: 16, color: "var(--crimson)" }}>Delete entry</button>
+              <button type="button" className="btn2" disabled={pending} onClick={() => void store(null)} style={{ width: "100%", height: 48, borderRadius: 12, fontSize: 16, color: "var(--bad-text)" }}>Delete entry</button>
             ) : null}
           </div>
         ) : null}
@@ -129,10 +129,10 @@ export function StepsScreen({ data, today, initialDay }: { data: { day: string; 
         <div role="group" aria-label="Time range" style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0,1fr))", gap: 6 }}>
           {MAIN.map((x) => (
             <button key={x.k} type="button" aria-pressed={range === x.k} onClick={() => { pickRange(x.k); setMore(false); }} className="pill"
-              style={{ padding: 0, minWidth: 0, height: 42, fontSize: 16, ...(range === x.k ? { background: "var(--rust)", borderColor: "var(--rust)", color: "#fff", fontWeight: 800 } : {}) }}>{x.l}</button>
+              style={{ padding: 0, minWidth: 0, height: 48, fontSize: 16, ...(range === x.k ? { background: "var(--rust)", borderColor: "var(--rust)", color: "#fff", fontWeight: 800 } : {}) }}>{x.l}</button>
           ))}
           <button type="button" aria-expanded={more} onClick={() => setMore((m) => !m)} className="pill"
-            style={{ padding: 0, minWidth: 0, height: 42, fontSize: 16, ...(MORE.some((x) => x.k === range) ? { background: "var(--rust)", borderColor: "var(--rust)", color: "#fff", fontWeight: 800 } : {}) }}>
+            style={{ padding: 0, minWidth: 0, height: 48, fontSize: 16, ...(MORE.some((x) => x.k === range) ? { background: "var(--rust)", borderColor: "var(--rust)", color: "#fff", fontWeight: 800 } : {}) }}>
             {MORE.find((x) => x.k === range)?.l ?? "More"}
           </button>
         </div>
@@ -140,7 +140,7 @@ export function StepsScreen({ data, today, initialDay }: { data: { day: string; 
           <div role="group" aria-label="Longer ranges" style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 6 }}>
             {MORE.map((x) => (
               <button key={x.k} type="button" aria-pressed={range === x.k} onClick={() => { pickRange(x.k); setMore(false); }} className="pill"
-                style={{ padding: 0, minWidth: 0, height: 42, fontSize: 16, ...(range === x.k ? { background: "var(--rust)", borderColor: "var(--rust)", color: "#fff", fontWeight: 800 } : {}) }}>{x.l}</button>
+                style={{ padding: 0, minWidth: 0, height: 48, fontSize: 16, ...(range === x.k ? { background: "var(--rust)", borderColor: "var(--rust)", color: "#fff", fontWeight: 800 } : {}) }}>{x.l}</button>
             ))}
           </div>
         ) : null}

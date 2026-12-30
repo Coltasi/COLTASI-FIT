@@ -43,7 +43,7 @@ export function MindChart({ data, today }: { data: MindDay[]; today: string }) {
       <p className="sec">Trend</p>
       <div className="segc" role="tablist" aria-label="Show" style={{ gridTemplateColumns: "repeat(3, minmax(0,1fr))" }}>
         {TABS.map((t) => (
-          <button key={t.k} type="button" role="tab" aria-selected={tab === t.k} className={tab === t.k ? "on" : ""} onClick={() => setTab(t.k)} style={{ height: 44, fontSize: 16 }}>{t.l}</button>
+          <button key={t.k} type="button" role="tab" aria-selected={tab === t.k} className={tab === t.k ? "on" : ""} onClick={() => setTab(t.k)} style={{ height: 48, fontSize: 16 }}>{t.l}</button>
         ))}
       </div>
       <div role="group" aria-label="Time range" style={{ display: "grid", gridTemplateColumns: `repeat(${RANGES.length}, minmax(0,1fr))`, gap: 6 }}>
@@ -56,7 +56,7 @@ export function MindChart({ data, today }: { data: MindDay[]; today: string }) {
       {rows.length ? (
         <>
           <div className="stat">
-            <b style={{ color: avg == null ? undefined : good(tab, avg) ? "var(--jade)" : "var(--crimson)" }}>{avg == null ? "–" : `${avgFive(avg)} / 5`}</b>
+            <b style={{ color: avg == null ? undefined : good(tab, avg) ? "var(--good-text)" : "var(--bad-text)" }}>{avg == null ? "–" : `${avgFive(avg)} / 5`}</b>
             <span>avg {label.toLowerCase()}{avg != null && avgPrev != null ? `, ${avg >= avgPrev ? "up" : "down"} from ${avgFive(avgPrev)}` : ""}</span>
           </div>
           <div style={{ position: "relative", height: 110 }} role="img" aria-label={`${label} ${weekly ? "per week on average" : "per day"} since ${fmtDate(from)}, out of 5. Green is a good day, red isn't.`}>

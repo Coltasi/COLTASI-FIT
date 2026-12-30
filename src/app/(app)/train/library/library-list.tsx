@@ -27,7 +27,7 @@ export function LibraryList({ groups }: { groups: { name: string; items: { id: s
         </label>
         {q ? (
           <button type="button" aria-label="Clear search" onClick={() => setQ("")}
-            style={{ position: "absolute", right: 4, top: "50%", transform: "translateY(-50%)", width: 44, height: 44, border: 0, borderRadius: 10, background: "transparent", color: "var(--muted)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
+            style={{ position: "absolute", right: 4, top: "50%", transform: "translateY(-50%)", width: 48, height: 48, border: 0, borderRadius: 10, background: "transparent", color: "var(--muted)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
             <IconX size={22} />
           </button>
         ) : null}

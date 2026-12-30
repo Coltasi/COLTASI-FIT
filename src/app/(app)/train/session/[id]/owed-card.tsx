@@ -10,7 +10,7 @@ export function OwedCard({ owed, pending, onAdd, onDrop }: { owed: Owed[]; pendi
           <div style={{ flexGrow: 1, minWidth: 0 }}>
             <p className="ln">{o.name}</p>
             <p className="cap">{owedLine(o)}</p>
-            {o.skips30 >= 3 ? <p className="cap" style={{ color: "var(--rust)" }}>{o.skips30} skips this month. Is it soreness, or should we swap it?</p> : null}
+            {o.skips30 >= 3 ? <p className="cap" style={{ color: "var(--ember-text)" }}>{o.skips30} skips this month. Is it soreness, or should we swap it?</p> : null}
           </div>
           <button type="button" className="btn2" disabled={pending} onClick={() => onAdd(o)} style={{ flexShrink: 0 }}>Add</button>
           <button type="button" disabled={pending} onClick={() => onDrop(o)} className="pill">Drop</button>

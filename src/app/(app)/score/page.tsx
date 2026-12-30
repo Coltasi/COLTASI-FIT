@@ -4,7 +4,7 @@ import { fmtDate, fmtTick } from "@/lib/dates";
 import { changeLine, ON_TRACK } from "@/lib/score";
 import { getScore } from "@/lib/score-data";
 
-const tone = (good: boolean) => (good ? "var(--jade)" : "var(--crimson)");
+const tone = (good: boolean) => (good ? "var(--good-text)" : "var(--bad-text)");
 
 export default async function ScorePage() {
   const { supabase, today, profile } = await getContext();

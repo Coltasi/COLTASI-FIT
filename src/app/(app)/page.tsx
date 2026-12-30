@@ -185,7 +185,7 @@ export default async function OverviewPage() {
         // Rest day or a skipped day: one slim line with the Coach, no big navy card.
         <section className="coachcard" aria-label="Today">
           <span style={{ flex: 1, minWidth: 0 }}>
-            <span className="lab" style={{ display: "block", color: "var(--rust)", fontWeight: 800, letterSpacing: ".06em" }}>{sessionLabel.toUpperCase()}</span>
+            <span className="lab" style={{ display: "block", color: "var(--ember-text)", fontWeight: 800, letterSpacing: ".06em" }}>{sessionLabel.toUpperCase()}</span>
             <span className="disp" style={{ display: "block", fontSize: 19, fontWeight: 800, lineHeight: 1.25, marginTop: 2 }}>{coachLine}</span>
           </span>
         </section>
@@ -211,7 +211,7 @@ export default async function OverviewPage() {
       {track ? (
         <Link prefetch={false} href="/progress" className="card" style={{ padding: 16, display: "flex", alignItems: "center", gap: 14, color: "var(--navy)", textDecoration: "none" }}>
           <span style={{ flex: 1, minWidth: 0 }}>
-            <span className="disp" style={{ display: "block", fontSize: 22, lineHeight: 1.2, color: track.verdict.good == null ? undefined : track.verdict.good ? "var(--pill-good-fg)" : "var(--crimson)" }}>
+            <span className="disp" style={{ display: "block", fontSize: 22, lineHeight: 1.2, color: track.verdict.good == null ? undefined : track.verdict.good ? "var(--pill-good-fg)" : "var(--bad-text)" }}>
               {track.verdict.good == null ? track.verdict.title : track.verdict.good ? "You're on track" : "Not on track yet"}
             </span>
             <span style={{ display: "block", fontSize: 16, lineHeight: 1.4, color: "var(--muted)", marginTop: 4 }}>{track.verdict.short}</span>

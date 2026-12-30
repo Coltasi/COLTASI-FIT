@@ -74,7 +74,7 @@ export default async function SettingsPage() {
             <p style={{ fontSize: 16, fontWeight: 600 }}>Export my data</p><IconChevron />
           </a>
           <details className="row" style={{ display: "block" }}>
-            <summary style={{ listStyle: "none", cursor: "pointer", display: "flex", justifyContent: "space-between", alignItems: "center", minHeight: 32 }}>
+            <summary style={{ listStyle: "none", cursor: "pointer", display: "flex", justifyContent: "space-between", alignItems: "center", minHeight: 48 }}>
               <span style={{ fontSize: 16, fontWeight: 600 }}>Manage household</span>
               <span style={{ fontSize: 15, color: "var(--muted)" }}>{others.length ? `${others.length} other login${others.length > 1 ? "s" : ""}` : "Just you"}</span>
             </summary>
@@ -89,7 +89,7 @@ export default async function SettingsPage() {
       </div>
 
       <form action={signOut} style={{ marginTop: 8 }}>
-        <button type="submit" className="ghost" style={{ color: "var(--crimson)" }}>Sign out</button>
+        <button type="submit" className="ghost" style={{ color: "var(--bad-text)" }}>Sign out</button>
       </form>
     </main>
   );

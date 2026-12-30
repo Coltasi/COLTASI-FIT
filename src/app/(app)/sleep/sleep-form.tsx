@@ -8,8 +8,8 @@ export const MOODS = [
   { v: "energetic", l: "Energetic", c: "var(--lagoon)" },
   { v: "rested", l: "Rested", c: "var(--kingfisher)" },
   { v: "groggy", l: "Groggy", c: "var(--mist)" },
-  { v: "tired", l: "Tired", c: "var(--ember)" },
-  { v: "exhausted", l: "Exhausted", c: "var(--rust)" },
+  { v: "tired", l: "Tired", c: "var(--warn-fill)" },
+  { v: "exhausted", l: "Exhausted", c: "var(--warn-fill)" },
 ];
 const FLAGS = [
   { v: "interrupted", l: "Interrupted" }, { v: "woke_early", l: "Woke early" }, { v: "restless", l: "Restless" },

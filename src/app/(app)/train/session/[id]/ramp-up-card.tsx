@@ -83,10 +83,10 @@ export function RampUpCard({ sessionId, choices, units, onPick }: { sessionId: s
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}
         style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, width: "100%", minHeight: 60, background: "none", border: 0, padding: 0, cursor: "pointer", font: "inherit", textAlign: "left" }}>
         <span style={{ display: "flex", flexDirection: "column" }}>
-          <span style={{ fontSize: 19, fontWeight: 700, color: "var(--rust)" }}>Ramp up</span>
+          <span style={{ fontSize: 19, fontWeight: 700, color: "var(--ember-text)" }}>Ramp up</span>
           {lift ? <span style={{ fontSize: 16, fontWeight: 600, color: "var(--navy)" }}>{lift.name}</span> : null}
         </span>
-        <span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 16, fontWeight: 600, color: all ? "var(--jade)" : "var(--muted)" }}>
+        <span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 16, fontWeight: 600, color: all ? "var(--good-text)" : "var(--muted)" }}>
           {!lift ? "Pick a lift" : all ? "Done" : `${done} of ${rows.length} done`}
           <IconDown style={{ color: "var(--ember-text)", transition: "transform .15s", transform: open ? "rotate(180deg)" : "none" }} />
         </span>

@@ -97,9 +97,9 @@ export function ScanForm({ userId, today }: { userId: string; today: string }) {
       <div className="card" style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 14px 6px 16px", minHeight: 56 }}>
         <label htmlFor="f-day" className="ln" style={{ flexGrow: 1 }}>Scan date</label>
         <input id="f-day" type="date" name="scanned_on" value={day} max={today} required onChange={(e) => { setDay(e.target.value); setDayNote(null); }}
-          style={{ height: 40, borderRadius: 10, padding: "0 10px", fontSize: 16, color: "var(--navy)", background: dayNote?.warn ? "var(--tint-ember)" : "var(--surface)", border: "1px solid var(--line-strong)" }} />
+          style={{ height: 48, borderRadius: 10, padding: "0 10px", fontSize: 16, color: "var(--navy)", background: dayNote?.warn ? "var(--tint-ember)" : "var(--surface)", border: "1px solid var(--line-strong)" }} />
       </div>
-      {dayNote ? <p role="status" style={{ fontSize: 15, marginTop: -8, fontWeight: 600, color: dayNote.warn ? "var(--rust)" : "var(--kingfisher-text)" }}>{dayNote.text}</p> : null}
+      {dayNote ? <p role="status" style={{ fontSize: 15, marginTop: -8, fontWeight: 600, color: dayNote.warn ? "var(--ember-text)" : "var(--kingfisher-text)" }}>{dayNote.text}</p> : null}
       {photos.map((p) => <input key={p.path} type="hidden" name="photo_path" value={p.path} />)}
       {photos.length === 0 ? (
         <p className="cap" style={{ display: "flex", gap: 10, alignItems: "flex-start", lineHeight: 1.45 }}>
@@ -113,7 +113,7 @@ export function ScanForm({ userId, today }: { userId: string; today: string }) {
         ))}
         {photos.length < MAX ? (
           <button type="button" onClick={() => fileRef.current?.click()} disabled={uploading || reading}
-            style={{ height: 96, borderRadius: 14, border: "1.5px dashed var(--mist)", background: "transparent", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4, color: "var(--stone)", cursor: "pointer" }}>
+            style={{ height: 96, borderRadius: 14, border: "1.5px dashed var(--mist)", background: "transparent", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4, color: "var(--muted)", cursor: "pointer" }}>
             {uploading ? <span className="cap">Uploading…</span> : <><span style={{ fontSize: 22, lineHeight: 1 }}>+</span><span className="cap" style={{ fontSize: 15, fontWeight: 600 }}>Add photo</span></>}
           </button>
         ) : null}
@@ -125,7 +125,7 @@ export function ScanForm({ userId, today }: { userId: string; today: string }) {
           <span style={{ fontSize: 15, fontWeight: 600 }}>Reading your scan…</span>
         </div>
       ) : null}
-      {msg ? <p role="status" style={{ fontSize: 15, marginTop: -6, fontWeight: 600, color: msg.err ? "var(--rust)" : "var(--kingfisher-text)" }}>{msg.text}</p> : null}
+      {msg ? <p role="status" style={{ fontSize: 15, marginTop: -6, fontWeight: 600, color: msg.err ? "var(--ember-text)" : "var(--kingfisher-text)" }}>{msg.text}</p> : null}
 
       <div className="card clip">
         {FIELDS.map((f, i) => (
@@ -134,7 +134,7 @@ export function ScanForm({ userId, today }: { userId: string; today: string }) {
             <input id={`f-${f.name}`} name={f.name} inputMode="decimal" className="num" value={vals[f.name] ?? ""}
               onChange={(e) => { setProblems([]); const v = e.target.value.replace(",", "."); setVals((x) => ({ ...x, [f.name]: v })); setFilled((x) => ({ ...x, [f.name]: false })); }}
               style={{
-                width: 86, height: 40, borderRadius: 10, textAlign: "right", padding: "0 10px", fontSize: 16, color: "var(--navy)",
+                width: 86, height: 48, borderRadius: 10, textAlign: "right", padding: "0 10px", fontSize: 16, color: "var(--navy)",
                 border: `1px solid ${filled[f.name] ? "var(--kingfisher)" : "var(--line-strong)"}`, background: filled[f.name] ? "var(--tint-blue)" : "var(--surface)",
               }} />
             <span className="cap" style={{ width: 36 }}>{f.unit}</span>
@@ -142,7 +142,7 @@ export function ScanForm({ userId, today }: { userId: string; today: string }) {
         ))}
       </div>
       {problems.length ? (
-        <div className="card" style={{ padding: "10px 14px", background: "var(--tint-ember)", color: "var(--rust)", fontSize: 15, fontWeight: 600, display: "grid", gap: 4 }} role="alert">
+        <div className="card" style={{ padding: "10px 14px", background: "var(--tint-ember)", color: "var(--ember-text)", fontSize: 15, fontWeight: 600, display: "grid", gap: 4 }} role="alert">
           {problems.map((p) => <p key={p}>{p}</p>)}
         </div>
       ) : null}

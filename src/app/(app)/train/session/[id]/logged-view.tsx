@@ -56,7 +56,7 @@ export function LoggedView({ id, saved, title, date, status, units, lifts, check
           </form>
         ) : null}
       </div>
-      {saved ? <p className="cap" style={{ color: "var(--jade)", fontWeight: 700 }}>Changes saved. Your coach will review this workout again.</p> : null}
+      {saved ? <p className="cap" style={{ color: "var(--good-text)", fontWeight: 700 }}>Changes saved. Your coach will review this workout again.</p> : null}
       {status === "skipped" ? <p className="cap">This session was skipped. Nothing was logged.</p> : null}
 
       {status === "done" ? (
@@ -67,7 +67,7 @@ export function LoggedView({ id, saved, title, date, status, units, lifts, check
               <span style={{ fontSize: 17, fontWeight: 600 }}>{holiday ? "sets done" : "hard sets"}</span>
             </div>
             <div className="tile">
-              <span className="big" style={{ fontSize: 40, color: "var(--rust)" }}>{holiday ? working.reduce((n, z) => n + (z.reps ?? 0), 0) : rated ? failedSets : "–"}</span>
+              <span className="big" style={{ fontSize: 40, color: "var(--ember-text)" }}>{holiday ? working.reduce((n, z) => n + (z.reps ?? 0), 0) : rated ? failedSets : "–"}</span>
               <span style={{ fontSize: 17, fontWeight: 600 }}>{holiday ? "reps" : "to failure"}</span>
             </div>
           </div>
@@ -79,7 +79,7 @@ export function LoggedView({ id, saved, title, date, status, units, lifts, check
           <div className="card" style={{ padding: "0 16px" }}>
             <div className="list">
               <div className="li"><span className="t">Lifts</span><span className="v">{logged.length} of {planned}</span></div>
-              {holiday ? null : <div className="li"><span className="t">Beat last time</span><span className="v" style={{ color: verdict?.better ? "var(--jade)" : undefined }}>{verdict ? `${verdict.better} of ${verdict.compared}` : "–"}</span></div>}
+              {holiday ? null : <div className="li"><span className="t">Beat last time</span><span className="v" style={{ color: verdict?.better ? "var(--good-text)" : undefined }}>{verdict ? `${verdict.better} of ${verdict.compared}` : "–"}</span></div>}
               <div className="li" style={{ borderBottom: 0, flexWrap: "wrap", rowGap: 8 }}>
                 <span className="t">Effort</span>
                 <span style={{ marginLeft: "auto", display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
@@ -94,7 +94,7 @@ export function LoggedView({ id, saved, title, date, status, units, lifts, check
           {verdict || callout ? (
             <div className="card cream" style={{ padding: "14px 16px", display: "flex", flexDirection: "column", gap: 6 }}>
               {verdict ? <p style={{ fontSize: 16, lineHeight: 1.45 }}>{verdict.line}</p> : null}
-              {callout ? <p style={{ fontSize: 15, color: "var(--rust)", fontWeight: 600 }}>{callout}</p> : null}
+              {callout ? <p style={{ fontSize: 15, color: "var(--ember-text)", fontWeight: 600 }}>{callout}</p> : null}
             </div>
           ) : null}
         </>
@@ -116,7 +116,7 @@ export function LoggedView({ id, saved, title, date, status, units, lifts, check
                       <p className="s">{l.sets.length} {l.sets.length === 1 ? "set" : "sets"} · {top(l)}</p>
                       {o ? <span className={`tag ${o.c}`} style={{ display: "inline-block", marginTop: 6 }}>{o.t}</span> : null}
                     </div>
-                    <IconDown style={{ color: "var(--stone)", flexShrink: 0 }} />
+                    <IconDown style={{ color: "var(--muted)", flexShrink: 0 }} />
                   </summary>
                   <div className="card" style={{ marginTop: 10, padding: "8px 16px" }}>
                     <div style={{ display: "grid", gridTemplateColumns: "40px minmax(0,1fr) minmax(0,1fr) 72px", gap: "8px 8px", fontSize: 16, alignItems: "center" }}>

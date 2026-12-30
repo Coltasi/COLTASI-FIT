@@ -150,7 +150,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         <PageHeader
           title={view === "week" && !edit ? "Food trends" : "Food"}
-          above={edit ? <span style={{ color: "var(--rust)", fontWeight: 700 }}>Editing</span> : undefined}
+          above={edit ? <span style={{ color: "var(--ember-text)", fontWeight: 700 }}>Editing</span> : undefined}
         />
         {view === "week" && !edit ? null : <DayNav day={day} today={today} min={min} edit={edit} label={dayTitle} />}
       </div>
@@ -160,7 +160,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
 
       {edit ? (
         <>
-          <div style={{ background: "var(--tint-ember)", border: "1.5px solid var(--rust)", borderRadius: 14, padding: "12px 14px", display: "flex", gap: 10, alignItems: "center", color: "var(--rust)" }}>
+          <div style={{ background: "var(--tint-ember)", border: "1.5px solid var(--rust)", borderRadius: 14, padding: "12px 14px", display: "flex", gap: 10, alignItems: "center", color: "var(--ember-text)" }}>
             <IconPen size={18} />
             <p style={{ fontSize: 15, fontWeight: 600, margin: 0 }}>Change the name, numbers or day, or remove it.</p>
           </div>
@@ -238,7 +238,7 @@ function sundayOf(iso: string): string {
   return addDays(iso, -new Date(iso + "T12:00:00Z").getUTCDay());
 }
 
-const C_PROTEIN = "#d0612f";
+const C_PROTEIN = "#f2b89c";
 
 /** The terracotta TDEE block, the same on both tabs: label row, then one big number with its unit beside it. */
 function TdeeBlock({ energy, sub }: { energy: Energy; sub: string | null }) {
@@ -246,7 +246,7 @@ function TdeeBlock({ energy, sub }: { energy: Energy; sub: string | null }) {
     <div style={{ background: "var(--rust)", borderRadius: 16, padding: "16px 18px", display: "flex", flexDirection: "column", gap: 8 }}>
       <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
         <span style={{ fontSize: 15, fontWeight: 700, letterSpacing: ".06em", textTransform: "uppercase", whiteSpace: "nowrap" }}>You burn</span>
-        <span style={{ background: "rgba(255,255,255,.22)", fontSize: 15, fontWeight: 600, padding: "2px 10px", borderRadius: 999 }}>{energy.source === "watch" ? "From your watch" : energy.source === "measured" ? "Measured" : "Estimate"}</span>
+        <span style={{ background: "rgba(0,0,0,.22)", fontSize: 15, fontWeight: 600, padding: "2px 10px", borderRadius: 999 }}>{energy.source === "watch" ? "From your watch" : energy.source === "measured" ? "Measured" : "Estimate"}</span>
       </span>
       {energy.tdee ? (
         <span style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>

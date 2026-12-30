@@ -12,7 +12,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/brand/coltasi-bird.svg" alt="" width={104} height={104} />
         <span className="disp" style={{ fontSize: 18, letterSpacing: "0.1em", textTransform: "uppercase" }}>Coltasi Fit</span>
-        <p className="disp" style={{ fontSize: 22, textAlign: "center", color: "var(--rust)", marginTop: 6 }}>Track every lift. See every gain.</p>
+        <p className="disp" style={{ fontSize: 22, textAlign: "center", color: "var(--ember-text)", marginTop: 6 }}>Track every lift. See every gain.</p>
         <p className="cap" style={{ textAlign: "center", maxWidth: 290, lineHeight: 1.45 }}>Log your workouts, weigh-ins and sleep, and watch your strength and body change week by week.</p>
       </div>
       <h1 className="disp" style={{ fontSize: 26, textAlign: "center" }}>Welcome back</h1>

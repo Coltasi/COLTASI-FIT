@@ -73,7 +73,7 @@ export function ExerciseCard({ ex, units, sessionId, role, lastHeavyName, onMove
   }
 
   const fld = (active: boolean, done: boolean): CSSProperties => ({
-    width: "100%", height: 44, borderRadius: 10, textAlign: "center", fontWeight: 700, fontSize: 17, fontVariantNumeric: "tabular-nums",
+    width: "100%", height: 48, borderRadius: 10, textAlign: "center", fontWeight: 700, fontSize: 17, fontVariantNumeric: "tabular-nums",
     border: `1px solid ${active ? "var(--ember)" : done ? "var(--line)" : "var(--line-strong)"}`,
     background: done ? "var(--surface)" : "var(--field)", color: done ? "var(--muted)" : "var(--navy)",
   });
@@ -87,14 +87,14 @@ export function ExerciseCard({ ex, units, sessionId, role, lastHeavyName, onMove
       <p className="cap" style={{ marginTop: 2 }}>{ex.plan}</p>
       {role === "misplaced" ? (
         <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 12, background: "var(--tint-ember)", border: "1.5px solid var(--ember)", borderRadius: 14, padding: "12px 14px" }}>
-          <p style={{ fontSize: 17, fontWeight: 600, color: "var(--rust)", margin: 0 }}>
+          <p style={{ fontSize: 17, fontWeight: 600, color: "var(--ember-text)", margin: 0 }}>
             Loaded Bosu work tires the stabilisers your heavy lifts need. Do it after {lastHeavyName ?? "your heavy lifts"}.
           </p>
           {onMoveAfter ? <button type="button" className="btn2" onClick={onMoveAfter} style={{ height: 48, fontSize: 16 }}>Move after {lastHeavyName}</button> : null}
         </div>
       ) : ex.skill ? null : (
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 12, borderRadius: 14, padding: "12px 14px",
-          background: role === "primer" ? "var(--tint-blue)" : "var(--tint-ember)", color: role === "primer" ? "var(--kingfisher-text)" : "var(--rust)" }}>
+          background: role === "primer" ? "var(--tint-blue)" : "var(--tint-ember)", color: role === "primer" ? "var(--kingfisher-text)" : "var(--ember-text)" }}>
           <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z" /></svg>
           <span style={{ fontSize: 17, fontWeight: 600 }}>{role === "primer" ? PRIMER_CUE : role === "finisher" ? FINISHER_CUE : holiday ? HOLIDAY_CUE : GRIND_CUE}</span>
         </div>
@@ -129,7 +129,7 @@ export function ExerciseCard({ ex, units, sessionId, role, lastHeavyName, onMove
           const won = s.done ? beat(s.weight_kg, s.reps, lastFor(s), units, isAssisted(ex.name)) : null;
           return (
             <div key={s.id} className={flash === s.id ? "beat-flash" : undefined} style={{ display: "grid", gridTemplateColumns: "32px minmax(0,1fr) minmax(0,1fr) 44px", gap: 8, alignItems: "center", position: "relative", borderRadius: 12 }}>
-              <span className="num" style={{ color: active ? "var(--rust)" : "var(--muted)" }}>{s.set_no}</span>
+              <span className="num" style={{ color: active ? "var(--ember-text)" : "var(--muted)" }}>{s.set_no}</span>
               {won ? <span className="beat-badge" aria-label={`Beat last time by ${won}`}>{won}</span> : null}
               {ex.skill ? <span /> : repsOnly ? (
                 <span className="num" style={{ textAlign: "center", color: s.done ? "var(--muted)" : "var(--navy)" }}>BW</span>

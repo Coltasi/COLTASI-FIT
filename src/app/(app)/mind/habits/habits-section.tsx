@@ -13,9 +13,9 @@ export type Habit = { id: string; name: string; kind: "build" | "cut"; line: str
 const WEEKS = 8;
 const TEAL = "#1d6a63";
 const ASKED = "breathwork-asked";
-const GOOD = { label: "Good", fg: "var(--jade)", bg: "var(--tint-jade)" };
-const MID = { label: "Average", fg: "var(--ember)", bg: "var(--tint-ember)" };
-const BAD = { label: "Bad", fg: "var(--crimson)", bg: "var(--tint-crimson)" };
+const GOOD = { label: "Good", fg: "var(--good-text)", bg: "var(--tint-jade)" };
+const MID = { label: "Average", fg: "var(--ember-text)", bg: "var(--tint-ember)" };
+const BAD = { label: "Bad", fg: "var(--bad-text)", bg: "var(--tint-crimson)" };
 
 /** Build habits count yes days out of days passed. Cut habits count no days out of days answered. */
 function weekScore(h: Habit, start: string, today: string) {
@@ -100,7 +100,7 @@ export function HabitsSection({ habits, today, compact = false }: { habits: Habi
         const tone = v === (h.kind === "build") ? GOOD : BAD;
         return (
           <button key={String(v)} type="button" aria-pressed={on} aria-label={`${h.name}: ${v ? "Yes" : "No"}`} onClick={() => answer(h.id, v)}
-            style={{ minWidth: 60, minHeight: 44, borderRadius: 12, font: "inherit", fontSize: 16, fontWeight: 700, cursor: "pointer",
+            style={{ minWidth: 60, minHeight: 48, borderRadius: 12, font: "inherit", fontSize: 16, fontWeight: 700, cursor: "pointer",
               border: `1px solid ${on ? tone.fg : "var(--line-strong)"}`, background: on ? tone.fg : "var(--surface)", color: on ? "#fff" : "var(--navy)" }}>
             {v ? "Yes" : "No"}
           </button>
@@ -169,7 +169,7 @@ export function HabitsSection({ habits, today, compact = false }: { habits: Habi
           ))}
         </div>
         {daily.map((h) => (
-          <div key={h.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, minHeight: 44 }}>
+          <div key={h.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, minHeight: 48 }}>
             <span style={{ fontSize: 17, fontWeight: 700 }}>{h.name}</span>
             {h.source === "breathwork" ? (
               <span className={`tag ${h.done[day] ? "jade" : "neutral"}`}>{h.done[day] ? "Done, from Garmin" : "Not on Garmin yet"}</span>
@@ -178,7 +178,7 @@ export function HabitsSection({ habits, today, compact = false }: { habits: Habi
         ))}
         {vices.length ? (
           <details>
-            <summary style={{ minHeight: 44, display: "list-item", paddingTop: 10, fontSize: 17, fontWeight: 700, cursor: "pointer" }}>Vices</summary>
+            <summary style={{ minHeight: 48, display: "list-item", paddingTop: 10, fontSize: 17, fontWeight: 700, cursor: "pointer" }}>Vices</summary>
             <div style={{ display: "grid", gap: 14, paddingTop: 8 }}>
               {vices.map((h) => (
                 <div key={h.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
@@ -202,7 +202,7 @@ export function HabitsSection({ habits, today, compact = false }: { habits: Habi
         {daily.map(trend)}
         {vices.length ? (
           <details>
-            <summary style={{ minHeight: 44, display: "list-item", paddingTop: 10, fontSize: 17, fontWeight: 700, cursor: "pointer" }}>Vices</summary>
+            <summary style={{ minHeight: 48, display: "list-item", paddingTop: 10, fontSize: 17, fontWeight: 700, cursor: "pointer" }}>Vices</summary>
             <div style={{ display: "grid", gap: 18, paddingTop: 8 }}>{vices.map(trend)}</div>
           </details>
         ) : null}

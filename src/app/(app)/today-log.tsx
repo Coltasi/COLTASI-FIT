@@ -14,7 +14,7 @@ export function TodayLog({ checkin }: { checkin: Btn }) {
       }}>
       <IconSun size={26} />
       <span style={{ flex: 1, fontSize: 17, fontWeight: 700 }}>Check-in</span>
-      <span style={{ fontSize: 17, fontWeight: 700, color: checkin.done ? "var(--jade)" : checkin.due ? "var(--rust)" : "var(--muted)" }}>
+      <span style={{ fontSize: 17, fontWeight: 700, color: checkin.done ? "var(--good-text)" : checkin.due ? "var(--ember-text)" : "var(--muted)" }}>
         {checkin.done ? "Done ✓" : checkin.status}
       </span>
       <IconChevron />

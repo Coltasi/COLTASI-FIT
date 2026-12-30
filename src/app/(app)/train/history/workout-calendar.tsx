@@ -15,9 +15,9 @@ export type CalSession = { id: string; date: string; kind: string; title: string
 export type CalSkip = { date: string; reason: SkipDayReason; title: string; note: string | null };
 
 const KIND: Record<string, { label: string; color: string }> = {
-  split: { label: "Split", color: "var(--kingfisher)" },
+  split: { label: "Split", color: "#1b6f89" },
   kettlebell: { label: "Kettlebell", color: "var(--navy-fill)" },
-  custom: { label: "Custom", color: "var(--ember)" },
+  custom: { label: "Custom", color: "var(--warn-fill)" },
 };
 const DOW = ["S", "M", "T", "W", "T", "F", "S"];
 const monthName = (y: number, m: number) => new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(y, m, 15)));
@@ -56,7 +56,7 @@ export function WorkoutCalendar({ sessions, skips = [], days = [], today, bare =
   const [logOpen, setLogOpen] = useState(false);
   const [busy, startT] = useTransition();
 
-  const navBtn = (on: boolean) => ({ width: 44, height: 44, borderRadius: 12, border: "1px solid var(--line-strong)", background: "var(--surface)", color: on ? "var(--navy)" : "var(--mist)", cursor: on ? "pointer" : "default", fontSize: 16, fontWeight: 700, fontFamily: "inherit", padding: 0 } as const);
+  const navBtn = (on: boolean) => ({ width: 48, height: 48, borderRadius: 12, border: "1px solid var(--line-strong)", background: "var(--surface)", color: on ? "var(--navy)" : "var(--mist)", cursor: on ? "pointer" : "default", fontSize: 16, fontWeight: 700, fontFamily: "inherit", padding: 0 } as const);
 
   return (
     <div className={bare ? undefined : "card"} style={{ padding: bare ? 0 : "18px 18px" }}>
@@ -88,10 +88,10 @@ export function WorkoutCalendar({ sessions, skips = [], days = [], today, bare =
             <button key={d} type="button" disabled={future} aria-pressed={sel} onClick={() => setPicked(sel ? null : d)}
               aria-label={`${fmtDate(d)}${ss.length ? `: ${ss.map((s) => s.title).join(", ")}` : off ? `: ${off.title}` : ""}`}
               style={{
-                aspectRatio: "1", borderRadius: 8, padding: 0, fontFamily: "inherit", fontSize: 15, fontWeight: isToday ? 800 : 600,
+                height: 48, borderRadius: 8, padding: 0, fontFamily: "inherit", fontSize: 15, fontWeight: isToday ? 800 : 600,
                 border: sel ? "2px solid var(--navy)" : isToday ? "2px solid var(--rust)" : skip ? "1px solid var(--crimson)" : "1px solid transparent",
                 background: fill ?? (skip ? "var(--tint-crimson)" : future ? "transparent" : "var(--line-soft)"),
-                color: fill ? "#fff" : skip ? "var(--crimson)" : future ? "var(--mist)" : "var(--muted)", cursor: future ? "default" : "pointer", position: "relative",
+                color: fill ? "#fff" : skip ? "var(--bad-text)" : future ? "var(--mist)" : "var(--muted)", cursor: future ? "default" : "pointer", position: "relative",
               }}>
               {Number(d.slice(8))}
               {ss.length > 1 ? <span aria-hidden style={{ position: "absolute", top: 3, right: 3, width: 5, height: 5, borderRadius: "50%", background: KIND[ss[1].kind]?.color ?? "#fff", border: "1px solid #fff" }} /> : null}
@@ -127,7 +127,7 @@ export function WorkoutCalendar({ sessions, skips = [], days = [], today, bare =
             <div style={{ display: "grid", gridTemplateColumns: pickedSkip ? "repeat(2, minmax(0, 1fr))" : "minmax(0, 1fr)", gap: 8 }}>
               <SkipDayButton dayId={null} dayName={null} date={picked} className="ghost"
                 label={pickedSkip ? "Change" : "Rest, sport or skip"} initial={pickedSkip ? { reason: pickedSkip.reason, note: pickedSkip.note } : undefined} />
-              {pickedSkip ? <button type="button" className="ghost" style={{ color: "var(--crimson)" }} disabled={busy} onClick={() => startT(async () => { await enqueue({ a: "undoSkipDay", date: picked }); if (await flushMe()) router.refresh(); })}>{busy ? "Removing…" : "Remove"}</button> : null}
+              {pickedSkip ? <button type="button" className="ghost" style={{ color: "var(--bad-text)" }} disabled={busy} onClick={() => startT(async () => { await enqueue({ a: "undoSkipDay", date: picked }); if (await flushMe()) router.refresh(); })}>{busy ? "Removing…" : "Remove"}</button> : null}
             </div>
           ) : null}
         </div>
@@ -154,7 +154,7 @@ export function WorkoutCalendar({ sessions, skips = [], days = [], today, bare =
       ) : null}
 
       <div className="cap" style={{ display: "flex", flexWrap: "wrap", columnGap: 14, rowGap: 4, marginTop: 12 }}>
-        {[...Object.values(KIND), { label: "Skipped", color: "var(--crimson)" }].map((k) => (
+        {[...Object.values(KIND), { label: "Skipped", color: "var(--bad-fill)" }].map((k) => (
           <span key={k.label} style={{ display: "flex", alignItems: "center", gap: 5 }}><span style={{ width: 8, height: 8, borderRadius: 2, background: k.color }} />{k.label}</span>
         ))}
       </div>

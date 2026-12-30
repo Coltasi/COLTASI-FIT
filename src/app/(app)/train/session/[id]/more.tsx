@@ -46,13 +46,13 @@ function SwapPicker({ over, options, busy, onSwap, onAddAnyway, onCancel }: {
       {options.length ? (
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
           {options.map((o) => (
-            <button key={o.id} type="button" className="pill" disabled={busy} onClick={() => onSwap(o.id)} style={{ minHeight: 44 }}>{o.name}</button>
+            <button key={o.id} type="button" className="pill" disabled={busy} onClick={() => onSwap(o.id)} style={{ minHeight: 48 }}>{o.name}</button>
           ))}
         </div>
       ) : <p className="cap">Every lift is already started, so there&apos;s nothing left to swap.</p>}
       <div style={{ display: "flex", gap: 8 }}>
-        <button type="button" className="ghost" disabled={busy} onClick={onAddAnyway} style={{ height: 44, flex: 1 }}>Add anyway</button>
-        <button type="button" className="ghost" disabled={busy} onClick={onCancel} style={{ height: 44, flex: 1 }}>Cancel</button>
+        <button type="button" className="ghost" disabled={busy} onClick={onAddAnyway} style={{ height: 48, flex: 1 }}>Add anyway</button>
+        <button type="button" className="ghost" disabled={busy} onClick={onCancel} style={{ height: 48, flex: 1 }}>Cancel</button>
       </div>
     </div>
   );
@@ -75,7 +75,7 @@ export function CoachNudge({ sessionId, nudge, units, budget, onAdd }: {
   const add = (swapOut?: string) => { onAdd(nudge.extra, swapOut); setHidden(true); };
   return (
     <section className="card cream" aria-label="Coach suggestion" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
-      <p style={{ margin: 0, display: "flex", alignItems: "center", gap: 8, fontSize: 15, fontWeight: 700, color: "var(--rust)" }}>
+      <p style={{ margin: 0, display: "flex", alignItems: "center", gap: 8, fontSize: 15, fontWeight: 700, color: "var(--ember-text)" }}>
         <CoachMark size={26} />Coach · {GROUP_LABEL[nudge.group]}
       </p>
       <p style={{ margin: 0, fontSize: 17, fontWeight: 600, lineHeight: 1.4, color: "var(--navy)" }}>{nudge.text}</p>
@@ -146,7 +146,7 @@ export function WantMore({ sessionId, more, units, budget, onAdd }: {
                       style={{ minHeight: 72, borderRadius: 14, border: on ? "2px solid var(--rust)" : "1px solid var(--line)", background: on ? "var(--tint-ember-soft)" : "var(--surface)",
                         display: "flex", flexDirection: "column", alignItems: "flex-start", justifyContent: "center", gap: 2, padding: "8px 14px", color: "var(--navy)", cursor: "pointer", textAlign: "left" }}>
                       <span style={{ fontSize: 17, fontWeight: 700 }}>{GROUP_LABEL[g]}</span>
-                      {st ? <span style={{ fontSize: 15, fontWeight: 600, color: st.light ? "var(--ember-text)" : "var(--jade)" }}>{st.light ? "Light lately" : "On track"}</span> : null}
+                      {st ? <span style={{ fontSize: 15, fontWeight: 600, color: st.light ? "var(--ember-text)" : "var(--good-text)" }}>{st.light ? "Light lately" : "On track"}</span> : null}
                     </button>
                   );
                 })}
@@ -168,7 +168,7 @@ export function WantMore({ sessionId, more, units, budget, onAdd }: {
             <>
               <button type="button" className="pill" onClick={() => setStep("pick")} style={{ alignSelf: "flex-start" }}><IconBack size={18} />Back</button>
               <div className="feature" style={{ padding: "14px 16px", gap: 6, borderRadius: 16 }}>
-                <p style={{ margin: 0, display: "flex", alignItems: "center", gap: 8, fontSize: 15, fontWeight: 700, color: "var(--ember)" }}>
+                <p style={{ margin: 0, display: "flex", alignItems: "center", gap: 8, fontSize: 15, fontWeight: 700, color: "var(--accent-on-navy)" }}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src="/brand/coltasi-bird-dark.svg" alt="" width={26} height={26} />Coach
                 </p>

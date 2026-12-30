@@ -96,9 +96,9 @@ export function OfflineSupport() {
   if (!banner) return null;
 
   const look = banner.tone === "green"
-    ? { background: "var(--tint-jade)", color: "var(--jade)" }
+    ? { background: "var(--tint-jade)", color: "var(--good-text)" }
     : banner.tone === "ember"
-      ? { background: "var(--tint-ember)", color: "var(--rust)" }
+      ? { background: "var(--tint-ember)", color: "var(--ember-text)" }
       : { background: "var(--tint-blue)", color: "var(--kingfisher-text)" };
   return (
     <div role="status" aria-live="polite"

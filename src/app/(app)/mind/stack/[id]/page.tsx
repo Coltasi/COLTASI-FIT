@@ -42,7 +42,7 @@ export default async function StackItemPage({ params }: { params: Promise<{ id: 
         </section>
       ) : null}
 
-      <StopButton itemId={item.id} className="ghost" style={{ color: "var(--crimson)" }}>Stop taking {item.name}</StopButton>
+      <StopButton itemId={item.id} className="ghost" style={{ color: "var(--bad-text)" }}>Stop taking {item.name}</StopButton>
     </main>
   );
 }

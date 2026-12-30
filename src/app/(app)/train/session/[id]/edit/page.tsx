@@ -23,7 +23,7 @@ export default async function EditSessionPage({ params }: PageProps<"/train/sess
     <main className="screen">
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between" }}>
         <div>
-          <p className="lab" style={s.edit_snapshot ? { color: "var(--rust)" } : undefined}>{s.title} · {s.edit_snapshot ? "editing" : "in progress"}</p>
+          <p className="lab" style={s.edit_snapshot ? { color: "var(--ember-text)" } : undefined}>{s.title} · {s.edit_snapshot ? "editing" : "in progress"}</p>
           <h1 className="disp" style={{ fontSize: 28, marginTop: 2 }}>Edit lifts</h1>
         </div>
         <Link prefetch={false} href={`/train/session/${s.id}`} className="btn small" style={{ marginTop: 6 }}>Done</Link>
@@ -36,10 +36,10 @@ export default async function EditSessionPage({ params }: PageProps<"/train/sess
           return (
             <div key={x.id} className="row" style={{ padding: "4px 4px 4px 4px", gap: 4 }}>
               {logged ? (
-                <span aria-label="Logged" style={{ width: 44, height: 44, display: "flex", alignItems: "center", justifyContent: "center", color: "var(--mist)", flexShrink: 0 }}><IconLock /></span>
+                <span aria-label="Logged" style={{ width: 44, height: 44, display: "flex", alignItems: "center", justifyContent: "center", color: "var(--muted)", flexShrink: 0 }}><IconLock /></span>
               ) : (
                 <form action={removeExercise.bind(null, s.id, x.id)}>
-                  <button type="submit" aria-label={`Remove ${x.exercises?.name}`} style={{ width: 44, height: 44, border: 0, background: "transparent", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
+                  <button type="submit" aria-label={`Remove ${x.exercises?.name}`} style={{ width: 48, height: 48, border: 0, background: "transparent", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
                     <span style={{ width: 22, height: 22, borderRadius: "50%", background: "var(--rust)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center" }}><IconMinus /></span>
                   </button>
                 </form>
@@ -49,10 +49,10 @@ export default async function EditSessionPage({ params }: PageProps<"/train/sess
                 <p className="cap">{logged ? "logged" : `${x.target_sets} × ${x.rep_range ?? "?"}`}</p>
               </div>
               <form action={moveExercise.bind(null, s.id, x.id, -1)}>
-                <button type="submit" aria-label={`Move ${x.exercises?.name} up`} disabled={i === 0} style={{ width: 36, height: 44, border: 0, background: "transparent", color: i === 0 ? "var(--line-strong)" : "var(--stone)", cursor: "pointer" }}><IconUp /></button>
+                <button type="submit" aria-label={`Move ${x.exercises?.name} up`} disabled={i === 0} style={{ width: 48, height: 48, border: 0, background: "transparent", color: i === 0 ? "var(--line-strong)" : "var(--muted)", cursor: "pointer" }}><IconUp /></button>
               </form>
               <form action={moveExercise.bind(null, s.id, x.id, 1)}>
-                <button type="submit" aria-label={`Move ${x.exercises?.name} down`} disabled={i === ses.length - 1} style={{ width: 36, height: 44, border: 0, background: "transparent", color: i === ses.length - 1 ? "var(--line-strong)" : "var(--stone)", cursor: "pointer" }}><IconDown /></button>
+                <button type="submit" aria-label={`Move ${x.exercises?.name} down`} disabled={i === ses.length - 1} style={{ width: 48, height: 48, border: 0, background: "transparent", color: i === ses.length - 1 ? "var(--line-strong)" : "var(--muted)", cursor: "pointer" }}><IconDown /></button>
               </form>
             </div>
           );
@@ -64,7 +64,7 @@ export default async function EditSessionPage({ params }: PageProps<"/train/sess
 
       {s.edit_snapshot ? null : (
         <form action={discardSession.bind(null, s.id)} style={{ marginTop: 8 }}>
-          <button type="submit" className="ghost" style={{ color: "var(--rust)" }}>Discard this session</button>
+          <button type="submit" className="ghost" style={{ color: "var(--ember-text)" }}>Discard this session</button>
         </form>
       )}
     </main>

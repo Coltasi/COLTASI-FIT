@@ -27,7 +27,7 @@ export function WeekPlan({ done, todo, count, cap, holiday, selectedId, nextId, 
     return (
       <PickLink pick={pickFor(t.id)} prefetch={false} scroll={false} key={`${t.id}-${i}`} href={`/train?day=${t.id}`} aria-current={isSel ? "true" : undefined}
         style={{ ...tile, background: isSel || isNext ? "var(--surface)" : tint(t.color), color: "var(--navy)", boxShadow: isSel ? "inset 0 0 0 3px var(--navy)" : isNext ? "inset 0 0 0 2.5px var(--rust)" : "inset 0 0 0 1.5px var(--line-strong)" }}>
-        <span style={{ ...small, color: isNext ? "var(--rust)" : "var(--navy)", opacity: isNext ? 1 : 0.8 }}>{isNext ? "Next" : "To do"}</span>
+        <span style={{ ...small, color: isNext ? "var(--ember-text)" : "var(--navy)", opacity: isNext ? 1 : 0.8 }}>{isNext ? "Next" : "To do"}</span>
         <span style={label}>{t.label}</span>
       </PickLink>
     );

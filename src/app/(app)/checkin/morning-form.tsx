@@ -10,11 +10,11 @@ import { needsSupport } from "@/lib/mind";
 import { painAreasFrom, PAIN_LABEL, NOTE_MAX } from "@/lib/check-in";
 
 const WAKE = [
-  { v: "energetic", l: "Energetic", c: "var(--jade)", t: "var(--tint-jade)" },
+  { v: "energetic", l: "Energetic", c: "var(--good-fill)", t: "var(--tint-jade)" },
   { v: "rested", l: "Rested", c: "var(--kingfisher)", t: "var(--tint-blue)" },
   { v: "groggy", l: "Groggy", c: "var(--muted)", t: "var(--tint-neutral)" },
-  { v: "tired", l: "Tired", c: "var(--ember)", t: "var(--tint-ember)" },
-  { v: "exhausted", l: "Exhausted", c: "var(--crimson)", t: "var(--tint-crimson)" },
+  { v: "tired", l: "Tired", c: "var(--warn-fill)", t: "var(--tint-ember)" },
+  { v: "exhausted", l: "Exhausted", c: "var(--bad-fill)", t: "var(--tint-crimson)" },
 ];
 const FRONT: ScaleKey[] = ["mood", "energy", "anxiety"];
 

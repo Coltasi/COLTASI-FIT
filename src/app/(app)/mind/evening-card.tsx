@@ -66,7 +66,7 @@ function EveningCard({ day, row, week, past, onSwitch }: { day: string; row: Eve
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
         <div>
           <p className="sec">{past ? "Yesterday evening" : "Evening check-in"}</p>
-          <p className="cap" style={{ fontWeight: 700, color: past ? "var(--rust)" : undefined }}>{past ? fmtDay(day) : `Today, ${fmtDay(day)}`}</p>
+          <p className="cap" style={{ fontWeight: 700, color: past ? "var(--ember-text)" : undefined }}>{past ? fmtDay(day) : `Today, ${fmtDay(day)}`}</p>
         </div>
         {done ? <span className="tag jade">Done</span> : null}
       </div>
@@ -91,7 +91,7 @@ function EveningCard({ day, row, week, past, onSwitch }: { day: string; row: Eve
       {worrying ? <SupportCard /> : reading || coach ? (
         <div className="card cream" role="status" style={{ padding: "14px 16px", display: "flex", gap: 12, alignItems: "flex-start" }}>
           <div style={{ minWidth: 0 }}>
-            <p style={{ fontSize: 14, fontWeight: 800, letterSpacing: ".06em", color: "var(--rust)" }}>COACH</p>
+            <p style={{ fontSize: 14, fontWeight: 800, letterSpacing: ".06em", color: "var(--ember-text)" }}>COACH</p>
             <p style={{ fontSize: 17, lineHeight: 1.45, color: "var(--navy)", marginTop: 2 }}>{reading && !coach ? "Reading your check-in…" : coach}</p>
           </div>
         </div>
@@ -148,7 +148,7 @@ function Note({ k, prompt, initial, onSave }: { k: EveningKey; prompt: string; i
           setSaved(text); setState("saved");
         }}
         style={{ resize: "vertical", minHeight: 64, fontSize: 16, lineHeight: 1.4, padding: "10px 12px" }} />
-      {state !== "idle" ? <p className="cap" style={{ color: state === "saved" ? "var(--jade)" : undefined, fontWeight: 600 }}>{state === "saving" ? "Saving…" : "Saved"}</p> : null}
+      {state !== "idle" ? <p className="cap" style={{ color: state === "saved" ? "var(--good-text)" : undefined, fontWeight: 600 }}>{state === "saving" ? "Saving…" : "Saved"}</p> : null}
     </div>
   );
 }

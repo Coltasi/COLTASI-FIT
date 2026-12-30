@@ -39,7 +39,7 @@ export default async function BreaksPage({ searchParams }: PageProps<"/settings/
               <Link prefetch={false} href={`/settings/breaks?edit=${b.id}`} className="ghost">Edit</Link>
               <form action={deleteBreak}>
                 <input type="hidden" name="id" value={b.id} />
-                <button type="submit" className="ghost" style={{ color: "var(--crimson)" }}>Delete</button>
+                <button type="submit" className="ghost" style={{ color: "var(--bad-text)" }}>Delete</button>
               </form>
             </div>
           </section>

@@ -55,7 +55,7 @@ export function CaloriesCard({ kcal, protein, carbs, fat, targets, coachLine }: 
       </div>
       {coachLine ? (
         <p style={{ borderTop: "1px solid var(--navy-2)", paddingTop: 12, fontSize: 16, fontWeight: 600, lineHeight: 1.45, margin: 0 }}>
-          <span style={{ color: "var(--ember)", fontWeight: 800 }}>Coach</span> · {coachLine}
+          <span style={{ color: "var(--accent-on-navy)", fontWeight: 800 }}>Coach</span> · {coachLine}
         </p>
       ) : null}
     </section>

@@ -102,7 +102,7 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
       {week.inProgress ? (
         <section className="card" style={{ display: "flex", flexDirection: "column", gap: 12, padding: "14px 16px", border: "2px solid var(--rust)", color: "var(--navy)" }} aria-label="Open workout">
           <div>
-            <p className="lab" style={{ color: "var(--rust)" }}>{week.inProgress.editing ? "Editing" : "In progress"}</p>
+            <p className="lab" style={{ color: "var(--ember-text)" }}>{week.inProgress.editing ? "Editing" : "In progress"}</p>
             <p className="ln" style={{ marginTop: 2 }}>{week.inProgress.title}</p>
           </div>
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>

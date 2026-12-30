@@ -23,7 +23,7 @@ export function HabitTable({ title, first, rows, right }: { title: string; first
           style={{ ...cols, minHeight: 52, fontSize: 17, color: "var(--navy)", textDecoration: "none", borderTop: i ? "1px solid var(--line-strong)" : undefined }}>
           <span style={{ fontWeight: 600 }}>{r.label}</span>
           <span style={{ whiteSpace: "nowrap" }}>{r.value}</span>
-          <span style={{ textAlign: "right", fontWeight: 700, color: r.ok == null ? "var(--muted)" : r.ok ? "var(--pill-good-fg)" : "var(--crimson)" }}>{r.word}</span>
+          <span style={{ textAlign: "right", fontWeight: 700, color: r.ok == null ? "var(--muted)" : r.ok ? "var(--pill-good-fg)" : "var(--bad-text)" }}>{r.word}</span>
           <IconChevron size={18} />
         </Link>
       ))}

@@ -30,7 +30,7 @@ export function ItemForm({ item, onDone }: { item: StackItem | null; onDone?: ()
 
       <div className="segc" role="radiogroup" aria-label="Type">
         {(["medication", "supplement"] as const).map((k) => (
-          <button key={k} type="button" role="radio" aria-checked={kind === k} className={kind === k ? "on" : ""} onClick={() => setKind(k)} style={{ height: 44, fontSize: 16 }}>
+          <button key={k} type="button" role="radio" aria-checked={kind === k} className={kind === k ? "on" : ""} onClick={() => setKind(k)} style={{ height: 48, fontSize: 16 }}>
             {k === "medication" ? "Medication" : "Supplement"}
           </button>
         ))}

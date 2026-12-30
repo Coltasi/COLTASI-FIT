@@ -103,14 +103,14 @@ export function HabitsChart({ data, stages = [], lastDay, kcalTarget, proteinTar
 
       {only ? null : <div className="segc" role="tablist" aria-label="Show" style={{ gridTemplateColumns: "repeat(3, minmax(0,1fr))" }}>
         {TABS.map((t) => (
-          <button key={t.k} type="button" role="tab" aria-selected={tab === t.k} className={tab === t.k ? "on" : ""} onClick={() => pickTab(t.k)} style={{ height: 44, fontSize: 16 }}>{t.l}</button>
+          <button key={t.k} type="button" role="tab" aria-selected={tab === t.k} className={tab === t.k ? "on" : ""} onClick={() => pickTab(t.k)} style={{ height: 48, fontSize: 16 }}>{t.l}</button>
         ))}
       </div>}
 
       {tab === "sleep" && lastNight ? (
         <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12, padding: "14px 16px", borderRadius: 14, background: "var(--tint-blue)" }}>
           <span style={{ fontSize: 18, fontWeight: 700, color: "var(--navy)" }}>{lastNight.day === lastDay ? "Last night" : fmtDay(lastNight.day)}</span>
-          <b style={{ fontSize: 40, fontWeight: 800, lineHeight: 1, color: hit("sleep", lastNight) ? "var(--jade)" : "var(--crimson)", fontVariantNumeric: "tabular-nums" }}>{h1(lastNight.value)}</b>
+          <b style={{ fontSize: 40, fontWeight: 800, lineHeight: 1, color: hit("sleep", lastNight) ? "var(--good-text)" : "var(--bad-text)", fontVariantNumeric: "tabular-nums" }}>{h1(lastNight.value)}</b>
         </div>
       ) : null}
 
@@ -128,7 +128,7 @@ export function HabitsChart({ data, stages = [], lastDay, kcalTarget, proteinTar
         </div>
         {tab === "food" ? (
           <div className="stat">
-            <b style={{ color: avgProtein == null || !proteinTarget ? undefined : proteinHit(avgProtein, proteinTarget) ? "var(--jade)" : "var(--crimson)" }}>{avgProtein == null ? "–" : `${Math.round(avgProtein)} g`}</b>
+            <b style={{ color: avgProtein == null || !proteinTarget ? undefined : proteinHit(avgProtein, proteinTarget) ? "var(--good-text)" : "var(--bad-text)" }}>{avgProtein == null ? "–" : `${Math.round(avgProtein)} g`}</b>
             <span>avg protein{proteinTarget ? ` / ${proteinTarget} g` : ""}</span>
           </div>
         ) : tab === "steps" ? (
@@ -227,7 +227,7 @@ function StageBlock({ title, pool }: { title: string; pool: SleepStages[] }) {
       </div>
       <div>
         {STAGES.map((s) => line(s.k, s.c, s.l, hm(v[s.k])))}
-        {score != null ? line("score", null, "Sleep score", <span style={{ color: score >= 70 ? "var(--jade)" : "var(--crimson)" }}>{score}</span>) : null}
+        {score != null ? line("score", null, "Sleep score", <span style={{ color: score >= 70 ? "var(--good-text)" : "var(--bad-text)" }}>{score}</span>) : null}
       </div>
     </div>
   );
