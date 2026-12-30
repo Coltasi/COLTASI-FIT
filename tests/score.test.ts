@@ -20,4 +20,20 @@ describe("weekly score", () => {
   it("lowers the workout target for sick days", () =>
     expect(scoreWeek({ ...perfect, sessions: week.slice(0, 2), hardSets: Array(23).fill(FROM), sickDays: week.slice(3, 5) }, FROM).total).toBe(100));
   it("uses full Sunday weeks for the trend", () => expect(scoreSummary(perfect, "2026-12-27").weeks.at(-1)).toEqual({ from: FROM, total: 100 }));
+
+  describe("on a break", () => {
+    const brk = [{ start_date: FROM, end_date: week[6], workouts_per_week: 3 }];
+    const holiday = (n: number) => scoreWeek({ ...perfect, sessions: week.slice(0, n), hardSets: [], breaks: brk }, FROM);
+    it("gives full marks for showing up, with no hard sets", () => {
+      expect(holiday(3).total).toBe(100);
+      expect(holiday(3).parts.map((p) => p.label)).not.toContain("Hard sets");
+    });
+    it("rewards every workout, the first one included", () =>
+      expect([0, 1, 2].map((n) => Math.round(holiday(n).parts[0].points))).toEqual([0, 13, 27]));
+    it("asks for hard sets only for the gym days of a mixed week", () => {
+      const s = scoreWeek({ ...perfect, hardSets: Array(26).fill(FROM), breaks: [{ ...brk[0], start_date: week[4] }] }, FROM);
+      expect(s.total).toBe(100);
+      expect(s.parts.reduce((t, p) => t + p.max, 0)).toBe(100);
+    });
+  });
 });

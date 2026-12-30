@@ -7,6 +7,7 @@ import { finisherLifts } from "@/lib/muscle-map";
 import { DEFAULT_AB_MOVES } from "@/lib/finisher";
 import { liftTag } from "@/components/coach-plan";
 import type { LiftSignal } from "@/lib/coach-signals";
+import type { SignalsJson } from "@/lib/rows";
 import { getContext, getFinishers, getLastTimes, getProgram, getWeekState } from "@/lib/data";
 import { addDays, daysBetween, fmtDow, fmtDate, weekStartOf as week0 } from "@/lib/dates";
 import { breakLabel, weekAroundBreak } from "@/lib/breaks";
@@ -50,8 +51,11 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
   // With no gym day left before a break, its first holiday workout is what's next.
   const nextDay = (soon ? todo[0] : null) ?? week.nextDay;
   const day = program.find((d) => d.id === chosenId) ?? nextDay;
+  // A kettlebell or holiday workout around a break is done with the bells you have with you.
+  const bells = day && day.program !== "split" ? brk?.kettlebells_kg ?? null : null;
+  const holiday = bells != null;
   const [last, finishers, { data: lastOfDay }, { data: reads }, { data: skipRow }] = await Promise.all([
-    getLastTimes(supabase, day ? day.exercises.map((e) => e.exercise_id) : []),
+    getLastTimes(supabase, day ? day.exercises.map((e) => e.exercise_id) : [], undefined, holiday),
     finishersP,
     day
       ? supabase.from("sessions").select("session_date").eq("day_id", day.id).eq("status", "done").order("session_date", { ascending: false }).limit(1)
@@ -62,12 +66,10 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
   const skip = skipRow as { day_name: string | null; reason: SkipDayReason; note: string | null } | null;
   // The Coach's latest call per lift, shown next to the plan so a changed prescription is never a surprise.
   const calls = new Map<string, LiftSignal>();
-  for (const r of (reads ?? []) as { signals: { lifts?: LiftSignal[] } | null }[]) for (const l of r.signals?.lifts ?? []) {
+  for (const { signals } of (reads ?? []) as { signals: SignalsJson<LiftSignal> }[]) if (!!signals?.holidayWorkout === holiday) for (const l of signals?.lifts ?? []) {
     const k = l.name.toLowerCase();
     if (!calls.has(k)) calls.set(k, l);
   }
-  // A kettlebell or holiday workout around a break is done with the bells you have with you.
-  const bells = day && day.program !== "split" ? brk?.kettlebells_kg ?? null : null;
   const totalSets = day ? day.exercises.reduce((s, e) => s + e.target_sets, 0) : 0;
   const suggested = !!day && day.id === nextDay?.id;
   // Skip is offered for the next workout, Split or holiday, before anything is started or done today.

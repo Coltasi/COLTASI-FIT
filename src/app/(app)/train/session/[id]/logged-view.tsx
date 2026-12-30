@@ -11,10 +11,12 @@ import { isHardSet, SET_EFFORT_LABEL, type SetEffort } from "@/lib/set-effort";
 import { FEEL_LABEL, PAIN_LABEL, type Feel, type PainArea } from "@/lib/check-in";
 
 /** Read-only view of a finished (or skipped) session: every logged set per lift. */
-export function LoggedView({ id, saved, title, date, status, units, lifts, checkIn, verdict, weekHard = 0 }: {
+export function LoggedView({ id, saved, title, date, status, units, lifts, checkIn, verdict, holiday = false, weekHard = 0 }: {
   id: string; saved?: boolean; title: string; date: string; status: string; units: Units;
   checkIn?: { feel: string | null; pains: string[]; notes: string | null; effort?: string | null };
   verdict?: Verdict | null;
+  /** Holiday workout: shows what you did, not how hard it was or how it compares. */
+  holiday?: boolean;
   /** Hard + failed sets across this workout's week (Sunday first). */
   weekHard?: number;
   lifts: { id: string; name: string; skipped: string | null; skill: boolean; outcome?: 1 | 0 | -1 | null; sets: { weight_kg: number | null; reps: number | null; effort?: SetEffort | null }[] }[];
@@ -61,23 +63,23 @@ export function LoggedView({ id, saved, title, date, status, units, lifts, check
         <>
           <div className="tiles">
             <div className="tile" style={{ background: "var(--navy-fill)", borderColor: "var(--navy-fill)", color: "#fff" }}>
-              <span className="big" style={{ fontSize: 40 }}>{rated ? hardSets : "–"}</span>
-              <span style={{ fontSize: 17, fontWeight: 600 }}>hard sets</span>
+              <span className="big" style={{ fontSize: 40 }}>{holiday ? working.length : rated ? hardSets : "–"}</span>
+              <span style={{ fontSize: 17, fontWeight: 600 }}>{holiday ? "sets done" : "hard sets"}</span>
             </div>
             <div className="tile">
-              <span className="big" style={{ fontSize: 40, color: "var(--rust)" }}>{rated ? failedSets : "–"}</span>
-              <span style={{ fontSize: 17, fontWeight: 600 }}>to failure</span>
+              <span className="big" style={{ fontSize: 40, color: "var(--rust)" }}>{holiday ? working.reduce((n, z) => n + (z.reps ?? 0), 0) : rated ? failedSets : "–"}</span>
+              <span style={{ fontSize: 17, fontWeight: 600 }}>{holiday ? "reps" : "to failure"}</span>
             </div>
           </div>
-          <div className="tile" style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: "16px 18px" }}>
+          {holiday ? null : <div className="tile" style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: "16px 18px" }}>
             <span style={{ fontSize: 17, fontWeight: 500 }}>This week</span>
             <span className="big" style={{ fontSize: 22, marginTop: 0 }}>{weekHard} hard {weekHard === 1 ? "set" : "sets"}</span>
-          </div>
-          {!rated ? <p className="cap">No sets were rated in this workout. Tap Easy, Hard or Failed after each set next time.</p> : null}
+          </div>}
+          {!rated && !holiday ? <p className="cap">No sets were rated in this workout. Tap Easy, Hard or Failed after each set next time.</p> : null}
           <div className="card" style={{ padding: "0 16px" }}>
             <div className="list">
               <div className="li"><span className="t">Lifts</span><span className="v">{logged.length} of {planned}</span></div>
-              <div className="li"><span className="t">Beat last time</span><span className="v" style={{ color: verdict?.better ? "var(--jade)" : undefined }}>{verdict ? `${verdict.better} of ${verdict.compared}` : "–"}</span></div>
+              {holiday ? null : <div className="li"><span className="t">Beat last time</span><span className="v" style={{ color: verdict?.better ? "var(--jade)" : undefined }}>{verdict ? `${verdict.better} of ${verdict.compared}` : "–"}</span></div>}
               <div className="li" style={{ borderBottom: 0, flexWrap: "wrap", rowGap: 8 }}>
                 <span className="t">Effort</span>
                 <span style={{ marginLeft: "auto", display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>

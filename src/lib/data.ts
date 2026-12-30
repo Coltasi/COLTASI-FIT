@@ -9,7 +9,7 @@ import { getTz } from "@/lib/tz";
 import { groupExercises } from "@/lib/exercise-match";
 import { fetchAll } from "@/lib/fetch-all";
 import type { HistoryRow } from "@/lib/rows";
-import { activeBreak, getBreaks, nextHolidayDay, upcomingBreak, weekStart, type Break } from "@/lib/breaks";
+import { activeBreak, getBreaks, isHolidayWorkout, nextHolidayDay, upcomingBreak, weekStart, type Break } from "@/lib/breaks";
 
 export type Supa = Awaited<ReturnType<typeof createClient>>;
 
@@ -107,7 +107,7 @@ import { getExerciseRows } from "@/lib/exercise-rows";
 const getDoneHistory = cache(async (supabase: Supa): Promise<HistoryRow[]> => {
   const data = await fetchAll((a, b) => supabase
     .from("session_exercises")
-    .select("id, exercise_id, session_id, sessions!inner(session_date, status, started_at), session_sets(set_no, weight_kg, reps, done)")
+    .select("id, exercise_id, session_id, sessions!inner(session_date, status, started_at, kind), session_sets(set_no, weight_kg, reps, done)")
     .eq("sessions.status", "done")
     .order("id")
     .range(a, b)
@@ -120,17 +120,19 @@ export type LastTime = { date: string; top: number | null; sets: { weight_kg: nu
 /**
  * Most recent finished-session performance for each exercise. Names that mean the same lift
  * ("KB Swings" / "Kettlebell Swing") are one exercise here: each requested id gets the latest
- * session across all of them.
+ * session across all of them. For a gym workout, holiday workouts only count when there is nothing else to go on.
  */
-export async function getLastTimes(supabase: Supa, exerciseIds: string[], excludeSessionId?: string) {
+export async function getLastTimes(supabase: Supa, exerciseIds: string[], excludeSessionId?: string, holiday = false) {
   const out = new Map<string, LastTime>();
   if (!exerciseIds.length) return out;
-  const [exRows, history] = await Promise.all([getExerciseRows(supabase), getDoneHistory(supabase)]);
+  const [exRows, history, breaks] = await Promise.all([getExerciseRows(supabase), getDoneHistory(supabase), getBreaks(supabase)]);
   const { keyById, byKey } = groupExercises(exRows);
   const keyOf = (id: string) => keyById.get(id) ?? id;
   const wanted = new Set<string>();
   for (const id of exerciseIds) for (const sib of byKey.get(keyOf(id))?.ids ?? [id]) wanted.add(sib);
-  const rows = history.filter((r) => wanted.has(r.exercise_id) && r.session_id !== excludeSessionId);
+  const matching = history.filter((r) => wanted.has(r.exercise_id) && r.session_id !== excludeSessionId);
+  const onHoliday = (r: HistoryRow) => isHolidayWorkout(r.sessions.kind, r.sessions.session_date, breaks);
+  const rows = holiday ? matching : [...matching.filter((r) => !onHoliday(r)), ...matching.filter(onHoliday)];
   const byGroup = new Map<string, LastTime>();
   for (const r of rows) {
     const k = keyOf(r.exercise_id);

@@ -46,18 +46,19 @@ export async function buildLiveProps(supabase: Supa, ctx: { today: string; units
   const { today, units, profile } = ctx;
   const ses = [...s.lifts].sort((a, b) => a.position - b.position);
   const exRows = sh.allEx;
+  const holiday = s.kind === "kettlebell" && !!sh.brk;
   const nameById = new Map(exRows.map((e) => [e.id, e.name]));
-  const last = await getLastTimes(supabase, [...new Set(ses.map((x) => x.exercise_id))], sh.excludeSessionId);
+  const last = await getLastTimes(supabase, [...new Set(ses.map((x) => x.exercise_id))], sh.excludeSessionId, holiday);
   const owed: Owed[] = owedFor(sh.owedAll, s.title, ses.map((x) => x.exercises?.name ?? ""));
 
-  // Coach's call for each lift: the newest read that mentions it. Going up waits for a good night.
+  // Coach's call for each lift: the newest read of the same kind (gym or holiday) that mentions it. Going up waits for a good night.
   const calls = new Map<string, LiftSignal>();
-  for (const r of (sh.reads ?? []) as { signals: SignalsJson<LiftSignal> }[]) for (const l of r.signals?.lifts ?? []) {
+  for (const { signals } of (sh.reads ?? []) as { signals: SignalsJson<LiftSignal> }[]) if (!!signals?.holidayWorkout === holiday) for (const l of signals?.lifts ?? []) {
     const k = l.name.toLowerCase();
     if (!calls.has(k)) calls.set(k, l);
   }
   const easeOff = sleepSignal(((sh.nights ?? []) as NightRow[]).map((n) => ({ ...n, hours: Number(n.hours), flags: n.flags ?? [] })) as Night[], today).call === "ease";
-  const bells = s.kind === "kettlebell" ? sh.brk?.kettlebells_kg ?? null : null;
+  const bells = holiday ? sh.brk!.kettlebells_kg : null;
   const coachFor = (name: string, lastKg: number | null) => {
     const l = calls.get(name.toLowerCase()) ?? null;
     return liftTag(easeOff && l?.call === "up" ? null : l, lastKg, bells, units);
@@ -118,6 +119,7 @@ export async function buildLiveProps(supabase: Supa, ctx: { today: string; units
       finisher: !!s.finisher, finisher_done: s.finisher_done,
       finisher_moves: (Array.isArray(s.finisher_moves) ? s.finisher_moves : []) as { name: string; dose: string; sets?: number; done?: boolean }[],
       editing: s.edit_snapshot != null,
+      holiday,
     },
     checkIn: { feel: s.feel ?? null, pains: s.pain_areas ?? [], notes: s.notes ?? null, effort: s.effort ?? null },
     initialOpen,

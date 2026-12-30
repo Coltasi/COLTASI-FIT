@@ -33,6 +33,12 @@ export function scoreWeek(d: ScoreInput, from: string): Score {
   const days = Array.from({ length: 7 }, (_, i) => addDays(from, i));
   const inWeek = (day: string) => day >= days[0] && day <= days[6];
 
+  // Holiday days can't earn hard sets with a light bell, so their share of those points goes to showing up instead.
+  const breakDays = days.filter((x) => d.breaks.some((b) => x >= b.start_date && x <= b.end_date)).length;
+  const gymShare = 1 - breakDays / 7;
+  const hardMax = Math.round(15 * gymShare);
+  const workoutMax = 40 - hardMax;
+
   // Holiday mode (most of the week) sets the workout target; sick days lower it.
   const brk = d.breaks.find((b) => days.filter((x) => x >= b.start_date && x <= b.end_date).length >= 4);
   const sick = new Set(d.sickDays.filter(inWeek)).size;
@@ -57,11 +63,11 @@ export function scoreWeek(d: ScoreInput, from: string): Score {
   const protein = eaten.reduce((s, t) => s + ramp(t.protein, (d.proteinTarget * 2) / 3, d.proteinTarget), 0) / 7;
   const kcal = eaten.reduce((s, t) => s + clamp(1 - Math.max(lo - t.kcal, t.kcal - hi, 0) / 300), 0) / 7;
 
-  const scale = target / WORKOUTS;
+  const scale = (target / WORKOUTS) * gymShare;
   const num = (n: number) => Math.round(n).toLocaleString("en-US");
   const parts: Part[] = [
-    { label: "Workouts", value: String(workouts), points: 25 * ramp(workouts, target / 2, target), max: 25 },
-    { label: "Hard sets", value: String(hard), points: 15 * ramp(hard, 10 * scale, 45 * scale), max: 15 },
+    { label: "Workouts", value: String(workouts), points: workoutMax * ramp(workouts, brk ? 0 : target / 2, target), max: workoutMax },
+    ...(hardMax ? [{ label: "Hard sets", value: String(hard), points: hardMax * ramp(hard, 10 * scale, 45 * scale), max: hardMax }] : []),
     { label: "Sleep", value: sleep.length ? `${mean(sleep).toFixed(1)} h` : "None", points: 20 * mean(sleep.map((h) => ramp(h, 5, 7.5))), max: 20 },
     { label: "Protein", value: eaten.length ? `${num(mean(eaten.map((t) => t.protein)))} g` : "None", points: 15 * protein, max: 15 },
     { label: "Calories", value: eaten.length ? num(mean(eaten.map((t) => t.kcal))) : "None", points: 15 * kcal, max: 15 },

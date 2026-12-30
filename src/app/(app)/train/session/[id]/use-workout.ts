@@ -59,6 +59,8 @@ export function useWorkout({ session, exercises: initial, candidates, owed: init
   const skippedCount = exs.filter((e) => e.skipped).length;
   const hardCount = exs.filter(rated).reduce((n, e) => n + e.sets.filter((z) => z.done && isHardSet(z.effort)).length, 0);
 
+  const setCount = exs.filter((e) => !e.skill).reduce((n, e) => n + e.sets.filter((z) => z.done).length, 0);
+
   function skip(ex: SEx, reason: SkipReason | null) {
     setExs((prev) => {
       const next = prev.map((e) => (e.id === ex.id ? { ...e, skipped: reason } : e));
@@ -203,7 +205,7 @@ export function useWorkout({ session, exercises: initial, candidates, owed: init
 
   return {
     exs, extras, setExtras, warmup, warmMin, openId, setOpenId, owed, fin, setFin, cardRef,
-    roles, lastHeavyId, lastHeavyName, doneCount, skippedCount, hardCount,
+    roles, lastHeavyId, lastHeavyName, doneCount, skippedCount, hardCount, setCount,
     skip, patchSet, applyPicks, addExtraLocal, takeOwed, leaveOwed, toggleExtra, chooseWarmup,
     changeWarmupMin, dropOrder, moveAfterHeavy, holdAdvance, addSetLocal, removeSetLocal, startWith,
   };

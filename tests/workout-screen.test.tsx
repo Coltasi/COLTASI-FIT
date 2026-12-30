@@ -176,6 +176,14 @@ describe("warm-up, ramp-up, cool-down", () => {
     expect(h.ops).toEqual([]);
   });
 
+  it("drops the ramp-up and the push to grind on a holiday workout", () => {
+    render(<SessionView {...workout({ kind: "kettlebell", holiday: true })} />);
+    expect(screen.queryByText("Ramp up")).toBeNull();
+    expect(screen.queryByText("Last rep should be a grind")).toBeNull();
+    expect(screen.getByText("Slow, controlled reps")).toBeTruthy();
+    expect(screen.getByText("Sets done today")).toBeTruthy();
+  });
+
   it("skips the ramp-up for this workout, remembers it, and can undo", () => {
     const { unmount } = render(<SessionView {...workout()} />);
     click("Skip ramp-up");

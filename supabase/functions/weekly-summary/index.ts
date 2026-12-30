@@ -69,7 +69,7 @@ async function buildFor(userId: string, monday: string) {
   const histStart = addDays(monday, -90);
   const fourWkStart = addDays(monday, -21);
 
-  const [sessQ, sleepQ, stepQ, weighQ, scanQ, coachQ, mindQ, eveQ, foodQ, profQ, plateQ] = await Promise.all([
+  const [sessQ, sleepQ, stepQ, weighQ, scanQ, coachQ, mindQ, eveQ, foodQ, profQ, plateQ, breakQ] = await Promise.all([
     admin.from("sessions").select("id, kind, title, session_date, status")
       .eq("user_id", userId).gte("session_date", histStart).lte("session_date", sunday).order("session_date"),
     admin.from("sleep_logs").select("night_of, hours, wake_feeling")
@@ -85,6 +85,7 @@ async function buildFor(userId: string, monday: string) {
     admin.from("profiles").select("target_kcal, protein_g").eq("id", userId).maybeSingle(),
     // Nutrition: the last 14 days, same as the Food tab.
     admin.from("food_logs").select("id, day, name, kcal, protein_g, carbs_g, fat_g, source").eq("user_id", userId).gte("day", addDays(monday, -7)).lte("day", sunday),
+    admin.from("breaks").select("start_date, end_date, workouts_per_week").eq("user_id", userId).gte("end_date", histStart),
   ]);
   const sessions = (sessQ.data ?? []).filter((s) => s.status === "done");
   const ids = sessions.map((s) => s.id);
@@ -104,6 +105,14 @@ async function buildFor(userId: string, monday: string) {
   for (const s of setRows) setsBySe.set(s.session_exercise_id, [...(setsBySe.get(s.session_exercise_id) ?? []), s]);
   const sessDate = new Map(sessions.map((s) => [s.id, s.session_date as string]));
 
+  // Holiday mode, same rules as the app: kettlebell workouts on a break are never compared with gym weights,
+  // and a week mostly on a break is judged against the target you set for it.
+  const breaks = (breakQ.data ?? []) as { start_date: string; end_date: string; workouts_per_week: number }[];
+  const breakOn = (day: string) => breaks.find((b) => b.start_date <= day && day <= b.end_date);
+  const holidayIds = new Set(sessions.filter((s) => s.kind === "kettlebell" && breakOn(s.session_date)).map((s) => s.id));
+  const weekBreaks = Array.from({ length: 7 }, (_, i) => breakOn(addDays(monday, i))).filter((b) => !!b);
+  const holidayTarget = weekBreaks.length >= 4 ? weekBreaks[0]!.workouts_per_week : null;
+
   const thisWeek = sessions.filter((s) => s.session_date >= monday);
   const lastWeek = sessions.filter((s) => s.session_date >= addDays(monday, -7) && s.session_date < monday);
 
@@ -121,7 +130,7 @@ async function buildFor(userId: string, monday: string) {
   for (const e of exRows) {
     const top = topOf(setsBySe.get(e.id) ?? [], isAssisted(e.exercises?.name ?? ""));
     const date = sessDate.get(e.session_id);
-    if (!top || !date) continue;
+    if (!top || !date || holidayIds.has(e.session_id)) continue;
     const k = e.exercise_id;
     const rec = byExercise.get(k) ?? { name: e.exercises?.name ?? "Exercise", entries: [] };
     rec.entries.push({ date, top });
@@ -232,7 +241,7 @@ async function buildFor(userId: string, monday: string) {
 
   return {
     monday, sunday, thisWeek, lastWeek, volThis, volLast, ups, downs, news, owed,
-    sleepWeek, avgSleep, avgSleepLast, shortNights, logged, roughMornings, weeks, avgSteps, avgStepsLast, stepDays, latestW, prevW, weighedThisWeek, nextUp, mind, evening, moodSplit, food, plate,
+    sleepWeek, avgSleep, avgSleepLast, shortNights, logged, roughMornings, weeks, avgSteps, avgStepsLast, stepDays, latestW, prevW, weighedThisWeek, nextUp, mind, evening, moodSplit, food, plate, holidayTarget,
   };
 }
 
@@ -248,7 +257,9 @@ function recommend(d: Awaited<ReturnType<typeof buildFor>>) {
   }
   if (d.owed.length) recs.push(`You skipped ${d.owed.slice(0, 2).join(" and ")}. Put ${d.owed.length > 1 ? "them" : "it"} back in this week.`);
   if (d.nextUp && recs.length < 2) recs.push(`Next up is ${d.nextUp}. Make it your first session this week.`);
-  if (n < 3) recs.push(`Only ${n} workout${n === 1 ? "" : "s"} last week. Book 4 into your calendar now, Monday to Thursday.`);
+  if (d.holidayTarget != null) {
+    if (n < d.holidayTarget) recs.push(`Holiday week: ${n} of ${d.holidayTarget} workouts. Even a short one with the bell you have counts.`);
+  } else if (n < 3) recs.push(`Only ${n} workout${n === 1 ? "" : "s"} last week. Book 4 into your calendar now, Monday to Thursday.`);
   else if (!d.downs.length && d.ups.length && recs.length < 2) {
     const m = d.ups[0];
     recs.push(`${m.name} went up to ${m.to}. Hold it there this week and make every set clean before adding more.`);
@@ -279,6 +290,7 @@ function recommend(d: Awaited<ReturnType<typeof buildFor>>) {
 function headline(d: Awaited<ReturnType<typeof buildFor>>) {
   const n = d.thisWeek.length, prev = d.lastWeek.length;
   const sleepOk = d.avgSleep != null && d.avgSleep >= SLEEP_GOAL;
+  if (d.holidayTarget != null && n > 0) return n >= d.holidayTarget ? "Target hit on holiday. Well done." : "You showed up on holiday. That counts.";
   if (n >= 4 && sleepOk) return "Strong week. Keep it rolling.";
   if (n >= 4 && !sleepOk) return d.logged.length < 4 ? "Solid training. Sleep is a blind spot." : "Solid training. Sleep is the gap.";
   if (n > prev) return "More work than last week. Build on it.";
@@ -427,7 +439,7 @@ function renderEmail(d: Awaited<ReturnType<typeof buildFor>>, recs: string[], te
   ];
   const movesHtml = moveRows.length
     ? moveRows.map(([name, txt, col]) => `<tr><td style="padding:5px 0;font-size:13px;color:${C.navy};border-bottom:1px solid #EEE;">${esc(name)}</td><td align="right" style="padding:5px 0;font-size:13px;color:${col};border-bottom:1px solid #EEE;white-space:nowrap;">${esc(txt)}</td></tr>`).join("")
-    : `<tr><td style="font-size:13px;color:${C.stone};padding:5px 0;">Same weights as last time across the board.</td></tr>`;
+    : `<tr><td style="font-size:13px;color:${C.stone};padding:5px 0;">${d.holidayTarget != null ? "Holiday week. Your gym lifts will be waiting." : "Same weights as last time across the board."}</td></tr>`;
 
   const recsHtml = recs.map((r, i) => `<tr><td valign="top" style="font-size:13px;color:${C.king};font-weight:700;padding:4px 8px 4px 0;">${i + 1}</td><td style="font-size:13px;color:${C.navy};line-height:1.55;padding:4px 0;">${esc(r)}</td></tr>`).join("");
 

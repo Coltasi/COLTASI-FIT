@@ -19,6 +19,14 @@ export function activeBreak(breaks: Break[], today: string): Break | null {
   return breaks.find((b) => b.start_date <= today && today <= b.end_date) ?? null;
 }
 
+/**
+ * A holiday workout: a kettlebell session on a break, done with whatever bells you have. It counts for showing up,
+ * so it's never measured against gym weights, and gym days are never measured against it.
+ */
+export function isHolidayWorkout(kind: string | null | undefined, date: string, breaks: Break[]): boolean {
+  return kind === "kettlebell" && activeBreak(breaks, date) != null;
+}
+
 export async function getActiveBreak(supabase: Supa, today: string): Promise<Break | null> {
   const { data } = await supabase.from("breaks").select(COLUMNS)
     .lte("start_date", today).gte("end_date", today).order("start_date").limit(1);

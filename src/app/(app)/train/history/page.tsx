@@ -4,7 +4,8 @@ import { IconChevron } from "@/components/icons";
 import { getContext } from "@/lib/data";
 import { addDays, fmtDay, weekStartOf as mondayOf } from "@/lib/dates";
 import { EffortTag } from "@/components/effort";
-import { EFFORT_LABEL, gradeSession, isEffort } from "@/lib/effort";
+import { getBreaks, isHolidayWorkout } from "@/lib/breaks";
+import { EFFORT_LABEL, HOLIDAY_VERDICT, gradeSession, isEffort } from "@/lib/effort";
 import type { SignalsJson } from "@/lib/rows";
 import type { LiftLike } from "@/lib/effort";
 import { WorkoutCalendar, type CalSession, type CalSkip } from "./workout-calendar";
@@ -33,12 +34,13 @@ export default async function HistoryPage({ searchParams }: PageProps<"/train/hi
     .limit(80);
   if (f !== "all") q = q.eq("kind", f);
   if (day) q = q.eq("session_date", day);
-  const [{ data }, { data: allDone }, { data: offRows }, { data: dayRows }] = await Promise.all([
+  const [{ data }, { data: allDone }, { data: offRows }, { data: dayRows }, breaks] = await Promise.all([
     q,
     supabase.from("sessions").select("id, session_date, kind, title").eq("status", "done").order("session_date"),
     // Skipped days (Rest or skip today on Train); rest days and other sports aren't skips, so they stay plain.
     supabase.from("skipped_days").select("day, day_name, reason, note"),
     supabase.from("program_days").select("id, name, program").neq("program", "holiday").order("program").order("day_order"),
+    getBreaks(supabase),
   ]);
   // Days off from Rest or skip (Train). Only real skips show red; rest days and other sports show when tapped.
   const skips: CalSkip[] = ((offRows ?? []) as { day: string; day_name: string | null; reason: SkipDayReason; note: string | null }[])
@@ -114,7 +116,9 @@ export default async function HistoryPage({ searchParams }: PageProps<"/train/hi
               const completion = s.status === "skipped" ? "Skipped day"
                 : s.kind === "custom" ? `${logged.length} ${logged.length === 1 ? "exercise" : "exercises"}`
                 : `${logged.length} of ${all} lifts logged${skipped ? ` · ${skipped} skipped` : ""}`;
-              const grade = s.status === "done" ? gradeSession(liftsBySession.get(s.id), ses.filter((x) => x.skipped_reason && !x.skill).length)?.grade : null;
+              const verdict = isHolidayWorkout(s.kind, s.session_date, breaks) ? HOLIDAY_VERDICT
+                : gradeSession(liftsBySession.get(s.id), ses.filter((x) => x.skipped_reason && !x.skill).length);
+              const grade = s.status === "done" ? verdict?.grade : null;
               const mine = isEffort(s.effort) ? EFFORT_LABEL[s.effort as keyof typeof EFFORT_LABEL] : null;
               const d = new Date(s.session_date + "T12:00:00Z");
               return (

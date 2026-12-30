@@ -8,7 +8,7 @@ import { fmtDate } from "@/lib/dates";
 import { enqueue, uuid } from "@/lib/offline/outbox";
 import { useSync } from "@/lib/offline/use-sync";
 import { FINISHER_CUE, PRIMER_CUE, type Role } from "@/lib/placement";
-import { GRIND_CUE, SET_EFFORT_LABEL, type SetEffort } from "@/lib/set-effort";
+import { GRIND_CUE, HOLIDAY_CUE, SET_EFFORT_LABEL, type SetEffort } from "@/lib/set-effort";
 import { toKg, unit, w, type Units } from "@/lib/units";
 import { EFFORT_LOOK, EffortTick, NEXT_EFFORT, QueuedBadge } from "./effort-tick";
 import { beat, isRepsOnly, type SEx, type SSet } from "./lift";
@@ -16,10 +16,12 @@ import { AddedTag } from "./parts";
 
 const actBtn: CSSProperties = { flex: 1, minWidth: 0, height: 48, padding: "0 8px", fontSize: 16, borderRadius: 12, textDecoration: "none", whiteSpace: "nowrap" };
 
-export function ExerciseCard({ ex, units, sessionId, role, lastHeavyName, onMoveAfter, onSwap, onSkip, onPatch, onPress, onAddSet, onRemoveSet }: {
+export function ExerciseCard({ ex, units, sessionId, role, lastHeavyName, onMoveAfter, holiday = false, onSwap, onSkip, onPatch, onPress, onAddSet, onRemoveSet }: {
   ex: SEx; units: Units; sessionId: string;
   /** Balance work's place in today's order (Bosu, Turkish Get-Up). */
   role: Role; lastHeavyName: string | null; onMoveAfter?: () => void;
+  /** Holiday workout: no push to grind. */
+  holiday?: boolean;
   onSwap: () => void;
   onSkip: () => void;
   onPatch: (exId: string, setId: string, patch: Partial<SSet>) => void;
@@ -94,7 +96,7 @@ export function ExerciseCard({ ex, units, sessionId, role, lastHeavyName, onMove
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 12, borderRadius: 14, padding: "12px 14px",
           background: role === "primer" ? "var(--tint-blue)" : "var(--tint-ember)", color: role === "primer" ? "var(--kingfisher-text)" : "var(--rust)" }}>
           <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z" /></svg>
-          <span style={{ fontSize: 17, fontWeight: 600 }}>{role === "primer" ? PRIMER_CUE : role === "finisher" ? FINISHER_CUE : GRIND_CUE}</span>
+          <span style={{ fontSize: 17, fontWeight: 600 }}>{role === "primer" ? PRIMER_CUE : role === "finisher" ? FINISHER_CUE : holiday ? HOLIDAY_CUE : GRIND_CUE}</span>
         </div>
       )}
       <div style={{ display: "flex", gap: 10, marginTop: 12 }}>

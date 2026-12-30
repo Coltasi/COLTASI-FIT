@@ -15,6 +15,8 @@ export type LiveSession = {
   finisher: boolean; finisher_done: boolean;
   finisher_moves?: AbMove[];
   editing?: boolean;
+  /** A kettlebell workout on a break: showing up is what counts. */
+  holiday?: boolean;
 };
 
 /** Everything the workout screen draws from. Saved on the phone so the screen opens with no signal. */

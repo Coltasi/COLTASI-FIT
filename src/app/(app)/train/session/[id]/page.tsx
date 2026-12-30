@@ -4,7 +4,8 @@ import { LoggedView } from "./logged-view";
 import { LiveSession } from "./live-session";
 import { buildLiveProps, loadLiveShared } from "@/lib/live-props";
 import { isSetEffort } from "@/lib/set-effort";
-import { gradeSession, liftOutcome, type LiftLike } from "@/lib/effort";
+import { getBreaks, isHolidayWorkout } from "@/lib/breaks";
+import { HOLIDAY_VERDICT, gradeSession, liftOutcome, type LiftLike } from "@/lib/effort";
 import type { SessionLiftRow, SignalsJson } from "@/lib/rows";
 export default async function SessionPage({ params, searchParams }: PageProps<"/train/session/[id]">) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
@@ -25,7 +26,7 @@ export default async function SessionPage({ params, searchParams }: PageProps<"/
     const weekStart = d.toISOString().slice(0, 10);
     d.setUTCDate(d.getUTCDate() + 6);
     const weekEnd = d.toISOString().slice(0, 10);
-    const [{ data: rd }, { count: weekHard }] = await Promise.all([
+    const [{ data: rd }, { count: weekHard }, breaks] = await Promise.all([
       supabase.from("coach_reads").select("signals").eq("kind", "session").eq("source_id", s.id).order("created_at", { ascending: false }).limit(1),
       supabase
       .from("session_sets")
@@ -35,10 +36,12 @@ export default async function SessionPage({ params, searchParams }: PageProps<"/
       .eq("session_exercises.sessions.status", "done")
       .gte("session_exercises.sessions.session_date", weekStart)
       .lte("session_exercises.sessions.session_date", weekEnd),
+      getBreaks(supabase),
     ]);
     const sigLifts = (rd?.[0]?.signals as SignalsJson<LiftLike>)?.lifts ?? [];
-    const verdict = gradeSession(sigLifts, ses.filter((x) => x.skipped_reason && !x.skill).length);
-    const outcomeByName = new Map((sigLifts as (LiftLike & { name?: string })[]).map((l) => [String(l.name ?? "").toLowerCase(), liftOutcome(l)]));
+    const holiday = isHolidayWorkout(s.kind, s.session_date, breaks);
+    const verdict = holiday ? HOLIDAY_VERDICT : gradeSession(sigLifts, ses.filter((x) => x.skipped_reason && !x.skill).length);
+    const outcomeByName = new Map(((holiday ? [] : sigLifts) as (LiftLike & { name?: string })[]).map((l) => [String(l.name ?? "").toLowerCase(), liftOutcome(l)]));
     return (
       <LoggedView
         id={s.id}
@@ -48,6 +51,7 @@ export default async function SessionPage({ params, searchParams }: PageProps<"/
         status={s.status}
         units={units}
         verdict={verdict}
+        holiday={holiday}
         weekHard={weekHard ?? 0}
         checkIn={{ feel: s.feel ?? null, pains: s.pain_areas ?? [], notes: s.notes ?? null, effort: s.effort ?? null }}
         lifts={ses.map((x) => ({

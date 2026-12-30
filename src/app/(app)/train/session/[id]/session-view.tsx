@@ -31,11 +31,12 @@ export function SessionView(props: LiveProps) {
   const { session, candidates, units, checkIn, more, abPool = [], abSkip = [] } = props;
   const {
     exs, extras, setExtras, warmup, warmMin, openId, setOpenId, owed, fin, setFin, cardRef,
-    roles, lastHeavyId, lastHeavyName, doneCount, skippedCount, hardCount,
+    roles, lastHeavyId, lastHeavyName, doneCount, skippedCount, hardCount, setCount,
     skip, patchSet, applyPicks, addExtraLocal, takeOwed, leaveOwed, toggleExtra, chooseWarmup,
     changeWarmupMin, dropOrder, moveAfterHeavy, holdAdvance, addSetLocal, removeSetLocal, startWith,
   } = useWorkout(props);
   const editing = !!session.editing;
+  const holiday = !!session.holiday;
   const label = session.kind === "custom" ? "Custom" : session.kind === "kettlebell" ? "Kettlebell" : "The Split";
   const sync = useSync();
   const unsynced = sync.items.some((q) => "sessionId" in q.op && q.op.sessionId === session.id);
@@ -46,7 +47,8 @@ export function SessionView(props: LiveProps) {
   const [sheet, setSheet] = useState<{ mode: "swap" | "add"; ex?: SEx } | null>(() => (session.kind === "custom" && !props.exercises.length ? { mode: "add" } : null));
 
   // Ramp-up is its own block in the workout: you pick which lift it's for (not logged, not counted).
-  const rampChoices = editing ? [] : rampCandidates(exs);
+  // A holiday workout has one or two light bells, so there is nothing to ramp to.
+  const rampChoices = editing || holiday ? [] : rampCandidates(exs);
 
   // Plan order: rows before the open lift (warm-up first), the open lift, rows after it.
   const openPos = exs.findIndex((e) => e.id === openId);
@@ -136,7 +138,7 @@ export function SessionView(props: LiveProps) {
 
       {open ? (
         <div ref={cardRef} style={{ scrollMarginTop: 12 }}>
-          <ExerciseCard key={open.id} ex={open} units={units} sessionId={session.id}
+          <ExerciseCard key={open.id} ex={open} units={units} sessionId={session.id} holiday={holiday}
             role={roles.get(open.id) ?? null} lastHeavyName={lastHeavyName}
             onMoveAfter={lastHeavyId ? () => moveAfterHeavy(open) : undefined}
             onSwap={() => setSheet({ mode: "swap", ex: open })}
@@ -150,8 +152,8 @@ export function SessionView(props: LiveProps) {
 
       {exs.some((e) => !e.skill) ? (
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: "var(--navy-fill)", color: "#fff", borderRadius: 18, padding: "16px 20px" }}>
-          <span style={{ fontSize: 17, fontWeight: 600 }}>Hard sets today</span>
-          <span className="disp" style={{ fontSize: 28, color: "#fff" }}>{hardCount}</span>
+          <span style={{ fontSize: 17, fontWeight: 600 }}>{holiday ? "Sets done today" : "Hard sets today"}</span>
+          <span className="disp" style={{ fontSize: 28, color: "#fff" }}>{holiday ? setCount : hardCount}</span>
         </div>
       ) : null}
 

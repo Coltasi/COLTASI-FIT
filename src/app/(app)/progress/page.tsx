@@ -2,6 +2,7 @@ import Link from "next/link";
 import { PageHeader } from "@/components/ui";
 import { IconChevron } from "@/components/icons";
 import { getContext, getProgram } from "@/lib/data";
+import { getActiveBreak } from "@/lib/breaks";
 import { addDays, writeDates } from "@/lib/dates";
 import { dayTotals } from "@/lib/energy";
 import { headline } from "@/lib/points";
@@ -19,7 +20,7 @@ export default async function ProgressPage() {
   // A rolling last 7 days (today included), so the card is never empty on a Sunday.
   const wk = addDays(today, -6);
   const days = Array.from({ length: 7 }, (_, i) => addDays(wk, i));
-  const [{ count: weekDone }, program, { data: food }, { data: moods }, { data: sleeps }, { data: reads }, { data: stepRows }, { data: bodyScans }, { data: plateRows }, { data: weighs }] = await Promise.all([
+  const [{ count: weekDone }, program, { data: food }, { data: moods }, { data: sleeps }, { data: reads }, { data: stepRows }, { data: bodyScans }, { data: plateRows }, { data: weighs }, brk] = await Promise.all([
     supabase.from("sessions").select("id", { count: "exact", head: true }).eq("status", "done").gte("session_date", wk),
     getProgram(supabase),
     supabase.from("food_logs").select("day, kcal, protein_g").gte("day", wk).lt("day", today),
@@ -32,6 +33,7 @@ export default async function ProgressPage() {
     // Nutrition card (Food tab): the same 14 days, for the Coach's one food line on the Food row.
     supabase.from("food_logs").select("id, day, name, kcal, protein_g, carbs_g, fat_g, source").gte("day", addDays(today, -13)).lte("day", today),
     supabase.from("weigh_ins").select("measured_on, weight_kg").gte("measured_on", addDays(today, -30)).order("measured_on", { ascending: false }),
+    getActiveBreak(supabase, today),
   ]);
 
 
@@ -63,7 +65,8 @@ export default async function ProgressPage() {
   // Days marked sick in the morning check-in don't count against the week.
   const sickDays = ((moods ?? []) as { day: string; sick: boolean | null }[]).filter((r) => r.sick && r.day <= today).length;
   // Over any 7 days, one short of the full split still counts as on track (weekends off, life happens).
-  const expected = Math.max(0, splitDays - 1 - sickDays);
+  // On a break your own weekly target is the bar.
+  const expected = Math.max(0, Math.min(splitDays - 1, brk?.workouts_per_week ?? Infinity) - sickDays);
   const done = weekDone ?? 0;
   const tK = profile.target_kcal ?? null;
   const full = dayTotals((food ?? []) as { day: string; kcal: number; protein_g: number }[]).filter((d) => d.kcal >= 1000);

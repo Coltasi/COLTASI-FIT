@@ -10,3 +10,5 @@ export const isHardSet = (e: SetEffort | null | undefined) => e === "hard" || e 
 
 /** The cue shown on every lift so the rep target means effort, not a number to stop at. */
 export const GRIND_CUE = "Last rep should be a grind";
+/** On a holiday workout the bell is light, so control is the point. */
+export const HOLIDAY_CUE = "Slow, controlled reps";

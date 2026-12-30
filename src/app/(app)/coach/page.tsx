@@ -37,7 +37,8 @@ export default async function CoachPage() {
   // Next move: the lifts the latest workout read changes, from the newest read that has lifts.
   const sigRead = all.find((r) => r.signals && Array.isArray(r.signals.lifts));
   const sig = sigRead?.signals ?? null;
-  const lifts = (sig?.lifts ?? []) as LiftSignal[];
+  // On a break the gym lifts wait, so their changes stay out of the way until you're back.
+  const lifts = week.brk ? [] : (sig?.lifts ?? []) as LiftSignal[];
   const recs = lifts.map((l) => ({ l, c: liftChange(l, units) })).filter((x) => x.c);
   const holds = lifts.length - recs.length;
   const recFor = sig?.liftsFor as string | null | undefined;
@@ -87,7 +88,7 @@ export default async function CoachPage() {
               </div>
               {holds > 0 ? <p style={{ fontSize: 16, color: "var(--on-navy-muted)", marginTop: 12 }}>Everything else stays the same</p> : null}
             </>
-          ) : sig ? <p style={{ fontSize: 16, color: "var(--on-navy-muted)", marginTop: 16 }}>Same weights next time. Chase one more rep.</p> : null}
+          ) : sig ? <p style={{ fontSize: 16, color: "var(--on-navy-muted)", marginTop: 16 }}>{week.brk ? "You're on a break. Showing up is what counts." : "Same weights next time. Chase one more rep."}</p> : null}
         </section>
       ) : (
         <div className="card cream" style={{ padding: 16, display: "flex", gap: 10 }}>

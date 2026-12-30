@@ -13,7 +13,7 @@ import { FEEL_LABEL, PAIN_AREAS, PAIN_LABEL, type Feel, type PainArea } from "@/
 import { praise } from "@/lib/praise";
 import { kg, liftSignal, sleepSignal, splitDue, type DayDue, type LiftSignal, type Night, type Perf, type SleepSignal } from "@/lib/coach-signals";
 import type { FoodRow, HistoryRow, Num, NightRow, WeighRow } from "@/lib/rows";
-import { getActiveBreak } from "@/lib/breaks";
+import { activeBreak, getBreaks, isHolidayWorkout } from "@/lib/breaks";
 import { avgFive, mindSignal, type MindSignal } from "@/lib/mind";
 
 export const COACH_MODEL = "claude-haiku-4-5-20251001";
@@ -117,6 +117,8 @@ export type Signals = {
   splitDue: DayDue[];
   /** On a holiday break: the Split waits, and the Coach praises showing up over chasing numbers. */
   holiday?: boolean;
+  /** This read is about a holiday workout (travel bells): its lifts carry no progress calls. */
+  holidayWorkout?: boolean;
   sleep: SleepSignal;
   /** Last 7 full days of food, on every read: protein days hit, and whether calories run well under target (muscle risk). */
   fuel?: { fullDays: number; proteinHit: number; proteinTarget: number | null; avgKcal: number | null; targetKcal: number | null; wellUnder: boolean } | null;
@@ -153,7 +155,7 @@ async function drinkSignal(supabase: Supa, sessionDate: string): Promise<Signals
 export async function gatherSignals(supabase: Supa, kind: ReadKind, sourceId?: string): Promise<Signals> {
   const user = await currentUser(supabase);
   const { today } = await getContext();
-  const [{ data: prof }, { data: exRows }, program, { data: nights }, { data: splitSessions }, history] = await Promise.all([
+  const [{ data: prof }, { data: exRows }, program, { data: nights }, { data: splitSessions }, history, breaks] = await Promise.all([
     supabase.from("profiles").select("target_rate_kg_week, target_kcal, tdee_kcal, protein_g, kettlebells_kg").eq("id", user?.id ?? "").single(),
     supabase.from("exercises").select("id, name, modality, created_by, created_at"),
     getProgram(supabase),
@@ -161,11 +163,12 @@ export async function gatherSignals(supabase: Supa, kind: ReadKind, sourceId?: s
     supabase.from("sessions").select("day_id, session_date").eq("status", "done").eq("kind", "split").not("day_id", "is", null).order("session_date", { ascending: false }).limit(200),
     fetchAll((a, b) => supabase
       .from("session_exercises")
-      .select("id, exercise_id, sessions!inner(session_date, status, started_at), session_sets(set_no, weight_kg, reps, done, effort)")
+      .select("id, exercise_id, sessions!inner(session_date, status, started_at, kind), session_sets(set_no, weight_kg, reps, done, effort)")
       .eq("sessions.status", "done")
       .order("id")
       .range(a, b)
       .overrideTypes<HistoryRow[], { merge: false }>()),
+    getBreaks(supabase),
   ]);
   // Mind check-ins (scores only) and skipped days, in parallel. Missing table or no data: the Coach just goes without.
   const [mind, { data: offRows }] = await Promise.all([
@@ -176,21 +179,24 @@ export async function gatherSignals(supabase: Supa, kind: ReadKind, sourceId?: s
     .filter((r) => isSkipReason(r.reason))
     .map((r) => ({ date: r.day, day: r.day_name, reason: r.reason as DayOff["reason"], note: r.note }));
 
-  const onBreak = await getActiveBreak(supabase, today);
-  let kettlebells = ((prof?.kettlebells_kg as number[] | null) ?? [8, 12, 16, 20, 24, 30]).map(Number);
-  /** A kettlebell workout on a break: every weighted lift in it uses the bells you have with you. */
-  let away = false;
+  const onBreak = activeBreak(breaks, today);
+  const kettlebells = ((prof?.kettlebells_kg as number[] | null) ?? [8, 12, 16, 20, 24, 30]).map(Number);
+  /** The session this read is about was a holiday workout. */
+  let holidayWorkout = false;
 
   // History grouped by exercise (synonyms like "KB Swing" / "Kettlebell Swing" are one lift), oldest first.
   const { keyById } = groupExercises((exRows ?? []) as ExerciseRow[]);
   const modality = new Map(((exRows ?? []) as { id: string; modality: string | null }[]).map((e) => [e.id, e.modality]));
   const keyOf = (id: string) => keyById.get(id) ?? id;
-  const perfs = new Map<string, Perf[]>();
+  // Gym and holiday workouts are kept apart: a 12 kg travel bell is not a step back from the gym, or a base to build on.
+  const gymPerfs = new Map<string, Perf[]>();
+  const holidayPerfs = new Map<string, Perf[]>();
   for (const r of [...history].sort((a, b) => (a.sessions.started_at < b.sessions.started_at ? -1 : 1))) {
     const sets = (r.session_sets ?? []).filter((s) => s.done).sort((a, b) => a.set_no - b.set_no)
       .map((s) => ({ weight_kg: s.weight_kg == null ? null : Number(s.weight_kg), reps: s.reps, effort: s.effort ?? null }));
     if (!sets.length) continue;
     const k = keyOf(r.exercise_id);
+    const perfs = isHolidayWorkout(r.sessions.kind, r.sessions.session_date, breaks) ? holidayPerfs : gymPerfs;
     if (!perfs.has(k)) perfs.set(k, []);
     perfs.get(k)!.push({ date: r.sessions.session_date, sets });
   }
@@ -218,7 +224,7 @@ export async function gatherSignals(supabase: Supa, kind: ReadKind, sourceId?: s
       .eq("id", sourceId)
       .single();
     sessionTitle = s?.title ?? null;
-    if (onBreak && s?.kind === "kettlebell") { away = true; kettlebells = onBreak.kettlebells_kg; }
+    holidayWorkout = !!s && isHolidayWorkout(s.kind, s.session_date as string, breaks);
     if (s?.session_date) drinks = await drinkSignal(supabase, s.session_date as string);
     const pains = ((s?.pain_areas ?? []) as string[]);
     // What they told the Coach mid-workout (from "Want more?") rides along with the finish notes.
@@ -276,10 +282,11 @@ export async function gatherSignals(supabase: Supa, kind: ReadKind, sourceId?: s
     };
   }
 
-  const modalityOf = (id: string) => { const m = modality.get(id) ?? null; return away && m !== "bodyweight" ? "kettlebell" : m; };
   const lifts = plan
-    .map((p) => liftSignal({ name: p.name, modality: modalityOf(p.exercise_id), repRange: p.rep_range, history: perfs.get(keyOf(p.exercise_id)) ?? [] }, kettlebells, ease, easeWhy))
-    .filter((x): x is LiftSignal => x != null);
+    .map((p) => liftSignal({ name: p.name, modality: modality.get(p.exercise_id) ?? null, repRange: p.rep_range, history: (holidayWorkout ? holidayPerfs : gymPerfs).get(keyOf(p.exercise_id)) ?? [] }, kettlebells, ease, easeWhy))
+    .filter((x): x is LiftSignal => x != null)
+    // Logged and done is enough on holiday: nothing to raise, drop or beat.
+    .map((l): LiftSignal => (holidayWorkout ? { ...l, call: "hold", change: null, nextKg: null, stalledFor: 0, line: `${l.name}: done, ${l.reps.join(", ")} reps.` } : l));
 
   // Fuel: every read looks at the last 7 full days of food, so the Coach can flag low protein or eating far under target.
   let fuel: Signals["fuel"] = null;
@@ -333,7 +340,7 @@ export async function gatherSignals(supabase: Supa, kind: ReadKind, sourceId?: s
         let line = `Muscle is ${r1(m0)}% of body weight`;
         if (m1 != null) line += ` (${m0 - m1 >= 0 ? "up" : "down"} ${r1(Math.abs(m0 - m1))} points since ${fmtDate(b.scanned_on)})`;
         if (mp.length > 2 && m0 >= best) line += ", the highest yet: the cut is keeping muscle";
-        else if (m1 != null && m2 != null && m0 < m1 && m1 < m2) line += ", down two scans in a row: eat closer to target and keep sets near failure to protect muscle";
+        else if (m1 != null && m2 != null && m0 < m1 && m1 < m2) line += `, down two scans in a row: eat closer to target${onBreak ? "" : " and keep sets near failure"} to protect muscle`;
         lines.push(line + ".");
       }
     }
@@ -371,7 +378,7 @@ export async function gatherSignals(supabase: Supa, kind: ReadKind, sourceId?: s
     weight = { lines, latestKg: pts[0]?.weight_kg ?? null, rateKgWeek: rate == null ? null : r1(rate), targetKgWeek: target, behind };
   }
 
-  return { kind, today, sessionTitle, liftsFor, lifts, skipped, checkIn, splitDue: onBreak ? [] : due.slice(0, 4), sleep, weight, fuel, drinks, holiday: !!onBreak, mind, dayOff };
+  return { kind, today, sessionTitle, liftsFor, lifts, skipped, checkIn, splitDue: onBreak ? [] : due.slice(0, 4), sleep, weight, fuel, drinks, holiday: !!onBreak, holidayWorkout, mind, dayOff };
 }
 
 export type Read = { headline: string; next_session: string | null; recovery: string | null; weight: string | null };
@@ -468,10 +475,14 @@ function ruleNote(s: Signals, up: LiftSignal[], stalled: LiftSignal[]): string |
   return first.slice(0, 2).join(" ");
 }
 
+const HOLIDAY_NEXT = "Same again next time. If the bell feels light, slow each rep down or add a few. No need to go to failure.";
+
 /** The read built straight from the signals. Also the fallback for any field the model gets wrong. */
 export function ruleRead(s: Signals): Read {
-  const up = s.lifts.filter((l) => l.call === "up");
-  const stalled = s.lifts.filter((l) => l.call === "back_off");
+  // On a break the gym lifts wait, so a weigh-in or scan read doesn't bring them up.
+  const waiting = !!s.holiday && s.kind !== "session";
+  const up = waiting ? [] : s.lifts.filter((l) => l.call === "up");
+  const stalled = waiting ? [] : s.lifts.filter((l) => l.call === "back_off");
   let headline: string;
   const note = ruleNote(s, up, stalled);
   if (s.mind?.support) headline = SUPPORT_LINE;
@@ -482,16 +493,17 @@ export function ruleRead(s: Signals): Read {
   else if (stalled.length) headline = `${stalled[0].name} has stalled for ${stalled[0].stalledFor} sessions. Time to back off or swap it.`;
   else headline = nextUpLine(s) ?? `${s.sessionTitle ?? "Session"} logged.`;
 
-  const lines = s.lifts.map((l) => l.line);
+  const lines = waiting || s.holidayWorkout ? [] : s.lifts.map((l) => l.line);
   const head = s.kind === "session" ? (s.liftsFor ? `Next time you do ${s.liftsFor}:` : null) : s.liftsFor ? `For ${s.liftsFor}:` : null;
   const next = [nextUpLine(s), lines.length ? [head, ...lines].filter(Boolean).join("\n") : null].filter(Boolean).join("\n\n");
   return {
     headline,
-    next_session: next || null,
+    next_session: s.holidayWorkout ? HOLIDAY_NEXT : next || null,
     recovery: s.checkIn?.feel === "sick"
       ? "Ease off next session until you're better: keep the same weights, drop one set per lift, no PR attempts. Skip it entirely if it's in your chest."
       : s.drinks && s.drinks.sleepAfter != null && s.drinks.sleepOther != null && s.drinks.sleepAfter < s.drinks.sleepOther - 0.3
       ? `Your sleep after drinking averages ${s.drinks.sleepAfter} h, against ${s.drinks.sleepOther} h without. If you're drinking, put it before a rest day.`
+      : s.holiday ? s.sleep.call === "ease" ? `Ease off: ${s.sleep.reasons.join(", ")}. Keep the next one short, or rest.` : "Keep it relaxed. A short workout with the bell you have counts in full."
       : s.sleep.line,
     weight: s.kind !== "session" && s.weight?.lines.length ? s.weight.lines.join(" ") : null,
   };
@@ -514,14 +526,16 @@ async function polish(s: Signals, base: Read): Promise<{ read: Read; model: stri
   const facts = {
     readType: s.kind,
     workout: s.sessionTitle,
-    liftCalls: s.lifts.map((l) => ({ lift: l.name, call: l.call, instruction: l.line })),
+    onHoliday: !!s.holiday,
+    holidayWorkout: !!s.holidayWorkout,
+    liftCalls: s.holiday && s.kind !== "session" || s.holidayWorkout ? [] : s.lifts.map((l) => ({ lift: l.name, call: l.call, instruction: l.line })),
     ...(s.kind === "session" ? moves(s) : {}),
     assistedLifts: s.lifts.filter((l) => isAssisted(l.name)).map((l) => `${l.name}: the kg is machine help, so less is better`),
     skipped: s.skipped ?? [],
     daysSkipped: (s.dayOff ?? []).map((d) => ({ date: d.date, workout: d.day, reason: SKIP_DAY_LABEL[d.reason], note: d.note })),
     checkIn: s.checkIn ? { feel: s.checkIn.feel ? FEEL_LABEL[s.checkIn.feel] : null, pains: s.checkIn.pains, note: s.checkIn.note, painRepeats: s.checkIn.repeats } : null,
     nextUp: nextUpLine(s),
-    sleep: { call: s.sleep.call, reasons: s.sleep.reasons, advice: s.sleep.line },
+    sleep: { call: s.sleep.call, reasons: s.sleep.reasons, advice: s.holiday ? base.recovery : s.sleep.line },
     drinksLastNight: s.drinks?.lastNight ?? null,
     weight: s.kind === "session" ? null : s.weight?.lines ?? null,
     fuel: s.fuel ?? null,
@@ -537,6 +551,7 @@ async function polish(s: Signals, base: Read): Promise<{ read: Read; model: stri
       "If something slipped (a lighter lift, a skipped lift, a missed day), never guilt them: tell them they can get back on track and to just start now. " +
       "Tie praise to something they actually did, and don't use the same rally phrase twice in one read. " +
       "`daysSkipped` is days in the last two weeks they didn't lift, with the reason and their own note. \"Rest day\" is a planned rest and \"Other sport\" is another activity like mountain biking: neither is a skip, never treat them as missed; an other-sport day is active recovery worth a quick nod, and it may explain tired legs the next day. For real skips, never guilt them. If this read is a workout after a skip, praise them for coming back. Respond to anything specific in a note. If the same reason shows up 3 or more times, suggest one practical fix: a short kettlebell session on days with no time, an earlier night if tired, a physio for pain, a doctor if sick that isn't lifting. " +
+      "If `onHoliday` is true they are on a break with only a kettlebell or two: be forgiving, and treat keeping the habit alive as the whole goal. If `holidayWorkout` is true, showing up is the win, so lead with that. In both cases never mention lighter weights, gym numbers, hard sets, failure, pushing harder or adding weight, never call it a step back, and never say \"you can do better\". " +
       "If `skipped` has lifts, say briefly that you'll remind them to come back to it (if sore, tell them to let it recover first). " +
       "`checkIn` is what they told you at the end of this workout or in this morning's check-in (how they felt, any pain, a note). If they are sick, put rest first and don't talk about weight. If they were sick or low on energy, acknowledge it warmly, praise them for showing up, and do NOT ask why a lift was lighter: you already know. If they flagged pain, name the area and tell them to go easy on it; if painRepeats shows 3 or more times in 30 days, suggest a physio or doctor. Never diagnose. Respond to anything specific in the note. " +
       "If `drinksLastNight` is set, mention once, without lecturing, that they trained after drinking, and if a lift is in `lighter` that the drinks likely explain it (so don't ask why). " +
@@ -601,7 +616,7 @@ export async function askCoach(supabase: Supa, question: string): Promise<string
   const tanita = scanHistory((scans ?? []) as ScanRow[]);
   const text = await callClaude({
     max_tokens: 500,
-    system: "You are the coach in a personal training app. Answer in under 120 words, plainly and encouragingly, using the user's data. Be on their side: their goal is to lose fat and build muscle; if they slipped, tell them they can get back on track and to just start now. The lift calls, sleep call and weight trend are already worked out: use them as given and never redo the math or invent numbers. Training and sleep come before body weight. No emoji, no em dashes. You are not a doctor; for pain or injury, say to see one. Never advise on medication or doses: that is their prescriber's call. Write any date in full, like \"January 7th, 2027\", never as numbers. If mind.lowStreak is 3 or more, be gentle and don't push. If mind.support is true, don't coach: tell them to talk to someone they trust today or call 024 (Spain) or 988 (US). mind.evenings is their evening check-in with their own notes: use it when it helps answer, kindly, without grading or diagnosing. tanita is their body composition scan history, newest first, with the changes already worked out: use it for questions about fat, muscle or progress. Scans are estimates that move with hydration, so judge the trend over several scans, never one reading.",
+    system: "You are the coach in a personal training app. Answer in under 120 words, plainly and encouragingly, using the user's data. Be on their side: their goal is to lose fat and build muscle; if they slipped, tell them they can get back on track and to just start now. The lift calls, sleep call and weight trend are already worked out: use them as given and never redo the math or invent numbers. Training and sleep come before body weight. No emoji, no em dashes. You are not a doctor; for pain or injury, say to see one. Never advise on medication or doses: that is their prescriber's call. Write any date in full, like \"January 7th, 2027\", never as numbers. If holiday is true they are on a break with only a kettlebell or two: showing up counts in full, so be forgiving, and never hold light weights, few hard sets or not reaching failure against them. If mind.lowStreak is 3 or more, be gentle and don't push. If mind.support is true, don't coach: tell them to talk to someone they trust today or call 024 (Spain) or 988 (US). mind.evenings is their evening check-in with their own notes: use it when it helps answer, kindly, without grading or diagnosing. tanita is their body composition scan history, newest first, with the changes already worked out: use it for questions about fat, muscle or progress. Scans are estimates that move with hydration, so judge the trend over several scans, never one reading.",
     messages: [{ role: "user", content: `My data: ${JSON.stringify({ ...signals, recentSessions: recent, foodLast7, tanita })}\n\nQuestion: ${question}` }],
   });
   return text ?? "Coach couldn't answer just now. Try again in a minute.";

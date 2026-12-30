@@ -27,6 +27,9 @@ export function liftOutcome(l: LiftLike): 1 | 0 | -1 | null {
   return d > 0 ? 1 : d < 0 ? -1 : 0;
 }
 
+/** A holiday workout is graded on showing up: no comparing with last time, no marks off for lighter bells. */
+export const HOLIDAY_VERDICT: Verdict = { grade: "solid", better: 0, same: 0, worse: 0, skipped: 0, compared: 0, line: "You trained on holiday with what you had. That's a win." };
+
 /** The Coach's grade for a finished session, from its lift signals. null when there's too little to compare. */
 export function gradeSession(lifts: LiftLike[] | null | undefined, skipped = 0): Verdict | null {
   let better = 0, same = 0, worse = 0;
@@ -61,6 +64,7 @@ export function effortCallout(self: Effort | null, v: Verdict | null, feel?: str
   if (!self) return v.grade === "slacked" ? "Honest read: this one was a step back." : null;
   const gap = RANK[self] - RANK[v.grade];
   if (gap >= 2) return `You said ${EFFORT_LABEL[self].toLowerCase()}, but the logs don't back it up. Add weight or reps next time.`;
+  if (v === HOLIDAY_VERDICT) return self === "slacked" ? "You showed up on holiday. Give yourself some credit." : null;
   if (gap <= -2) return `You said ${EFFORT_LABEL[self].toLowerCase()}, but the logs say ${EFFORT_LABEL[v.grade].toLowerCase()}. Give yourself some credit.`;
   return null;
 }

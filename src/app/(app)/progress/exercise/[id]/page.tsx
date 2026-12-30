@@ -61,9 +61,10 @@ export default async function ExercisePage({ params, searchParams }: PageProps<"
     if (kgv > 0 && r >= 1 && r <= 12) e1rm = Math.max(e1rm ?? 0, kgv * (1 + r / 30));
   }
 
-  // The Coach's latest call on this lift, matched by name.
+  // The Coach's latest call on this lift, matched by name. Holiday workouts say nothing about gym weights.
   let call: LiftSignal | null = null;
-  for (const r of (reads ?? []) as { signals: { lifts?: LiftSignal[] } | null }[]) {
+  for (const r of (reads ?? []) as { signals: { lifts?: LiftSignal[]; holidayWorkout?: boolean } | null }[]) {
+    if (r.signals?.holidayWorkout) continue;
     call = r.signals?.lifts?.find((l) => l.name.toLowerCase() === ex.name.toLowerCase()) ?? null;
     if (call) break;
   }
