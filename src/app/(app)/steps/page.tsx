@@ -13,7 +13,7 @@ export default async function StepsPage({ searchParams }: { searchParams: Promis
 
   return (
     <main className="screen" style={{ gap: 20 }}>
-      <BackHeader href="/" label="Today" title="Steps" />
+      <BackHeader toTab href="/" label="Today" title="Steps" />
       <StepsScreen key={initialDay} data={rows} today={today} initialDay={initialDay} />
     </main>
   );

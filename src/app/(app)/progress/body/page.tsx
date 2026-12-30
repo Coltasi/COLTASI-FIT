@@ -7,13 +7,15 @@ import { BodyCompChart, type CompPoint, type MetricKey } from "../body-comp-char
 import { WeighInForm } from "../weigh-in-form";
 import type { Num, WeighRow } from "@/lib/rows";
 import { onPace, trendRate } from "@/lib/trend";
+import { getOnTrack } from "@/lib/on-track-data";
 
 export default async function BodyPage() {
   const { supabase, today, units, profile } = await getContext();
   const since = addDays(today, -1100);
-  const [{ data: wiRows }, { data: scanRows }] = await Promise.all([
+  const [{ data: wiRows }, { data: scanRows }, track] = await Promise.all([
     supabase.from("weigh_ins").select("measured_on, weight_kg").gte("measured_on", since).order("measured_on"),
     supabase.from("scans").select("id, scanned_on, weight_kg, body_fat_pct, fat_mass_kg, muscle_mass_kg, water_pct").order("scanned_on", { ascending: false }).limit(40),
+    getOnTrack(supabase, today, profile),
   ]);
   const weighIns = ((wiRows ?? []) as WeighRow[]).map((r) => ({ measured_on: r.measured_on, weight_kg: Number(r.weight_kg) }));
   const scans = ((scanRows ?? []) as ({ id: string; scanned_on: string; weight_kg: Num | null; body_fat_pct: number | null; fat_mass_kg: number | null; muscle_mass_kg: number | null; water_pct: number | null })[]).map((r) => ({ ...r, weight_kg: r.weight_kg == null ? null : Number(r.weight_kg) }));
@@ -62,7 +64,13 @@ export default async function BodyPage() {
   const target = profile.target_rate_kg_week == null ? null : Number(profile.target_rate_kg_week);
   const phase = profile.phase ? profile.phase[0].toUpperCase() + profile.phase.slice(1) : null;
   const conv = (kg: number) => (units === "imperial" ? kg * 2.20462 : kg);
-  const paced = onPace(rate, target);
+  // Fat is the goal, so the dot follows the same verdict as Progress; weight pace only decides without one.
+  const paced = track?.verdict.good ?? onPace(rate, target);
+  const goalKg = track?.goalKg ?? (profile.goal_weight_kg == null ? null : Number(profile.goal_weight_kg));
+  const toGo = latest && goalKg != null ? latest.kg - goalKg : null;
+  // A date only when the trend really is heading there, and not years away.
+  const weeksLeft = toGo != null && rate != null && Math.abs(toGo) >= 0.3 && Math.abs(rate) >= 0.05 && toGo > 0 === rate < 0 ? Math.abs(toGo / rate) : null;
+  const goalLine = weeksLeft != null && weeksLeft <= 104 ? ` At this pace you reach ${w(goalKg!, units)} ${unit(units)} around ${fmtDate(addDays(today, Math.round(weeksLeft * 7)))}.` : "";
 
   const fmtRate = (v: number) => `${Math.abs(Math.round(conv(v) * 10) / 10)} ${unit(units)} a week`;
   const paceLine = rate == null
@@ -74,7 +82,7 @@ export default async function BodyPage() {
       <BackHeader href="/progress" label="Progress" eyebrow={phase ? `Phase: ${phase}` : undefined} title="Body" />
       {series.length ? (
         <BodyCompChart series={compSeries} units={units}
-          weightNote={rate == null ? null : { text: paceLine, good: paced }} />
+          weightNote={rate == null ? null : { text: paceLine + goalLine, good: paced }} />
       ) : (
         <section className="card" style={{ padding: 18 }}>
           <p className="ln">No weight logged yet</p>

@@ -6,6 +6,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { IconApple, IconCamera, IconKettlebell, IconPlus, IconSun, IconTrend, IconMoon, IconFood, IconScale, IconShoe } from "./icons";
 import { getLogDue, type LogDue } from "@/app/actions/log-due";
 import { Sheet } from "./sheet";
+import { useCameFrom } from "./came-from";
+import { isShared, rememberTab } from "@/lib/came-from";
 import { dueFromPhone } from "@/lib/offline/me";
 import { getState, load } from "@/lib/offline/outbox";
 import { isMeOp } from "@/lib/offline/types";
@@ -15,10 +17,10 @@ import { isMeOp } from "@/lib/offline/types";
  * gets a terracotta tile, the rest are plain navy icons. Log opens a sheet with every kind of entry, two taps from anywhere.
  */
 const TABS: { href: string; label: string; color: string; icon: ReactNode; match: (p: string) => boolean }[] = [
-  { href: "/", label: "Today", color: "#c25a33", icon: <IconSun size={22} />, match: (p) => p === "/" || p.startsWith("/settings") || p.startsWith("/checkin") || p.startsWith("/log") },
+  { href: "/", label: "Today", color: "#c25a33", icon: <IconSun size={22} />, match: (p) => p === "/" || p.startsWith("/settings") || p.startsWith("/checkin") || p.startsWith("/log") || p.startsWith("/steps") || p.startsWith("/sleep") },
   { href: "/train", label: "Train", color: "#2387a6", icon: <IconKettlebell size={22} />, match: (p) => p.startsWith("/train") },
   { href: "/food", label: "Food", color: "#27836b", icon: <IconApple size={22} />, match: (p) => p.startsWith("/food") },
-  { href: "/progress", label: "Progress", color: "#5b5f97", icon: <IconTrend size={22} />, match: (p) => ["/progress", "/coach", "/score", "/steps", "/sleep"].some((x) => p.startsWith(x)) || p.startsWith("/mind") },
+  { href: "/progress", label: "Progress", color: "#5b5f97", icon: <IconTrend size={22} />, match: (p) => ["/progress", "/coach", "/score"].some((x) => p.startsWith(x)) || p.startsWith("/mind") },
 ];
 
 // Each tile has its own brand colour: a solid icon chip on a light tint of the same colour.
@@ -37,6 +39,8 @@ export function TabBar() {
   const path = usePathname();
   const [logOpen, setLogOpen] = useState(false);
   const [due, setDue] = useState<LogDue | null>(null);
+  const cameFrom = useCameFrom();
+  useEffect(() => rememberTab(path), [path]);
   // Ask what's due each time the sheet opens, so it's never stale.
   useEffect(() => {
     if (!logOpen) return;
@@ -54,7 +58,7 @@ export function TabBar() {
   // Focused tasks (a workout, a form) have their own close or back button: no tab bar.
   if (path.startsWith("/settings/") || path.startsWith("/mind/") || path.startsWith("/checkin") || path.startsWith("/train/session/")) return null;
   const tab = ({ href, label, icon, match }: (typeof TABS)[number]) => {
-    const on = match(path);
+    const on = isShared(path) && cameFrom ? href === cameFrom : match(path);
     return (
       <Link key={href} href={href} className={`tab${on ? " on" : ""}`} aria-current={on ? "page" : undefined}>
         <span className="tab-chip" style={{ background: on ? "var(--rust)" : "transparent", color: on ? "#fff" : "var(--navy)" }}>{icon}</span>

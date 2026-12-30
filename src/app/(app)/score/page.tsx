@@ -16,7 +16,7 @@ export default async function ScorePage() {
 
   return (
     <main className="screen">
-      <BackHeader href="/" label="Today" title="Weekly score" />
+      <BackHeader href="/progress" label="Progress" title="Weekly score" />
 
       <section className="card" style={{ padding: "16px", display: "flex", alignItems: "center", gap: 16 }}>
         <span className="disp" style={{ fontSize: 56, lineHeight: 1, color: tone(now.total >= ON_TRACK) }}>{now.total}</span>

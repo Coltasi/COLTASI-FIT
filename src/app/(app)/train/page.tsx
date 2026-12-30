@@ -89,7 +89,6 @@ export default async function TrainPage({ searchParams }: PageProps<"/train">) {
       <PageHeader
         title="Train"
         sub={week.doneToday.length ? `${week.doneToday.map((x) => x.title).join(" + ")} completed today`
-          : week.brk ? `Holiday mode: ${week.breakDone} of ${week.brk.workouts_per_week} this week`
           : undefined}
         right={<Link prefetch={false} href="/train/history" className="pill">History</Link>}
       />

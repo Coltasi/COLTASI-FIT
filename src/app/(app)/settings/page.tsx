@@ -34,7 +34,7 @@ export default async function SettingsPage() {
       <div className="navlist">
         <NavRow href="/settings/profile" title="Profile & goals"
           sub={[phase, profile.target_kcal ? `${profile.target_kcal.toLocaleString("en-US")} kcal target` : null, profile.burn_kcal ? `burn ${profile.burn_kcal.toLocaleString("en-US")}` : null].filter(Boolean).join(" · ") || name} />
-        <NavRow href="/mind/stack" title="Supplements & meds" sub={stackCount ? `${stackCount} active: edit doses, timing, stop or add` : "Add what you take"} />
+        <NavRow href="/mind/stack?from=settings" title="Supplements & meds" sub={stackCount ? `${stackCount} active: edit doses, timing, stop or add` : "Add what you take"} />
         <NavRow href="/settings/breaks" title="Holiday mode" sub={breakLine} />
         <NavRow href="/settings/garmin" title="Garmin" sub={garmin ? "Connected: steps, sleep and calories sync hourly" : "Optional: pull in steps, sleep and calories"} />
       </div>

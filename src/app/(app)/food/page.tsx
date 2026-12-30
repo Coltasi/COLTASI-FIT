@@ -1,24 +1,21 @@
-import { isAssisted } from "@/lib/load";
 import Link from "next/link";
 import { PageHeader } from "@/components/ui";
-import { IconBack, IconChevron, IconCoach, IconPen, IconPlus } from "@/components/icons";
+import { IconBack, IconChevron, IconPen, IconPlus } from "@/components/icons";
 import { getContext } from "@/lib/data";
 import { addDays, fmtLong, fmtDate } from "@/lib/dates";
 import { getEnergy, dayTotals, FOOD_DAYS_BACK, KCAL_PER_KG, type Energy, type DayTotal } from "@/lib/energy";
-import { w, unit, type Units } from "@/lib/units";
 import { applySuggestedTarget } from "./actions";
 import { DayNav } from "./day-nav";
 import { EditFoods } from "./edit-foods";
 import { macroLine } from "@/lib/portion";
 import type { FoodRow } from "@/lib/rows";
-import { todayLine, liftTrend, muscleCheck, type DayFull } from "@/lib/food-coach";
+import { todayLine } from "@/lib/food-coach";
 import { FULL_DAY_KCAL, proteinHit, proteinHitAt } from "@/lib/rules";
-import { trendPoints } from "@/lib/coach";
-import { trendRate } from "@/lib/trend";
+import { targetFits } from "@/lib/on-track";
+import { getOnTrack } from "@/lib/on-track-data";
 import { analyzePlate, type PlateRow } from "@/lib/plate";
 import { fetchAll } from "@/lib/fetch-all";
 import { macroDays, type MacroRow, type Step } from "@/lib/food-trends";
-import { activeBreak, getBreaks, isHolidayWorkout } from "@/lib/breaks";
 import { MacroTrends } from "./macro-trends";
 import { PlateCard } from "./plate-card";
 import { MealIdea } from "./meal-idea";
@@ -27,7 +24,6 @@ import { PhoneWhenOffline } from "./phone-when-offline";
 import { HeldPhotos } from "./held-photos";
 import { BurnCard } from "./burn-card";
 import { getBurnCheck } from "@/lib/burn-check";
-import { weightAtGoal } from "@/lib/on-track-weight";
 
 export default async function FoodPage({ searchParams }: { searchParams: Promise<{ day?: string; edit?: string; view?: string; range?: string; item?: string }> }) {
   const { supabase, today, profile, units, tz } = await getContext();
@@ -40,24 +36,17 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
   const burnP = view === "week" && sp.edit !== "1" && profile.burn_kcal ? getBurnCheck(supabase, today) : null;
   // Independent of the batch below, so it starts at the same time (one round trip, not two).
   const checkP = Promise.all([
-    supabase.from("food_logs").select("day, kcal, protein_g").gte("day", checkFrom).lt("day", today),
-    trendPoints(supabase, today),
+    getOnTrack(supabase, today, profile),
     supabase.from("sessions").select("id").eq("status", "done").eq("session_date", today).limit(1),
-    supabase.from("session_exercises").select("exercise_id, exercises(name), sessions!inner(session_date, status, kind), session_sets(weight_kg, done)")
-      .eq("sessions.status", "done").gte("sessions.session_date", addDays(today, -42)),
     supabase.from("food_logs").select("id, day, name, kcal, protein_g, carbs_g, fat_g, source").gte("day", addDays(today, -13)).lte("day", today),
-    getBreaks(supabase),
   ]);
-  const [{ data: rows }, energy, week, { data: lastWeigh }, { data: lastScan }] = await Promise.all([
+  const [{ data: rows }, energy, week] = await Promise.all([
     supabase.from("food_logs").select("id, name, kcal, protein_g, carbs_g, fat_g, portion, source, saved_food_id, saved_foods(kcal, protein_g, carbs_g, fat_g, base_g)").eq("day", day).order("created_at"),
     getEnergy(supabase, today, profile.sex, profile.target_rate_kg_week == null ? null : Number(profile.target_rate_kg_week), profile.burn_kcal ?? null),
     // Paged: a few months of food is more rows than one request returns. A failed load leaves the rest of the page working.
     fetchAll<MacroRow>((a, b) => supabase.from("food_logs").select("day, kcal, protein_g, carbs_g, fat_g").gte("day", rangeStart < checkFrom ? rangeStart : checkFrom).lte("day", today).order("id").range(a, b)).catch((): MacroRow[] => []),
-    supabase.from("weigh_ins").select("measured_on, weight_kg").order("measured_on", { ascending: false }).limit(1),
-    supabase.from("scans").select("scanned_on, weight_kg, body_fat_pct").not("weight_kg", "is", null).order("scanned_on", { ascending: false }).limit(1),
   ]);
-  const [{ data: last7 }, points, { data: doneToday }, { data: liftRows }, { data: plateRows }, breaks] = await checkP;
-  const onBreak = activeBreak(breaks, today) != null;
+  const [track, { data: doneToday }, { data: plateRows }] = await checkP;
   const items = (rows ?? []) as unknown as { id: string; name: string; kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; portion: string | null; source: string; saved_foods: { kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; base_g: number | null } | null }[];
   const kcal = items.reduce((s, r) => s + Number(r.kcal), 0);
   const protein = items.reduce((s, r) => s + Number(r.protein_g), 0);
@@ -66,34 +55,9 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
   const tK = profile.target_kcal ?? null, tP = profile.protein_g ?? null;
   const totals = new Map(dayTotals(week as FoodRow[]).map((d) => [d.day, d]));
 
-  // Latest known body weight: newest of the last weigh-in and the last scan.
-  const wi = lastWeigh?.[0] as { measured_on: string; weight_kg: number } | undefined;
-  const sc = lastScan?.[0] as { scanned_on: string; weight_kg: number; body_fat_pct: number | null } | undefined;
-  const currentKg = wi && (!sc || wi.measured_on >= sc.scanned_on) ? Number(wi.weight_kg) : sc ? Number(sc.weight_kg) : null;
-
-  // Goal weight follows from the body fat goal; the typed-in weight only counts without one.
-  const goalKg = profile.phase === "cut" && profile.goal_body_fat_pct && sc?.body_fat_pct != null
-    ? weightAtGoal({ kg: Number(sc.weight_kg), fatPct: Number(sc.body_fat_pct) }, Number(profile.goal_body_fat_pct))
-    : profile.goal_weight_kg == null ? null : Number(profile.goal_weight_kg);
-  // Coach: one line for today, plus the weekly muscle check.
+  // Coach: one line for today.
   const hour = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone: tz }).format(new Date()));
   const coachLine = day === today ? todayLine({ hour, trained: (doneToday ?? []).length > 0, kcal, targetKcal: tK, protein, targetProtein: tP }) : null;
-  const liftMap = new Map<string, { top: number | null; date: string }[]>();
-  for (const r of (liftRows ?? []) as unknown as { exercise_id: string; sessions: { session_date: string; kind: string }; session_sets: { weight_kg: number | null; done: boolean }[] | null }[]) {
-    if (isHolidayWorkout(r.sessions.kind, r.sessions.session_date, breaks)) continue;
-    if (isAssisted((r as unknown as { exercises?: { name: string } | null }).exercises?.name ?? "")) continue;
-    const ws = (r.session_sets ?? []).filter((x) => x.done).map((x) => Number(x.weight_kg)).filter((x) => x > 0);
-    if (!liftMap.has(r.exercise_id)) liftMap.set(r.exercise_id, []);
-    liftMap.get(r.exercise_id)!.push({ date: r.sessions.session_date, top: ws.length ? Math.max(...ws) : null });
-  }
-  const check = muscleCheck({
-    fullDays: dayTotals((last7 ?? []) as FoodRow[]).filter((d) => d.kcal >= FULL_DAY_KCAL).map((d): DayFull => ({ day: d.day, kcal: d.kcal, protein: d.protein })),
-    rateKgWeek: trendRate(points, today), currentKg,
-    // Away with a kettlebell, your lifts can't say anything about muscle: weight, calories and protein still can.
-    lifts: onBreak ? null : liftTrend([...liftMap.values()], checkFrom),
-    burn: energy.tdee ? Math.round(energy.tdee) : null, targetProtein: tP,
-  });
-
   const plate = analyzePlate((plateRows ?? []) as PlateRow[], { today, targetKcal: tK, targetProtein: tP });
 
   const yesterday = addDays(today, -1);
@@ -105,17 +69,17 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
     return `/food${u ? `?${u}` : ""}`;
   };
   const viewHref = q(view === "week" ? { view: "week" } : {});
-  const showSuggest = (energy.source === "measured" || energy.source === "watch") && energy.suggestedTarget != null && tK != null && Math.abs(energy.suggestedTarget - tK) >= 100;
+  // A new target is only offered when it agrees with the Coach: never while the plan is working.
+  const showSuggest = (energy.source === "measured" || energy.source === "watch") && energy.suggestedTarget != null && tK != null && Math.abs(energy.suggestedTarget - tK) >= 100 && targetFits(track, energy.suggestedTarget, tK);
 
   const dayTitle = day === today ? `Today, ${fmtDate(day)}` : day === yesterday ? `Yesterday, ${fmtDate(day)}` : fmtLong(day);
-  const loggedKcal = Math.round(kcal).toLocaleString("en-US");
 
   const foodLog = (
         <details className="card" style={dropCard}>
           <summary style={dropSummary}>
             <span>
               <span style={{ display: "block", fontSize: 17, fontWeight: 700 }}>Food log</span>
-              <span style={dropSub}>{items.length ? `${items.length} ${items.length === 1 ? "entry" : "entries"} · ${loggedKcal} kcal` : `Nothing logged ${day === today ? "yet today" : "this day"}`}</span>
+              <span style={dropSub}>{items.length ? `${items.length} ${items.length === 1 ? "entry" : "entries"}` : `Nothing logged ${day === today ? "yet today" : "this day"}`}</span>
             </span>
             <Chevron />
           </summary>
@@ -139,7 +103,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
   );
   const garmin = await burnP;
   const burnDetails = garmin?.synced && energy.source === "watch" && energy.tdee ? (
-        <BurnCard tdee={energy.tdee} check={garmin.check} units={units} suggest={showSuggest ? (
+        <BurnCard check={garmin.check} units={units} suggest={showSuggest ? (
               <form action={applySuggestedTarget} style={{ display: "flex", alignItems: "center", gap: 10, justifyContent: "space-between" }}>
                 <input type="hidden" name="kcal" value={energy.suggestedTarget!} />
                 <input type="hidden" name="tdee" value={energy.tdee} />
@@ -211,9 +175,8 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
           <MacroTrends days={macroDays(week).filter((d) => d.kcal >= FULL_DAY_KCAL)} from={range === "week" ? checkFrom : rangeStart} to={yesterday} step={STEP[range]}
             targets={{ kcal: tK, fat: profile.fat_g ?? null, carbs: profile.carbs_g ?? null, protein: tP }} />
           <section className="feature" aria-label="Deficit" style={{ padding: 20, gap: 20, borderRadius: 20 }}>
-            <WeekView today={today} range={range} totals={totals} energy={energy} proteinTarget={tP} currentKg={currentKg} goalKg={goalKg} units={units} />
+            <WeekView today={today} range={range} totals={totals} energy={energy} proteinTarget={tP} />
           </section>
-          {check ? <MuscleCard onBreak={onBreak} c={check} /> : null}
           <PlateCard plate={plate} />
           {burnDetails}
         </>
@@ -275,7 +238,7 @@ function sundayOf(iso: string): string {
   return addDays(iso, -new Date(iso + "T12:00:00Z").getUTCDay());
 }
 
-const C_DEFICIT = "#4fc59f", C_OVER = "#e0605a", C_PROTEIN = "#d0612f";
+const C_PROTEIN = "#d0612f";
 
 /** The terracotta TDEE block, the same on both tabs: label row, then one big number with its unit beside it. */
 function TdeeBlock({ energy, sub }: { energy: Energy; sub: string | null }) {
@@ -311,9 +274,9 @@ function RangePills({ range }: { range: Range }) {
   );
 }
 
-/** Deficit vs TDEE over the range (1W is the last 7 finished days), then weight, protein and goal rows. */
-function WeekView({ today, range, totals, energy, proteinTarget, currentKg, goalKg, units }: {
-  today: string; range: Range; totals: Map<string, DayTotal>; energy: Energy; proteinTarget: number | null; currentKg: number | null; goalKg: number | null; units: Units;
+/** Deficit vs TDEE over the range (1W is the last 7 finished days), then protein. Weight and goals are on Progress. */
+function WeekView({ today, range, totals, energy, proteinTarget }: {
+  today: string; range: Range; totals: Map<string, DayTotal>; energy: Energy; proteinTarget: number | null;
 }) {
   const tdee = energy.tdee;
   const start = startOfRange(range, today);
@@ -330,28 +293,7 @@ function WeekView({ today, range, totals, energy, proteinTarget, currentKg, goal
   const has = counted.length > 0;
   const under = total >= 0;
   const kg = Math.abs(total) / KCAL_PER_KG;
-  const rate = energy.rateKgWeek;
   const hits = proteinTarget ? fullDays.map((x) => proteinHit(x.protein, proteinTarget)) : [];
-
-  // Goal projection: only once there is a real six-week weight trend, never a guessed date.
-  let goalTitle = "Goal weight";
-  let goalSub: string | null = null;
-  let goalVal: string | null = null;
-  let goalLink = false;
-  if (goalKg == null) {
-    goalSub = "Set one to see when you'll get there";
-    goalLink = true;
-  } else {
-    goalTitle = `Goal ${w(goalKg, units)} ${unit(units)}`;
-    const toGo = currentKg == null ? null : currentKg - goalKg;
-    if (toGo != null && Math.abs(toGo) < 0.3) { goalSub = "You're there"; goalVal = "Reached"; }
-    else if (rate == null || currentKg == null) goalSub = "A few more weigh-ins and your date shows";
-    else if (toGo! > 0 === rate < 0 && Math.abs(rate) >= 0.05) {
-      const weeks = Math.abs(toGo!) / Math.abs(rate);
-      const by = weeks > 104 ? "more than 2 years" : fmtDate(addDays(today, Math.round(weeks * 7)));
-      goalSub = `${w(Math.abs(toGo!), units)} ${unit(units)} to go. At this pace: ${by}`;
-    } else goalSub = "Not moving toward it yet";
-  }
 
   return (
     <>
@@ -376,9 +318,6 @@ function WeekView({ today, range, totals, energy, proteinTarget, currentKg, goal
       <TdeeBlock energy={energy} sub={null} />
 
       <div style={{ display: "flex", flexDirection: "column", marginBottom: -14 }}>
-        <Row title="Weight trend" value={rate == null ? "–" : `${rate > 0 ? "+" : rate < 0 ? "−" : ""}${w(Math.abs(rate), units)} ${unit(units)}/wk`}
-          sub={rate == null ? "A few more weigh-ins and the trend shows" : null}
-          color={rate != null && rate < 0 ? C_DEFICIT : rate != null && rate > 0 ? C_OVER : "#fff"} />
         {proteinTarget ? (
           <div style={rowStyle}>
             <span>
@@ -395,17 +334,6 @@ function WeekView({ today, range, totals, energy, proteinTarget, currentKg, goal
             </span>
           </div>
         ) : null}
-        {goalLink ? (
-          <Link prefetch={false} href="/settings/profile" style={{ ...rowStyle, textDecoration: "none", color: "#fff" }}>
-            <span>
-              <span style={{ display: "block", fontSize: 17, fontWeight: 600 }}>{goalTitle}</span>
-              <span style={rowSub}>{goalSub}</span>
-            </span>
-            <span className="btn2" style={{ background: "var(--navy-2)", color: "#fff", borderColor: "transparent", fontSize: 17 }}>Set goal</span>
-          </Link>
-        ) : (
-          <Row title={goalTitle} sub={goalSub} value={goalVal} color="#fff" />
-        )}
       </div>
     </>
   );
@@ -414,41 +342,3 @@ function WeekView({ today, range, totals, energy, proteinTarget, currentKg, goal
 const rowStyle = { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, padding: "14px 0", borderTop: "1px solid var(--navy-2)" } as const;
 const rowSub = { display: "block", fontSize: 15, color: "var(--on-navy-muted)", marginTop: 4, lineHeight: 1.35 } as const;
 
-function Row({ title, sub, value, color }: { title: string; sub: string | null; value: string | null; color: string }) {
-  return (
-    <div style={rowStyle}>
-      <span>
-        <span style={{ display: "block", fontSize: 17, fontWeight: 600 }}>{title}</span>
-        {sub ? <span style={rowSub}>{sub}</span> : null}
-      </span>
-      {value ? <span className="num" style={{ fontSize: 22, fontWeight: 800, color, whiteSpace: "nowrap" }}>{value}</span> : null}
-    </div>
-  );
-}
-
-const LIFT_LABEL = { up: "Going up", holding: "Holding", slipping: "Slipping" } as const;
-
-/** Weekly muscle check: green when the week protects muscle, red with one instruction when it doesn't. */
-function MuscleCard({ c, onBreak }: { c: NonNullable<ReturnType<typeof muscleCheck>>; onBreak: boolean }) {
-  const color = c.ok ? "var(--jade)" : "var(--crimson)";
-  const stats = [
-    { label: "Avg, last 7 days", value: c.avgKcal != null ? `${c.avgKcal.toLocaleString("en-US")} kcal` : "–" },
-    { label: "Lifts", value: c.lifts ? LIFT_LABEL[c.lifts] : onBreak ? "On holiday" : "–" },
-  ];
-  return (
-    <section className="card" aria-label="Muscle check" style={{ padding: 18, borderRadius: 20, border: `2px solid ${color}`, display: "flex", flexDirection: "column", gap: 14 }}>
-      <p style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 18, fontWeight: 800, color: "var(--navy)", margin: 0 }}>
-        <span style={{ color }}><IconCoach size={24} /></span>{c.title}
-      </p>
-      {c.why ? <p style={{ fontSize: 16, fontWeight: 600, lineHeight: 1.45, color: "var(--crimson)", margin: 0 }}>{c.why}</p> : null}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px 16px" }}>
-        {stats.map((x) => (
-          <div key={x.label}>
-            <p style={{ fontSize: 15, color: "var(--muted)", margin: 0 }}>{x.label}</p>
-            <p className="num" style={{ fontSize: 20, fontWeight: 800, color: "var(--navy)", margin: 0 }}>{x.value}</p>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}

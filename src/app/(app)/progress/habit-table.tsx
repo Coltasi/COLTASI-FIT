@@ -3,7 +3,7 @@ import { IconChevron } from "@/components/icons";
 import type { HabitRow } from "@/lib/on-track";
 
 const HREF: Record<HabitRow["key"], string> = {
-  workouts: "/train/history", sleep: "/progress/habits?tab=sleep", protein: "/food?view=week", calories: "/food?view=week", steps: "/steps",
+  workouts: "/train/history", sleep: "/progress/habits?tab=sleep", protein: "/progress/habits?tab=food", calories: "/progress/habits?tab=food", steps: "/progress/habits?tab=steps",
 };
 const cols = { display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto 58px 18px", alignItems: "center", gap: 10 } as const;
 

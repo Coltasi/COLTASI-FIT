@@ -79,7 +79,7 @@ export default async function HistoryPage({ searchParams }: PageProps<"/train/hi
 
   return (
     <main className="screen" style={{ gap: 22 }}>
-      <BackHeader href="/train" label="Train" title="Workout history" />
+      <BackHeader toTab href="/train" label="Train" title="Workout history" />
 
       <WorkoutCalendar sessions={cal} skips={skips} days={days} today={today} />
 

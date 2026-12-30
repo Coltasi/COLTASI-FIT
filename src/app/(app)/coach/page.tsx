@@ -63,7 +63,7 @@ export default async function CoachPage() {
   return (
     <main className="screen" style={{ paddingBottom: 220, gap: 20 }}>
       <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 12 }}>
-        <BackHeader href="/progress" label="Progress" title="Past Coach messages" />
+        <BackHeader toTab href="/progress" label="Progress" title="Past Coach messages" />
         {latest ? <RefreshRead /> : null}
       </div>
 

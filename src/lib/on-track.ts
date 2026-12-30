@@ -64,6 +64,13 @@ export function onTrackFrom(rows: ScanRow[], today: string, p: Goal): OnTrack | 
   };
 }
 
+/** Whether offering a new calorie target would go against the verdict: leave it alone while it's working, and never cut when muscle or speed is the problem. */
+export function targetFits(t: Pick<OnTrack, "verdict" | "tooFast"> | null, next: number, current: number): boolean {
+  if (!t) return true;
+  if (t.tooFast || t.verdict.state === "muscle") return next > current;
+  return t.verdict.good !== true;
+}
+
 export type HabitRow = { key: "workouts" | "sleep" | "protein" | "calories" | "steps"; label: string; value: string; ok: boolean | null; word: string };
 
 /** The one thing to work on, the same on every screen, in every Coach message and in the weekly email. */

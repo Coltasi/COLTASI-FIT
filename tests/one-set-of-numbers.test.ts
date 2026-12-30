@@ -27,8 +27,8 @@ describe("every screen gives a day the same verdict", () => {
     expect(line).toBe("Calories on target. Clean day.");
   });
   it("yesterday only gets 'on target' praise when the score would agree", () => {
-    const talk = (kcal: number) => pepTalk({ today: "2026-12-22", units: "metric", inProgressTitle: null, doneTodayTitle: null, nextDayName: "Pull", workoutsThisWeek: 1,
-      daysSinceWorkout: 1, roughNight: false, yesterday: { kcal, protein: 184, logged: true }, targets: { kcal: 2500, protein: 180 }, dryDays: null, bodyFat: { now: null, goal: null }, weight: { now: null, goal: null } })[0];
+    const talk = (kcal: number) => pepTalk({ today: "2026-12-22", inProgressTitle: null, doneTodayTitle: null, nextDayName: "Pull", workoutsThisWeek: 1,
+      daysSinceWorkout: 1, roughNight: false, yesterday: { kcal, protein: 184, logged: true }, targets: { kcal: 2500, protein: 180 }, dryDays: null });
     expect(talk(1669)).not.toMatch(/on target/);
     expect(talk(2450)).toMatch(/on target/);
   });

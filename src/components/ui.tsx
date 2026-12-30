@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { BackToTab } from "./came-from";
 import { IconBack, IconChevron, IconGear } from "./icons";
 
 /**
@@ -49,12 +50,13 @@ export function Section({ title, right, children, gap = 12 }: { title: ReactNode
   );
 }
 
-export function BackHeader({ href, label, eyebrow, title, eyebrowColor }: {
-  href: string; label: string; eyebrow?: string; title: string; eyebrowColor?: string;
+/** `toTab`: this page opens from several tabs, so Back returns to the one you came from. */
+export function BackHeader({ href, label, eyebrow, title, eyebrowColor, toTab }: {
+  href: string; label: string; eyebrow?: string; title: string; eyebrowColor?: string; toTab?: boolean;
 }) {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-      <Link prefetch={false} href={href} className="iconbtn" aria-label={`Back to ${label}`}><IconBack /></Link>
+      {toTab ? <BackToTab href={href} label={label} /> : <Link prefetch={false} href={href} className="iconbtn" aria-label={`Back to ${label}`}><IconBack /></Link>}
       <div>
         {eyebrow ? <p className="lab" style={eyebrowColor ? { color: eyebrowColor } : undefined}>{eyebrow}</p> : null}
         <h1 className="disp" style={{ fontSize: 26, lineHeight: 1.15, marginTop: eyebrow ? 2 : 0 }}>{title}</h1>

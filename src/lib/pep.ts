@@ -1,18 +1,16 @@
 /**
  * The Coach's daily pep talk on the Today screen: one line of encouragement built from
- * what's actually happening (training today, a gap, a slip, a streak), plus one line on
- * progress toward the goal. Worked out fresh on every visit, so a missed week still gets
+ * what's actually happening (training today, a gap, a slip, a streak). Progress toward the goal
+ * is on Progress. Worked out fresh on every visit, so a missed week still gets
  * a "get back on track" even when no new Coach read has been written.
  * Pure function, no database access.
  */
-import { w, unit, type Units } from "./units";
 import { praise } from "./praise";
-import { kcalOnTarget, proteinHit } from "./rules";
+import { kcalOnTarget, kcalOver, proteinHit } from "./rules";
 import type { SkipDayReason } from "./skip-day";
 
 export type PepInput = {
   today: string;
-  units: Units;
   inProgressTitle: string | null;
   doneTodayTitle: string | null;
   nextDayName: string | null;
@@ -25,15 +23,11 @@ export type PepInput = {
   targets: { kcal: number | null; protein: number | null };
   /** Days in a row without a drink logged, counted only while food is being logged. null when unknown. */
   dryDays: number | null;
-  bodyFat: { now: number | null; goal: number | null };
-  weight: { now: number | null; goal: number | null };
   /** Holiday mode: workouts done this week toward your break target, and whether today is its last day. */
   holiday?: { target: number; done: number; lastDay: boolean } | null;
   /** Not lifting today (rest day, other sport, or a skip), set from Train. The same workout stays next. */
   skippedToday?: { reason: SkipDayReason; day: string | null } | null;
 };
-
-const r1 = (n: number) => Math.round(n * 10) / 10;
 
 /** Pick one of a few phrasings, stable for the day, so it doesn't read the same every morning. */
 function pick(today: string, options: string[]): string {
@@ -81,7 +75,7 @@ function mainLine(p: PepInput): string {
 
   const { kcal: tK, protein: tP } = p.targets;
   const y = p.yesterday;
-  if (y.logged && tK && y.kcal > tK * 1.1) return "Over your calories yesterday. One day doesn't undo a week. Back on it today, you've got this.";
+  if (y.logged && tK && kcalOver(y.kcal, tK)) return "Over your calories yesterday. One day doesn't undo a week. Back on it today, you've got this.";
 
   if (p.dryDays != null && p.dryDays >= 7 && p.dryDays % 7 === 0) {
     const weeks = p.dryDays / 7;
@@ -96,20 +90,4 @@ function mainLine(p: PepInput): string {
   return "Rest up today. You've earned it.";
 }
 
-function goalLine(p: PepInput): string | null {
-  const bf = p.bodyFat, wt = p.weight;
-  const bfLine = bf.now != null && bf.goal != null
-    ? bf.now <= bf.goal ? `You hit ${r1(bf.goal)}% body fat. ${praise(p.today + "goal")}.` : `${r1(bf.now)}% body fat now, ${r1(bf.goal)}% is the goal. Every session gets you closer.`
-    : null;
-  const toGo = wt.now != null && wt.goal != null ? wt.now - wt.goal : null;
-  const wtLine = toGo == null ? null
-    : toGo <= 0.3 ? `You're at your goal weight. ${praise(p.today + "goal")}.`
-    : `${w(toGo, p.units)} ${unit(p.units)} to your goal weight. Keep going.`;
-  // Alternate the two goals day by day when both are set.
-  if (bfLine && wtLine) return new Date(p.today + "T12:00:00Z").getUTCDate() % 2 ? bfLine : wtLine;
-  return bfLine ?? wtLine;
-}
-
-export function pepTalk(p: PepInput): string[] {
-  return [mainLine(p), goalLine(p)].filter((x): x is string => !!x);
-}
+export const pepTalk = mainLine;

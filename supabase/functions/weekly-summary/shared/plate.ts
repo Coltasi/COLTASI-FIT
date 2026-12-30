@@ -1,7 +1,8 @@
+// COPY of src/lib/plate.ts, made by npm run sync:email. Don't edit it here.
 /**
  * Nutrition: what the food log says about the last couple of weeks, with no AI calls.
  * Every food is judged by how much protein it gives per 100 kcal (bigger is better on a cut).
- * COPY of src/lib/plate.ts for the weekly email (Deno). Keep the two in sync.
+ * Self-contained on purpose: the weekly email runs a copy (npm run sync:email).
  */
 
 export type PlateRow = { id: string; day: string; name: string; kcal: number | string; protein_g: number | string | null; carbs_g: number | string | null; fat_g: number | string | null; source?: string | null };

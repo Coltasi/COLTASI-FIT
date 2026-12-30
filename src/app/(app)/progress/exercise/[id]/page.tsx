@@ -28,9 +28,8 @@ function withoutName(line: string, name: string) {
   return rest.charAt(0).toUpperCase() + rest.slice(1);
 }
 
-export default async function ExercisePage({ params, searchParams }: PageProps<"/progress/exercise/[id]">) {
-  const [{ id }, sp] = await Promise.all([params, searchParams]);
-  const fromOverview = sp.from === "overview";
+export default async function ExercisePage({ params }: PageProps<"/progress/exercise/[id]">) {
+  const { id } = await params;
   const { supabase, units } = await getContext();
   const [{ data: ex }, [hist], { data: reads }] = await Promise.all([
     supabase.from("exercises").select("id, name, modality").eq("id", id).single(),
@@ -75,7 +74,7 @@ export default async function ExercisePage({ params, searchParams }: PageProps<"
 
   return (
     <main className="screen" style={{ gap: 22 }}>
-      <BackHeader href={fromOverview ? "/" : "/progress/lifting"} label={fromOverview ? "Today" : "Strength"} eyebrow="Exercise analytics" title={ex.name} />
+      <BackHeader href="/progress/lifting" label="Strength" eyebrow="Exercise analytics" title={ex.name} />
 
       {!sessions.length ? (
         <div className="card" style={{ padding: 18 }}>

@@ -5,13 +5,13 @@ import { fmtDate } from "@/lib/dates";
 import { unit, w, type Units } from "@/lib/units";
 
 const TITLE = {
-  agrees: "Your weight agrees",
-  flat: "Weight and fat are both flat",
-  slow: "You're losing less than expected",
+  agrees: "Your weight agrees with it",
+  flat: "This may be reading high",
+  slow: "This may be reading high",
 } as const;
 
 /** "How your burn is worked out" when the burn syncs from Garmin. `suggest` (the new-target button) only shows when nothing contradicts the burn. */
-export function BurnCard({ tdee, check, units, suggest }: { tdee: number; check: BurnCheck | null; units: Units; suggest: ReactNode }) {
+export function BurnCard({ check, units, suggest }: { check: BurnCheck | null; units: Units; suggest: ReactNode }) {
   const c = check;
   const good = c?.state === "agrees" || c?.state === "fat-down";
   const title = !c ? null : c.state !== "fat-down" ? TITLE[c.state]
@@ -25,10 +25,7 @@ export function BurnCard({ tdee, check, units, suggest }: { tdee: number; check:
         </svg>
       </summary>
       <div style={{ padding: "4px 20px 20px", display: "grid", gap: 20, color: "var(--navy)" }}>
-        <div>
-          <p className="num" style={{ fontSize: 34, fontWeight: 800, lineHeight: 1.15 }}>{tdee.toLocaleString("en-US")} kcal</p>
-          <p style={{ fontSize: 16, color: "var(--muted)", marginTop: 6 }}>14-day average from your Garmin</p>
-        </div>
+        <p style={{ fontSize: 16, lineHeight: 1.5 }}>The 14-day average from your Garmin.</p>
         {c ? (
           <div style={{ borderTop: "1px solid var(--line-soft)", paddingTop: 20, display: "grid", gap: 14 }}>
             <div>
@@ -43,7 +40,7 @@ export function BurnCard({ tdee, check, units, suggest }: { tdee: number; check:
                 {c.creatine ? <p style={{ fontSize: 16, lineHeight: 1.5 }}>Creatine water can hide fat loss on the scale.</p> : null}
                 {good ? null : (
                   <>
-                    <p style={{ fontSize: 16, lineHeight: 1.5 }}>Garmin may be reading high, or some food isn&apos;t logged.</p>
+                    <p style={{ fontSize: 16, lineHeight: 1.5 }}>You&apos;ve lost less than this burn predicts. Garmin may be off, or some food isn&apos;t logged.</p>
                     <Link prefetch={false} href="/food" className="btn">Check food log</Link>
                   </>
                 )}

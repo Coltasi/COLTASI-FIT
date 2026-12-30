@@ -20,12 +20,10 @@ import { pepTalk } from "@/lib/pep";
 import { getOnTrack } from "@/lib/on-track-data";
 import { dayOffStatus, type SkipDayReason } from "@/lib/skip-day";
 import { FULL_DAY_KCAL, STEP_GOAL, proteinHit } from "@/lib/rules";
-import { changeLine } from "@/lib/score";
-import { getScore } from "@/lib/score-data";
 
 /** Today: Stoic line, the workout with the Coach's line inside it, the check-in while it's due, then today's bars. */
 export default async function OverviewPage() {
-  const { supabase, today, units, profile, tz } = await getContext();
+  const { supabase, today, profile, tz } = await getContext();
   const programP = getProgram(supabase);
   // The week strip runs Sunday to Saturday.
   const sunday = addDays(today, -new Date(today + "T12:00:00Z").getUTCDay());
@@ -34,12 +32,11 @@ export default async function OverviewPage() {
     supabase.from("step_logs").select("steps").eq("day", today).maybeSingle(),
     getOnTrack(supabase, today, profile),
   ]);
-  // For the Coach's pep talk: yesterday's food, drink-free days, and where the goals stand.
+  // For the Coach's pep talk: yesterday's food and drink-free days.
   const pepP = Promise.all([
     supabase.from("food_logs").select("day, kcal, protein_g").gte("day", addDays(today, -7)).lt("day", today),
     supabase.from("food_logs").select("day").eq("source", "drink").order("day", { ascending: false }).limit(1),
     supabase.from("food_logs").select("day").order("day").limit(1),
-    supabase.from("scans").select("scanned_on, weight_kg, body_fat_pct").order("scanned_on", { ascending: false }).limit(1),
     supabase.from("weigh_ins").select("measured_on, weight_kg").order("measured_on", { ascending: false }).limit(1),
   ]);
   const mindP = Promise.all([
@@ -50,7 +47,6 @@ export default async function OverviewPage() {
     supabase.from("skipped_days").select("day_name, reason").eq("day", today).maybeSingle(),
   ]);
   const habitsP = getHabits(supabase, today);
-  const scoreP = getScore(supabase, today, { kcal: profile.target_kcal ?? null, protein: profile.protein_g ?? null });
   const [week, { data: read }, { data: sleeps }, { data: weekSessions }, owedAll, { data: lastBefore }, { data: foodRows }] = await Promise.all([
     getWeekState(supabase, today, programP),
     supabase.from("coach_reads").select("kind, created_at, signals").order("created_at", { ascending: false }).limit(1),
@@ -61,9 +57,8 @@ export default async function OverviewPage() {
     supabase.from("food_logs").select("kcal, protein_g").eq("day", today),
   ]);
   const [{ data: stepToday }, track] = await stepsP;
-  const [{ data: recentFood }, { data: lastDrink }, { data: firstFood }, { data: lastScan }, { data: lastWeigh }] = await pepP;
+  const [{ data: recentFood }, { data: lastDrink }, { data: firstFood }, { data: lastWeigh }] = await pepP;
   const [{ data: mindToday }, { count: stackCount }, { count: tickCount }, { data: eveRows }, { data: skipRow }] = await mindP;
-  const score = await scoreP;
   const habits = await habitsP;
   const skip = skipRow as { day_name: string | null; reason: SkipDayReason } | null;
   // Evening check-in shows on Today from 17:00 local, and stays for the evening so the Coach's reply shows too.
@@ -111,11 +106,9 @@ export default async function OverviewPage() {
   const foodStart = (firstFood?.[0] as { day: string } | undefined)?.day ?? null;
   const dryFrom = drinkDay ? addDays(drinkDay, 1) : foodStart;
   const before = (lastBefore?.[0] as { session_date: string } | undefined)?.session_date ?? null;
-  const scan = lastScan?.[0] as { scanned_on: string; weight_kg: Num | null; body_fat_pct: Num | null } | undefined;
   const wi = lastWeigh?.[0] as { measured_on: string; weight_kg: Num } | undefined;
-  const nowKg = wi && (!scan?.weight_kg || wi.measured_on >= scan.scanned_on) ? Number(wi.weight_kg) : scan?.weight_kg != null ? Number(scan.weight_kg) : null;
   const pep = pepTalk({
-    today, units,
+    today,
     inProgressTitle: week.inProgress?.title ?? null,
     doneTodayTitle: doneToday ? doneToday[doneToday.length - 1].title : null,
     nextDayName: day?.name ?? null,
@@ -125,8 +118,6 @@ export default async function OverviewPage() {
     yesterday: { ...y, logged: y.kcal >= FULL_DAY_KCAL },
     targets: { kcal: profile.target_kcal ?? null, protein: profile.protein_g ?? null },
     dryDays: dryFrom && loggedDays >= 4 ? daysBetween(dryFrom, today) : null,
-    bodyFat: { now: scan?.body_fat_pct == null ? null : Number(scan.body_fat_pct), goal: profile.goal_body_fat_pct == null ? null : Number(profile.goal_body_fat_pct) },
-    weight: { now: nowKg, goal: track?.goalKg ?? (profile.goal_weight_kg == null ? null : Number(profile.goal_weight_kg)) },
     holiday: brk ? { target: brk.workouts_per_week, done: week.breakDone, lastDay: brk.end_date === today } : null,
     skippedToday: skip ? { reason: skip.reason, day: skip.day_name } : null,
   });
@@ -149,7 +140,7 @@ export default async function OverviewPage() {
   const punchSig = readFits ? (latest!.signals as { punch?: string | null } | null)?.punch : null;
   // A skip today speaks first: the latest read was written before it.
   const skippedNow = !!skip && !week.inProgress && !doneToday;
-  const coachLine = skippedNow ? pep[0] : punchSig ?? pep[0];
+  const coachLine = skippedNow ? pep : punchSig ?? pep;
   const firstName = (profile.display_name ?? "").trim().split(/\s+/)[0] || null;
   const cardTitle = week.inProgress ? week.inProgress.title : doneToday ? doneToday[doneToday.length - 1].title : day ? day.name : "Rest and recover";
   const cardSub = day && !week.inProgress && !doneToday ? `${day.exercises.length} lifts` : null;
@@ -192,13 +183,12 @@ export default async function OverviewPage() {
 
       {restDay ? (
         // Rest day or a skipped day: one slim line with the Coach, no big navy card.
-        <Link prefetch={false} href="/progress" className="coachcard" aria-label="Open the Coach on Progress">
+        <section className="coachcard" aria-label="Today">
           <span style={{ flex: 1, minWidth: 0 }}>
             <span className="lab" style={{ display: "block", color: "var(--rust)", fontWeight: 800, letterSpacing: ".06em" }}>{sessionLabel.toUpperCase()}</span>
             <span className="disp" style={{ display: "block", fontSize: 19, fontWeight: 800, lineHeight: 1.25, marginTop: 2 }}>{coachLine}</span>
           </span>
-          <IconChevron className="chev" />
-        </Link>
+        </section>
       ) : (
         <section className="feature workout" aria-label="Today's workout" style={{ gap: 12, padding: "14px 14px 16px 18px", borderRadius: 18 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
@@ -209,32 +199,23 @@ export default async function OverviewPage() {
             {sessionBtn}
           </div>
           {/* The Coach's line lives in the workout card: it's almost always about this session. */}
-          <Link prefetch={false} href="/progress" aria-label="Open the Coach on Progress"
-            style={{ display: "flex", alignItems: "center", gap: 10, paddingTop: 12, borderTop: "1px solid rgba(255,255,255,.3)", color: "#fff", textDecoration: "none" }}>
-            <span style={{ flex: 1, minWidth: 0 }}>
-              <span style={{ display: "block", fontSize: 14, fontWeight: 800, letterSpacing: ".06em", color: "#ffe9dd" }}>COACH</span>
-              <span style={{ display: "block", fontSize: 17, fontWeight: 700, lineHeight: 1.35, marginTop: 2 }}>{coachLine}</span>
-            </span>
-            <IconChevron />
-          </Link>
+          <div style={{ paddingTop: 12, borderTop: "1px solid rgba(255,255,255,.3)", color: "#fff" }}>
+            <span style={{ display: "block", fontSize: 14, fontWeight: 800, letterSpacing: ".06em", color: "#ffe9dd" }}>COACH</span>
+            <span style={{ display: "block", fontSize: 17, fontWeight: 700, lineHeight: 1.35, marginTop: 2 }}>{coachLine}</span>
+          </div>
           {owedNote && !week.inProgress && !doneToday ? owedNote : null}
         </section>
       )}
 
-      {track || score.now.hasData ? (
+      {/* The answer only. The score and the numbers behind it live on Progress. */}
+      {track ? (
         <Link prefetch={false} href="/progress" className="card" style={{ padding: 16, display: "flex", alignItems: "center", gap: 14, color: "var(--navy)", textDecoration: "none" }}>
           <span style={{ flex: 1, minWidth: 0 }}>
-            <span className="disp" style={{ display: "block", fontSize: 22, lineHeight: 1.2, color: track?.verdict.good == null ? undefined : track.verdict.good ? "var(--pill-good-fg)" : "var(--crimson)" }}>
-              {!track ? "Your week" : track.verdict.good == null ? track.verdict.title : track.verdict.good ? "You're on track" : "Not on track yet"}
+            <span className="disp" style={{ display: "block", fontSize: 22, lineHeight: 1.2, color: track.verdict.good == null ? undefined : track.verdict.good ? "var(--pill-good-fg)" : "var(--crimson)" }}>
+              {track.verdict.good == null ? track.verdict.title : track.verdict.good ? "You're on track" : "Not on track yet"}
             </span>
-            <span style={{ display: "block", fontSize: 16, lineHeight: 1.4, color: "var(--muted)", marginTop: 4 }}>{track ? track.verdict.short : changeLine(score.change)}</span>
+            <span style={{ display: "block", fontSize: 16, lineHeight: 1.4, color: "var(--muted)", marginTop: 4 }}>{track.verdict.short}</span>
           </span>
-          {score.now.hasData ? (
-            <span style={{ textAlign: "right", flexShrink: 0 }}>
-              <span className="disp" style={{ display: "block", fontSize: 28, lineHeight: 1 }}>{score.now.total}</span>
-              <span style={{ display: "block", fontSize: 15, color: "var(--muted)", marginTop: 4 }}>week score</span>
-            </span>
-          ) : null}
           <IconChevron />
         </Link>
       ) : null}

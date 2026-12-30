@@ -29,7 +29,7 @@ export default async function MindPage({ searchParams }: { searchParams: Promise
 
   return (
     <main className="screen">
-      <BackHeader href="/progress" label="Progress" eyebrow={fmtLong(today)} title="Mind" />
+      <BackHeader toTab href="/progress" label="Progress" eyebrow={fmtLong(today)} title="Mind" />
 
       {support ? <SupportCard /> : null}
 

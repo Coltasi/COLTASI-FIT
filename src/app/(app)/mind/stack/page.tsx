@@ -24,7 +24,8 @@ function Row({ i }: { i: StackItem }) {
   );
 }
 
-export default async function StackPage() {
+export default async function StackPage({ searchParams }: { searchParams: Promise<{ from?: string }> }) {
+  const settings = (await searchParams).from === "settings";
   const { supabase } = await getContext();
   const { data } = await supabase.from("stack_items").select("id, name, kind, dose, unit, timing, started_on, stopped_on").order("created_at");
   const items = (data ?? []) as StackItem[];
@@ -35,7 +36,7 @@ export default async function StackPage() {
 
   return (
     <main className="screen no-tabs">
-      <BackHeader href="/mind" label="Mind" eyebrow="Mind" title="My stack" />
+      <BackHeader href={settings ? "/settings" : "/mind"} label={settings ? "Settings" : "Mind"} title="Supplements and meds" />
       <p className="cap" style={{ fontSize: 16 }}>Medication names and doses stay in the app. They never go in the weekly email.</p>
 
       <h2 className="sec">Medication</h2>
