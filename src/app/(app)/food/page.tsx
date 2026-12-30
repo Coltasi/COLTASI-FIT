@@ -23,6 +23,8 @@ import { MealIdea } from "./meal-idea";
 import { CaloriesCard } from "./calories-card";
 import { PhoneWhenOffline } from "./phone-when-offline";
 import { HeldPhotos } from "./held-photos";
+import { BurnCard } from "./burn-card";
+import { getBurnCheck } from "@/lib/burn-check";
 
 export default async function FoodPage({ searchParams }: { searchParams: Promise<{ day?: string; edit?: string; view?: string; range?: string; item?: string }> }) {
   const { supabase, today, profile, units, tz } = await getContext();
@@ -32,6 +34,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
   const range: Range = (RANGES as readonly string[]).includes(sp.range ?? "") ? (sp.range as Range) : "week";
   const rangeStart = startOfRange(range, today);
   const checkFrom = addDays(today, -7);
+  const burnP = view === "week" && sp.edit !== "1" && profile.burn_kcal ? getBurnCheck(supabase, today) : null;
   // Independent of the batch below, so it starts at the same time (one round trip, not two).
   const checkP = Promise.all([
     supabase.from("food_logs").select("day, kcal, protein_g").gte("day", checkFrom).lt("day", today),
@@ -142,7 +145,17 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
           )}
         </details>
   );
-  const burnDetails = (
+  const garmin = await burnP;
+  const burnDetails = garmin?.synced && energy.source === "watch" && energy.tdee ? (
+        <BurnCard tdee={energy.tdee} check={garmin.check} units={units} suggest={showSuggest ? (
+              <form action={applySuggestedTarget} style={{ display: "flex", alignItems: "center", gap: 10, justifyContent: "space-between" }}>
+                <input type="hidden" name="kcal" value={energy.suggestedTarget!} />
+                <input type="hidden" name="tdee" value={energy.tdee} />
+                <span style={{ fontSize: 17, fontWeight: 600 }}>To hit your rate, eat {energy.suggestedTarget!.toLocaleString("en-US")} a day.</span>
+                <button type="submit" className="btn2">Use it</button>
+              </form>
+            ) : null} />
+  ) : (
         <details className="card" style={dropCard}>
           <summary style={dropSummary}>
             <span>
