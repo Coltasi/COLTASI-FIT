@@ -1,33 +1,24 @@
 import Link from "next/link";
-import { CoachMark, PageHeader } from "@/components/ui";
+import { PageHeader } from "@/components/ui";
 import { IconChevron } from "@/components/icons";
 import { getContext } from "@/lib/data";
-import { getActiveBreak } from "@/lib/breaks";
-import { getOnTrack, oneFix, type OnTrack } from "@/lib/on-track";
-import { getScore } from "@/lib/score-data";
-import { fmtDate } from "@/lib/dates";
+import type { Focus, OnTrack } from "@/lib/on-track";
+import { getCoachCall } from "@/lib/on-track-data";
+import { fmtDate, fmtTick } from "@/lib/dates";
 import { unit, w, type Units } from "@/lib/units";
 import { AskBox } from "../coach/ask-box";
 import { HabitTable } from "./habit-table";
 
-/** Progress answers one question first: am I on track? Then the one thing to fix, the goals, and the week behind it. */
+/** Progress answers one question first: am I on track? Then what to do now, and the week behind it. Body fat lives in the answer, so it isn't repeated below. */
 export default async function ProgressPage() {
   const { supabase, today, units, profile } = await getContext();
-  const [track, score, brk] = await Promise.all([
-    getOnTrack(supabase, today, {
-      phase: profile.phase, goalPct: profile.goal_body_fat_pct == null ? null : Number(profile.goal_body_fat_pct),
-      targetRate: profile.target_rate_kg_week == null ? null : Number(profile.target_rate_kg_week),
-    }),
-    getScore(supabase, today, { kcal: profile.target_kcal ?? null, protein: profile.protein_g ?? null }),
-    getActiveBreak(supabase, today),
-  ]);
-  const fix = score.now.hasData ? oneFix(score.rows, track?.verdict ?? null, !!brk) : null;
+  const { track, rows, score, focus } = await getCoachCall(supabase, today, profile);
 
   return (
     <main className="screen" style={{ gap: 26 }}>
       <PageHeader gear title="Progress" />
 
-      {track ? <Hero t={track} /> : (
+      {track ? <Hero t={track} focus={focus} /> : (
         <section className="feature">
           <h2 className="cap" style={{ fontWeight: 600 }}>Am I on track?</h2>
           <p style={{ fontSize: 18, fontWeight: 600, lineHeight: 1.4 }}>Set a body fat goal and add a Tanita scan, and the answer shows here.</p>
@@ -35,23 +26,11 @@ export default async function ProgressPage() {
         </section>
       )}
 
-      {fix ? (
-        <Link prefetch={false} href="/coach" className="card cream" aria-label={`Coach: ${fix.title}. ${fix.line}`}
-          style={{ display: "flex", alignItems: "center", gap: 14, padding: 16, color: "var(--navy)", textDecoration: "none" }}>
-          <CoachMark size={34} />
-          <span style={{ flex: 1, minWidth: 0 }}>
-            <span className="disp" style={{ display: "block", fontSize: 18, lineHeight: 1.3 }}>{fix.title}</span>
-            <span style={{ display: "block", fontSize: 16, lineHeight: 1.45, marginTop: 4 }}>{fix.line}</span>
-          </span>
-          <IconChevron />
-        </Link>
-      ) : null}
-
       {track ? <Goals t={track} units={units} /> : null}
 
-      <HabitTable title="Last 7 days" first="Habit" rows={score.rows} right={score.now.hasData ? (
-        <Link prefetch={false} href="/score" className="btn2" style={{ height: 48, color: "var(--navy)" }} aria-label={`Week score ${score.now.total} out of 100`}>
-          Score <b className="num" style={{ fontSize: 20, fontWeight: 800 }}>{score.now.total}</b><IconChevron size={18} />
+      <HabitTable title="Last 7 days" first="Habit" rows={rows} right={score.hasData ? (
+        <Link prefetch={false} href="/score" className="btn2" style={{ height: 48, color: "var(--navy)" }} aria-label={`Week score ${score.total} out of 100`}>
+          Score <b className="num" style={{ fontSize: 20, fontWeight: 800 }}>{score.total}</b><IconChevron size={18} />
         </Link>
       ) : null} />
 
@@ -60,7 +39,7 @@ export default async function ProgressPage() {
         <Row href="/progress/lifting" title="Strength" />
         <Row href="/progress/coverage" title="Muscle coverage" />
         <Row href="/mind" title="Mind" />
-        <Row href="/coach" title="Coach reads" />
+        <Row href="/coach" title="Past Coach messages" />
       </div>
 
       <AskBox />
@@ -80,7 +59,7 @@ function Row({ href, title }: { href: string; title: string }) {
 const pctText = (v: number) => `${Math.round(v * 10) / 10}%`;
 
 /** The answer in one word, why in one line, and body fat heading for the goal. */
-function Hero({ t }: { t: OnTrack }) {
+function Hero({ t, focus }: { t: OnTrack; focus: Focus | null }) {
   const { verdict: v, points: p, goalPct } = t;
   const first = p[0], last = p[p.length - 1];
   const W = 310, top = 26, bottom = 134;
@@ -109,9 +88,16 @@ function Hero({ t }: { t: OnTrack }) {
             <text className="num" x={W} y={nowY} textAnchor="end" fontSize="22" fill="#fff">{pctText(last.fatPct)}</text>
           </svg>
           <div style={{ display: "flex", justifyContent: "space-between", gap: 12, fontSize: 15, color: "var(--on-navy-muted)" }}>
-            <span>{fmtDate(first.day)}</span><span style={{ textAlign: "right" }}>{fmtDate(last.day)}</span>
+            <span>{fmtTick(first.day)}</span><span style={{ textAlign: "right" }}>{fmtTick(last.day)}</span>
           </div>
         </>
+      ) : null}
+      {focus ? (
+        <div style={{ borderTop: "1px solid var(--navy-2)", marginTop: 10, paddingTop: 14 }}>
+          <h3 style={{ fontSize: 16, fontWeight: 600, color: "var(--on-navy-muted)" }}>What to do now</h3>
+          <p style={{ fontSize: 18, lineHeight: 1.4, fontWeight: 700, marginTop: 2 }}>{focus.title}</p>
+          <p style={{ fontSize: 16, lineHeight: 1.45, marginTop: 2 }}>{focus.line}</p>
+        </div>
       ) : null}
     </section>
   );
@@ -120,7 +106,6 @@ function Hero({ t }: { t: OnTrack }) {
 function Goals({ t, units }: { t: OnTrack; units: Units }) {
   const u = unit(units);
   const rows = [
-    { l: "Body fat", now: pctText(t.now.fatPct), goal: pctText(t.goalPct) },
     ...(t.now.muscleKg != null ? [{ l: "Muscle", now: `${w(t.now.muscleKg, units)} ${u}`, goal: "Keep it" }] : []),
     { l: "Weight", now: `${w(t.now.kg, units)} ${u}`, goal: `About ${w(t.goalKg, units)} ${u}` },
   ];
@@ -128,7 +113,7 @@ function Goals({ t, units }: { t: OnTrack; units: Units }) {
   const head = { padding: "6px 0", fontSize: 15, fontWeight: 600, color: "var(--muted)" } as const;
   return (
     <section>
-      <h2 className="sec">Your goals</h2>
+      <h2 className="sec">Muscle and weight</h2>
       <table style={{ width: "100%", borderCollapse: "collapse", tableLayout: "fixed", fontSize: 17, marginTop: 6 }}>
         <thead><tr>
           <th scope="col" style={{ ...head, width: "28%", textAlign: "left" }}>Measure</th>

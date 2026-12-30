@@ -1,12 +1,11 @@
 import Link from "next/link";
-import { IconCoach } from "@/components/icons";
 import type { Plate } from "@/lib/plate";
 import { fmtDate } from "@/lib/dates";
 
 
-/** Nutrition: the Coach's read on the last 14 days of food, easy swaps, best protein, and entries that look wrong. */
+/** Nutrition: the last 14 days of food as easy swaps, best protein, and entries that look wrong. */
 export function PlateCard({ plate }: { plate: Plate }) {
-  const { coach, swaps, best, checks } = plate;
+  const { swaps, best, checks } = plate;
   return (
     <section id="plate" aria-label="Nutrition" style={{ display: "flex", flexDirection: "column", gap: 14, scrollMarginTop: 16 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
@@ -14,10 +13,7 @@ export function PlateCard({ plate }: { plate: Plate }) {
         <span style={{ fontSize: 16, fontWeight: 600, color: "var(--muted)" }}>Last 14 days</span>
       </div>
 
-      <div className="feature" style={{ padding: 18, gap: 8, borderRadius: 20 }}>
-        <p className="eyebrow" style={{ fontSize: 15, color: "var(--ember)" }}><IconCoach size={20} />Coach</p>
-        <p style={{ fontSize: 17, fontWeight: 600, lineHeight: 1.5, margin: 0 }}>{coach}</p>
-      </div>
+      {!swaps.length && !best.length && !checks.length ? <p style={{ fontSize: 17 }}>Log a few full days and easy swaps show here.</p> : null}
 
       {swaps.length ? (
         <div>

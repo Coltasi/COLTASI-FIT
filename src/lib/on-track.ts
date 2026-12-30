@@ -1,12 +1,11 @@
 /**
  * "Am I on track?" in one place. Body fat is the goal; weight follows from it, and muscle has to hold.
  * Judged on the six-week trend, so one odd Tanita reading can't flip the answer.
+ * No database here: the weekly email runs a copy of this file (npm run sync:email).
  */
-import type { Supa } from "@/lib/data";
-import { TREND_DAYS, onPace, trendRate } from "@/lib/coach";
-import { addDays, daysBetween } from "@/lib/dates";
-import type { Num } from "@/lib/rows";
-import { weightAtGoal } from "@/lib/on-track-weight";
+import { TREND_DAYS, onPace, trendRate } from "./trend";
+import { addDays, daysBetween } from "./dates";
+import { weightAtGoal } from "./on-track-weight";
 
 export type BodyScan = { day: string; kg: number; fatPct: number; fatKg: number; muscleKg: number | null };
 export type Verdict = {
@@ -17,7 +16,14 @@ export type Verdict = {
   short: string;
   good: boolean | null;
 };
-export type OnTrack = { goalPct: number; goalKg: number; now: BodyScan; points: BodyScan[]; verdict: Verdict };
+export type OnTrack = {
+  goalPct: number; goalKg: number; now: BodyScan; points: BodyScan[]; verdict: Verdict;
+  /** Losing more than 1% of body weight a week: that's where muscle goes. */
+  tooFast: boolean;
+};
+export type Goal = { phase: string; goalPct: number | null; targetRate: number | null };
+type N = number | string;
+export type ScanRow = { scanned_on: string; weight_kg: N; body_fat_pct: N; fat_mass_kg: N | null; muscle_mass_kg: N | null };
 
 /** The newest scan can't be older than this to say anything about now. */
 const FRESH_DAYS = 21;
@@ -41,43 +47,52 @@ export function judge(scans: BodyScan[], goalPct: number, targetRate: number, to
 }
 
 /** null when there's nothing to judge: no body fat goal, not cutting, or no scan yet. */
-export async function getOnTrack(supabase: Supa, today: string, p: { phase: string; goalPct: number | null; targetRate: number | null }): Promise<OnTrack | null> {
+export function onTrackFrom(rows: ScanRow[], today: string, p: Goal): OnTrack | null {
   if (p.phase !== "cut" || !p.goalPct) return null;
-  const cols = "scanned_on, weight_kg, body_fat_pct, fat_mass_kg, muscle_mass_kg";
-  const { data } = await supabase.from("scans").select(cols).lte("scanned_on", today).not("weight_kg", "is", null).not("body_fat_pct", "is", null)
-    .order("scanned_on", { ascending: false }).limit(30);
-  const scans = ((data ?? []) as { scanned_on: string; weight_kg: Num; body_fat_pct: Num; fat_mass_kg: Num | null; muscle_mass_kg: Num | null }[]).map((s): BodyScan => {
+  const scans = rows.map((s): BodyScan => {
     const kg = Number(s.weight_kg), fatPct = Number(s.body_fat_pct);
     return { day: s.scanned_on, kg, fatPct, fatKg: s.fat_mass_kg == null ? (kg * fatPct) / 100 : Number(s.fat_mass_kg), muscleKg: s.muscle_mass_kg == null ? null : Number(s.muscle_mass_kg) };
-  }).reverse();
+  }).filter((s) => s.day <= today).sort((a, b) => (a.day < b.day ? -1 : 1));
   const now = scans.at(-1);
   if (!now) return null;
   const recent = scans.filter((s) => s.day >= addDays(today, -TREND_DAYS));
   const rate = p.targetRate != null && p.targetRate < 0 ? p.targetRate : -0.5;
-  return { goalPct: p.goalPct, goalKg: weightAtGoal(now, p.goalPct), now, points: recent.length >= 2 ? recent : scans.slice(-6), verdict: judge(scans, p.goalPct, rate, today) };
+  const weight = trendRate(scans.map((s) => ({ measured_on: s.day, weight_kg: s.kg })), today);
+  return {
+    goalPct: p.goalPct, goalKg: weightAtGoal(now, p.goalPct), now, points: recent.length >= 2 ? recent : scans.slice(-6),
+    verdict: judge(scans, p.goalPct, rate, today), tooFast: weight != null && weight <= -now.kg / 100,
+  };
 }
 
 export type HabitRow = { key: "workouts" | "sleep" | "protein" | "calories" | "steps"; label: string; value: string; ok: boolean | null; word: string };
 
-/** The Coach's one instruction: the thing most worth fixing, or keep going. Food first when the fat trend is off. */
-export function oneFix(rows: HabitRow[], v: Verdict | null, onBreak: boolean): { title: string; line: string } {
+/** The one thing to work on, the same on every screen, in every Coach message and in the weekly email. */
+export type Focus = { key: "rest" | "food" | "protein" | "workouts" | "sleep" | "steps" | "keep"; title: string; line: string };
+
+/** Sick comes first, then losing too fast, then the habit most worth fixing (food first when fat isn't coming off), else keep going. */
+export function focusOf(rows: HabitRow[], t: Pick<OnTrack, "verdict" | "tooFast"> | null, o: { onBreak: boolean; sick?: boolean; trainedToday?: boolean }): Focus {
+  if (o.sick) return { key: "rest", title: "Rest today", line: "Don't chase anything until you're over it. The rest can wait." };
+  if (t?.tooFast) return { key: "food", title: "Eat a bit more", line: "You're losing more than 1% a week, and that's where muscle goes. Get back up to your target." };
+  const v = t?.verdict ?? null;
   const off = v?.good === false;
   const order: HabitRow["key"][] = off ? ["calories", "protein", "workouts", "sleep", "steps"] : ["workouts", "protein", "calories", "sleep", "steps"];
-  const miss = order.map((k) => rows.find((r) => r.key === k)).find((r) => r?.ok === false);
+  const miss = order.map((k) => rows.find((r) => r.key === k)).find((r) => r?.ok === false && !(r.key === "workouts" && o.trainedToday));
   const calm = rows.find((r) => r.key === "calories")?.ok ? " Leave your calories where they are." : "";
   switch (miss?.key) {
-    case "workouts": return onBreak
-      ? { title: "Fit in a short workout", line: `Whatever bell you have is enough. Showing up is the win on holiday.${calm}` }
-      : { title: "Fit in your next workout", line: `It's the one thing holding your week back.${calm}` };
+    case "workouts": return o.onBreak
+      ? { key: "workouts", title: "Fit in a short workout", line: `Whatever bell you have is enough. Showing up is the win on holiday.${calm}` }
+      : { key: "workouts", title: "Fit in your next workout", line: `It's the thing most worth fixing this week.${calm}` };
     case "calories": return miss.word === "Over"
-      ? { title: "Bring your calories back to target", line: "You've been over this week. Start today, you've got this." }
-      : { title: "Eat closer to your target", line: "You've been well under this week, and that's where muscle goes." };
-    case "protein": return { title: "Get your protein in every day", line: "It's what keeps your muscle while the fat comes off." };
-    case "sleep": return { title: "Get to bed earlier", line: "You're averaging under 7 hours. Sleep is when the work pays off." };
-    case "steps": return { title: "Get your steps back up", line: "You're averaging under 10,000 a day." };
+      ? { key: "food", title: "Bring your calories back to target", line: "You've been over this week. Start today, you've got this." }
+      : { key: "food", title: "Eat closer to your target", line: "You've been well under this week, and that's where muscle goes." };
+    case "protein": return { key: "protein", title: "Get your protein in every day", line: "It's what keeps your muscle while the fat comes off." };
+    case "sleep": return { key: "sleep", title: "Get to bed earlier", line: "You're averaging under 7 hours. Sleep is when the work pays off." };
+    case "steps": return { key: "steps", title: "Get your steps back up", line: "You're averaging under 10,000 a day." };
   }
+  // The week only counts finished days, so today's workout would otherwise be asked for again.
+  if (o.trainedToday && rows.some((r) => r.key === "workouts" && r.ok === false)) return { key: "keep", title: "Today's workout is done", line: `That was the thing to fix. Nothing else to change.${calm}` };
   if (off) return v?.state === "muscle"
-    ? { title: "Protect your muscle", line: "Your habits look good, so push your sets close to failure and don't cut calories further." }
-    : { title: "Stay with it", line: "Your week looks good. Keep it up and check again after your next scan." };
-  return { title: "Keep doing this", line: "Everything's where it should be this week. Lock it in." };
+    ? { key: "keep", title: "Protect your muscle", line: `Your habits look good, so don't cut calories further.${o.onBreak ? "" : " Push your sets close to failure."}` }
+    : { key: "keep", title: "Stay with it", line: "Your week looks good. Keep it up and check again after your next scan." };
+  return { key: "keep", title: "Keep doing this", line: "Everything's where it should be this week. Lock it in." };
 }

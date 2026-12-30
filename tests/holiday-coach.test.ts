@@ -38,8 +38,8 @@ describe("Coach on holiday", () => {
   });
   it("doesn't tell you to eat more because of a light bell", () => {
     const fullDays = Array.from({ length: 7 }, (_, i) => ({ day: `2026-12-2${i}`, kcal: 2314, protein: 180 }));
-    const week = { fullDays, rateKgWeek: -0.3, currentKg: 97, burn: 2901, targetKcal: 2500, targetProtein: 180 };
-    expect(muscleCheck({ ...week, lifts: null })).toMatchObject({ ok: true, advice: null });
+    const week = { fullDays, rateKgWeek: -0.3, currentKg: 97, burn: 2901, targetProtein: 180 };
+    expect(muscleCheck({ ...week, lifts: null })).toMatchObject({ ok: true, why: null });
     expect(muscleCheck({ ...week, lifts: "slipping" })?.ok).toBe(false);
   });
   it("judges progress on gym sessions, unless there are only holiday ones", () => {

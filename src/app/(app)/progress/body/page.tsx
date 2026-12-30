@@ -6,7 +6,7 @@ import { unit, w } from "@/lib/units";
 import { BodyCompChart, type CompPoint, type MetricKey } from "../body-comp-chart";
 import { WeighInForm } from "../weigh-in-form";
 import type { Num, WeighRow } from "@/lib/rows";
-import { onPace, trendRate } from "@/lib/coach";
+import { onPace, trendRate } from "@/lib/trend";
 
 export default async function BodyPage() {
   const { supabase, today, units, profile } = await getContext();

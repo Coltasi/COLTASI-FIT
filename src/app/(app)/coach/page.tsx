@@ -63,7 +63,7 @@ export default async function CoachPage() {
   return (
     <main className="screen" style={{ paddingBottom: 220, gap: 20 }}>
       <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 12 }}>
-        <BackHeader href="/progress" label="Progress" title="Coach reads" />
+        <BackHeader href="/progress" label="Progress" title="Past Coach messages" />
         {latest ? <RefreshRead /> : null}
       </div>
 
@@ -123,6 +123,7 @@ function readKind(r: ReadRow): { key: string; title: string; icon: "lift" | "sca
   if (r.kind === "scan") return { key: "scan", title: "Tanita scan", icon: "scan", fg: "#5b5f97", bg: "var(--scan-bg)" };
   if (sig?.checkIn?.feel === "sick") return { key: "sick", title: "Sick check-in", icon: "sick", fg: "var(--rust)", bg: "var(--tint-ember)" };
   if (sig?.checkIn?.pains?.length) return { key: "pain", title: `Check-in · ${sig.checkIn.pains.join(", ").toLowerCase()} flagged`, icon: "sun", fg: "var(--ember-text)", bg: "var(--tint-ember)" };
+  if (!r.source_id) return { key: "check", title: "Check-in", icon: "sun", fg: "var(--kingfisher-text)", bg: "var(--tint-blue)" };
   return { key: "weigh", title: "Weigh-in", icon: "scale", fg: "var(--kingfisher-text)", bg: "var(--tint-blue)" };
 }
 

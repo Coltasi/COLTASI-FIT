@@ -58,7 +58,7 @@ export function liftTrend(perExercise: { top: number | null; date: string }[][],
 export type MuscleCheck = {
   ok: boolean;
   title: string;
-  advice: string | null;
+  why: string | null;
   avgKcal: number | null;
   rateKgWeek: number | null;
   lifts: LiftTrend | null;
@@ -69,9 +69,9 @@ export type MuscleCheck = {
 /** The weekly guardrail: fast weight loss, slipping lifts, a very big deficit or missed protein turn it red. */
 export function muscleCheck(o: {
   fullDays: DayFull[]; rateKgWeek: number | null; currentKg: number | null; lifts: LiftTrend | null;
-  burn: number | null; targetKcal: number | null; targetProtein: number | null;
+  burn: number | null; targetProtein: number | null;
 }): MuscleCheck | null {
-  const { fullDays, rateKgWeek, currentKg, lifts, burn, targetKcal: tK, targetProtein: tP } = o;
+  const { fullDays, rateKgWeek, currentKg, lifts, burn, targetProtein: tP } = o;
   if (fullDays.length < 3) return null;
   const avg = fullDays.reduce((s, d) => s + d.kcal, 0) / fullDays.length;
   const hits = tP ? fullDays.filter((d) => proteinHit(d.protein, tP)).length : 0;
@@ -81,20 +81,20 @@ export function muscleCheck(o: {
   const slipping = lifts === "slipping";
   const bigGap = burn != null && burn - avg > 1000;
   const lowProtein = !!tP && hits < Math.ceil(fullDays.length / 2);
-  const eatAt = tK ? fmt(tK) : null;
 
-  let advice: string | null = null;
-  if (slipping && (fast || bigGap)) advice = `Losing fast and lifts are slipping. Eat ${eatAt ?? "more"} for the next 3 days, carbs around training.`;
-  else if (slipping) advice = `Lifts are slipping. Eat at your ${eatAt ?? ""} target for the next 3 days, carbs around training.`.replace("  ", " ");
-  else if (fast) advice = `Dropping more than 1% a week. Add about 300 kcal a day until it slows.`;
-  else if (bigGap) advice = `Averaging ${fmt(burn! - avg)} under your burn. Eat closer to ${eatAt ?? "your target"}.`;
-  else if (lowProtein) advice = `Protein hit on only ${hits} of ${fullDays.length} days. Get ${tP} g every day.`;
+  // What's wrong, not what to do: the one instruction comes from the Coach's focus (lib/on-track).
+  let why: string | null = null;
+  if (slipping && fast) why = "You're losing fast and lifts are slipping.";
+  else if (slipping) why = "Two or more lifts have dropped since last time.";
+  else if (fast) why = "You're losing more than 1% a week.";
+  else if (bigGap) why = `You're averaging ${fmt(burn! - avg)} kcal less than you burn.`;
+  else if (lowProtein) why = `Protein hit on only ${hits} of ${fullDays.length} days.`;
 
-  const ok = advice == null;
+  const ok = why == null;
   return {
     ok,
-    title: ok ? "Muscle check: on track" : !slipping && !fast && !bigGap ? "Muscle check: protein short" : "Muscle check: eat more",
-    advice,
+    title: ok ? "Muscle check: on track" : !slipping && !fast && !bigGap ? "Muscle check: protein short" : "Muscle check: at risk",
+    why,
     avgKcal: Math.round(avg),
     rateKgWeek,
     lifts,

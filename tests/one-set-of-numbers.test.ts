@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
-import { onPace, trendRate } from "@/lib/coach";
+import { onPace, trendRate } from "@/lib/trend";
 import { todayLine } from "@/lib/food-coach";
 import { onTarget } from "@/lib/food-trends";
 import { pepTalk } from "@/lib/pep";

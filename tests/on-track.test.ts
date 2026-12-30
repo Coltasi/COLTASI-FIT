@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
-import { judge, oneFix, type BodyScan } from "@/lib/on-track";
+import { judge, focusOf, type BodyScan } from "@/lib/on-track";
 import { weightAtGoal } from "@/lib/on-track-weight";
 import { habitRows, scoreWeek, type ScoreInput } from "@/lib/score";
 
@@ -39,8 +39,15 @@ describe("the week's habits", () => {
   it("names one fix, workouts first when on track and food first when not", () => {
     const rows = habitRows(input({ sessions: week.slice(0, 3), food: week.map((day) => ({ day, kcal: 2840, protein: 180 })) }), week[0]);
     expect(rows.map((r) => r.word)).toEqual(["Short", "Good", "Good", "Over", "Good"]);
-    expect(oneFix(rows, judge(real, 15, -0.5, T), false).title).toBe("Fit in your next workout");
-    expect(oneFix(rows, judge(real.map((s) => ({ ...s, fatKg: 21 })), 15, -0.5, T), false).title).toBe("Bring your calories back to target");
+    expect(focusOf(rows, { verdict: judge(real, 15, -0.5, T), tooFast: false }, { onBreak: false }).title).toBe("Fit in your next workout");
+    expect(focusOf(rows, { verdict: judge(real.map((s) => ({ ...s, fatKg: 21 })), 15, -0.5, T), tooFast: false }, { onBreak: false }).title).toBe("Bring your calories back to target");
+  });
+  it("never asks for a workout you've already done today", () => {
+    const track = { verdict: judge(real, 15, -0.5, T), tooFast: false };
+    const short = input({ sessions: week.slice(0, 3) });
+    expect(focusOf(habitRows(short, week[0]), track, { onBreak: true, trainedToday: true }).title).toBe("Today's workout is done");
+    expect(focusOf(habitRows(short, week[0]), track, { onBreak: true }).key).toBe("workouts");
+    expect(focusOf(habitRows(short, week[0]), track, { onBreak: true, sick: true }).key).toBe("rest");
   });
   it("a break sets its own workout target", () => {
     const brk = [{ start_date: "2026-12-23", end_date: "2027-01-06", workouts_per_week: 3 }];

@@ -13,7 +13,8 @@ import { macroLine } from "@/lib/portion";
 import type { FoodRow } from "@/lib/rows";
 import { todayLine, liftTrend, muscleCheck, type DayFull } from "@/lib/food-coach";
 import { FULL_DAY_KCAL, proteinHit, proteinHitAt } from "@/lib/rules";
-import { trendPoints, trendRate } from "@/lib/coach";
+import { trendPoints } from "@/lib/coach";
+import { trendRate } from "@/lib/trend";
 import { analyzePlate, type PlateRow } from "@/lib/plate";
 import { fetchAll } from "@/lib/fetch-all";
 import { macroDays, type MacroRow, type Step } from "@/lib/food-trends";
@@ -26,9 +27,7 @@ import { PhoneWhenOffline } from "./phone-when-offline";
 import { HeldPhotos } from "./held-photos";
 import { BurnCard } from "./burn-card";
 import { getBurnCheck } from "@/lib/burn-check";
-import { getScore } from "@/lib/score-data";
 import { weightAtGoal } from "@/lib/on-track-weight";
-import { HabitTable } from "../progress/habit-table";
 
 export default async function FoodPage({ searchParams }: { searchParams: Promise<{ day?: string; edit?: string; view?: string; range?: string; item?: string }> }) {
   const { supabase, today, profile, units, tz } = await getContext();
@@ -76,8 +75,6 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
   const goalKg = profile.phase === "cut" && profile.goal_body_fat_pct && sc?.body_fat_pct != null
     ? weightAtGoal({ kg: Number(sc.weight_kg), fatPct: Number(sc.body_fat_pct) }, Number(profile.goal_body_fat_pct))
     : profile.goal_weight_kg == null ? null : Number(profile.goal_weight_kg);
-  const foodRows = view === "day" && sp.edit !== "1" ? (await getScore(supabase, today, { kcal: tK, protein: tP })).rows.filter((r) => r.key === "calories" || r.key === "protein").reverse() : [];
-
   // Coach: one line for today, plus the weekly muscle check.
   const hour = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone: tz }).format(new Date()));
   const coachLine = day === today ? todayLine({ hour, trained: (doneToday ?? []).length > 0, kcal, targetKcal: tK, protein, targetProtein: tP }) : null;
@@ -94,7 +91,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
     rateKgWeek: trendRate(points, today), currentKg,
     // Away with a kettlebell, your lifts can't say anything about muscle: weight, calories and protein still can.
     lifts: onBreak ? null : liftTrend([...liftMap.values()], checkFrom),
-    burn: energy.tdee ? Math.round(energy.tdee) : null, targetKcal: tK, targetProtein: tP,
+    burn: energy.tdee ? Math.round(energy.tdee) : null, targetProtein: tP,
   });
 
   const plate = analyzePlate((plateRows ?? []) as PlateRow[], { today, targetKcal: tK, targetProtein: tP });
@@ -233,11 +230,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
 
       {foodLog}
 
-      <section aria-label="Last 7 days" style={{ display: "grid", gap: 10 }}>
-        <HabitTable title="Last 7 days" first="Target" rows={foodRows} />
-        {check && !check.ok && check.advice ? <p style={{ fontSize: 17, fontWeight: 600, lineHeight: 1.45, color: "var(--crimson)" }}>{check.advice}</p> : null}
-        <Link prefetch={false} href={q({ view: "week" })} className="btn2" style={{ height: 52, borderRadius: 14, fontSize: 17, fontWeight: 700 }}>Trends and easy swaps</Link>
-      </section>
+      <Link prefetch={false} href={q({ view: "week" })} className="btn2" style={{ height: 52, borderRadius: 14, fontSize: 17, fontWeight: 700 }}>Trends and easy swaps</Link>
       </>
       )}
       </>
@@ -447,7 +440,7 @@ function MuscleCard({ c, onBreak }: { c: NonNullable<ReturnType<typeof muscleChe
       <p style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 18, fontWeight: 800, color: "var(--navy)", margin: 0 }}>
         <span style={{ color }}><IconCoach size={24} /></span>{c.title}
       </p>
-      {c.advice ? <p style={{ fontSize: 16, fontWeight: 600, lineHeight: 1.45, color: "var(--crimson)", margin: 0 }}>{c.advice}</p> : null}
+      {c.why ? <p style={{ fontSize: 16, fontWeight: 600, lineHeight: 1.45, color: "var(--crimson)", margin: 0 }}>{c.why}</p> : null}
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px 16px" }}>
         {stats.map((x) => (
           <div key={x.label}>

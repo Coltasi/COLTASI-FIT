@@ -1,6 +1,6 @@
 import type { Supa } from "@/lib/data";
 import { addDays, daysBetween } from "@/lib/dates";
-import { TREND_DAYS, trendRate, weeklyRate } from "@/lib/coach";
+import { TREND_DAYS, trendRate, weeklyRate } from "@/lib/trend";
 import { FULL_DAY_KCAL } from "@/lib/rules";
 import type { FoodRow, Num, WeighRow } from "@/lib/rows";
 

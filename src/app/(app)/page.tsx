@@ -17,7 +17,7 @@ import { PhoneStartForm } from "@/components/phone-start";
 import { getOwed, owedFor, SKIP_LABEL } from "@/lib/owed";
 import type { Num, NightRow } from "@/lib/rows";
 import { pepTalk } from "@/lib/pep";
-import { getOnTrack } from "@/lib/on-track";
+import { getOnTrack } from "@/lib/on-track-data";
 import { dayOffStatus, type SkipDayReason } from "@/lib/skip-day";
 import { FULL_DAY_KCAL, STEP_GOAL, proteinHit } from "@/lib/rules";
 import { changeLine } from "@/lib/score";
@@ -32,10 +32,7 @@ export default async function OverviewPage() {
   // Start every independent query at once: one round trip to the database instead of four.
   const stepsP = Promise.all([
     supabase.from("step_logs").select("steps").eq("day", today).maybeSingle(),
-    getOnTrack(supabase, today, {
-      phase: profile.phase, goalPct: profile.goal_body_fat_pct == null ? null : Number(profile.goal_body_fat_pct),
-      targetRate: profile.target_rate_kg_week == null ? null : Number(profile.target_rate_kg_week),
-    }),
+    getOnTrack(supabase, today, profile),
   ]);
   // For the Coach's pep talk: yesterday's food, drink-free days, and where the goals stand.
   const pepP = Promise.all([

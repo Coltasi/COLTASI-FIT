@@ -3,9 +3,7 @@ import { SKIP_DAY_LABEL, isPlanned, isSkipReason, type DayOff } from "./skip-day
 import { fmtDate } from "@/lib/dates";
 import { scanHistory, type ScanRow } from "@/lib/scan-history";
 import { getContext, getProgram, type Supa } from "@/lib/data";
-import { daysBetween } from "@/lib/dates";
 import { currentUser } from "@/lib/supabase/user";
-import { getSteps, stepSummary } from "@/lib/steps";
 import { fetchAll } from "@/lib/fetch-all";
 import { groupExercises, type ExerciseRow } from "@/lib/exercise-match";
 import { SKIP_LABEL, type SkipReason } from "@/lib/owed";
@@ -14,6 +12,9 @@ import { praise } from "@/lib/praise";
 import { kg, liftSignal, sleepSignal, splitDue, type DayDue, type LiftSignal, type Night, type Perf, type SleepSignal } from "@/lib/coach-signals";
 import type { FoodRow, HistoryRow, Num, NightRow, WeighRow } from "@/lib/rows";
 import { activeBreak, getBreaks, isHolidayWorkout } from "@/lib/breaks";
+import { TREND_DAYS, onPace, trendRate } from "@/lib/trend";
+import type { Focus, HabitRow, Verdict } from "@/lib/on-track";
+import { getCoachCall } from "@/lib/on-track-data";
 import { gradeSession } from "@/lib/effort";
 import { FULL_DAY_KCAL, kcalOver, proteinHit } from "@/lib/rules";
 import { avgFive, mindSignal, type MindSignal } from "@/lib/mind";
@@ -21,41 +22,6 @@ import { avgFive, mindSignal, type MindSignal } from "@/lib/mind";
 export const COACH_MODEL = "claude-haiku-4-5-20251001";
 
 export type ReadKind = "session" | "weigh_in" | "scan";
-
-/** kg per week from a least-squares fit over the given weigh-ins (oldest first or any order). */
-export function weeklyRate(points: { measured_on: string; weight_kg: number }[]): number | null {
-  if (points.length < 2) return null;
-  const sorted = [...points].sort((a, b) => (a.measured_on < b.measured_on ? -1 : 1));
-  const x = sorted.map((p) => daysBetween(sorted[0].measured_on, p.measured_on));
-  const y = sorted.map((p) => Number(p.weight_kg));
-  const n = x.length, mx = x.reduce((a, b) => a + b) / n, my = y.reduce((a, b) => a + b) / n;
-  const den = x.reduce((s, xi) => s + (xi - mx) ** 2, 0);
-  if (!den) return null;
-  const slope = x.reduce((s, xi, i) => s + (xi - mx) * (y[i] - my), 0) / den;
-  return slope * 7;
-}
-
-/** Days of history the weight trend uses everywhere (Progress, Coach tab, Coach reads). */
-export const TREND_DAYS = 42;
-
-/**
- * The one weight trend for the whole app: kg per week over the last six weeks of weigh-ins and scan weights.
- * Needs at least 3 points spanning 2 weeks, so a single odd weigh-in can't swing it.
- */
-export function trendRate(points: { measured_on: string; weight_kg: number }[], today: string): number | null {
-  const cutoff = new Date(Date.parse(today + "T12:00:00Z") - TREND_DAYS * 86400000).toISOString().slice(0, 10);
-  // One point per day: a scan and a weigh-in on the same morning are the same weight, not two votes.
-  const byDay = new Map(points.filter((p) => p.measured_on >= cutoff && Number.isFinite(p.weight_kg)).map((p) => [p.measured_on, p]));
-  const recent = [...byDay.values()].sort((a, b) => (a.measured_on < b.measured_on ? -1 : 1));
-  if (recent.length < 3 || daysBetween(recent[0].measured_on, recent.at(-1)!.measured_on) < 14) return null;
-  return weeklyRate(recent);
-}
-
-/** Green or red: moving the right way at 70% of the target pace or better. null when there's no rate or target. */
-export function onPace(rate: number | null, target: number | null): boolean | null {
-  if (rate == null || target == null || target === 0) return null;
-  return Math.sign(rate) === Math.sign(target) && Math.abs(rate) >= Math.abs(target) * 0.7;
-}
 
 /** Weigh-ins and scan weights from the trend window, as one list. */
 export async function trendPoints(supabase: Supa, today: string) {
@@ -132,6 +98,12 @@ export type Signals = {
   drinks?: { lastNight: number; sleepAfter: number | null; sleepOther: number | null; nights30: number } | null;
   /** From the Mind tab: check-in scores and new supplements. Never notes or medication. */
   mind?: MindSignal | null;
+  /** The Coach's one call, the same one Progress, Food and the weekly email show. */
+  focus?: Focus | null;
+  onTrack?: Pick<Verdict, "title" | "line" | "good"> | null;
+  habits?: HabitRow[];
+  /** Written from a morning check-in, not a new weight: nothing about the scale. */
+  checkInOnly?: boolean;
   /** Days not lifted from Train in the last 14 days (rest day, other sport, or a skip), newest first, with reason and note. */
   dayOff?: DayOff[];
 };
@@ -153,11 +125,11 @@ async function drinkSignal(supabase: Supa, sessionDate: string): Promise<Signals
   return { lastNight, sleepAfter: after.length >= 2 ? avg(after) : null, sleepOther: other.length >= 3 ? avg(other) : null, nights30: perDay.size };
 }
 
-export async function gatherSignals(supabase: Supa, kind: ReadKind, sourceId?: string): Promise<Signals> {
+export async function gatherSignals(supabase: Supa, kind: ReadKind, sourceId?: string, asked = false): Promise<Signals> {
   const user = await currentUser(supabase);
   const { today } = await getContext();
   const [{ data: prof }, { data: exRows }, program, { data: nights }, { data: splitSessions }, history, breaks] = await Promise.all([
-    supabase.from("profiles").select("target_rate_kg_week, target_kcal, tdee_kcal, protein_g, kettlebells_kg").eq("id", user?.id ?? "").single(),
+    supabase.from("profiles").select("target_rate_kg_week, target_kcal, tdee_kcal, protein_g, kettlebells_kg, phase, goal_body_fat_pct").eq("id", user?.id ?? "").single(),
     supabase.from("exercises").select("id, name, modality, created_by, created_at"),
     getProgram(supabase),
     supabase.from("sleep_logs").select("night_of, hours, wake_feeling, flags").order("night_of", { ascending: false }).limit(14),
@@ -172,8 +144,9 @@ export async function gatherSignals(supabase: Supa, kind: ReadKind, sourceId?: s
     getBreaks(supabase),
   ]);
   // Mind check-ins (scores only) and skipped days, in parallel. Missing table or no data: the Coach just goes without.
-  const [mind, { data: offRows }] = await Promise.all([
+  const [mind, coachCall, { data: offRows }] = await Promise.all([
     mindSignal(supabase, today).catch(() => null),
+    prof ? getCoachCall(supabase, today, prof).catch(() => null) : null,
     supabase.from("skipped_days").select("day, day_name, reason, note").gte("day", daysAgo(today, 14)).order("day", { ascending: false }),
   ]);
   const dayOff: DayOff[] = ((offRows ?? []) as { day: string; day_name: string | null; reason: string; note: string | null }[])
@@ -312,12 +285,12 @@ export async function gatherSignals(supabase: Supa, kind: ReadKind, sourceId?: s
     };
   }
 
-  // Weight: only on weigh-in and scan reads.
+  // Weight: only when there is a new weight to talk about (a weigh-in or a scan), or when asked.
+  const checkInOnly = kind === "weigh_in" && !sourceId && !asked;
   let weight: Signals["weight"] = null;
-  if (kind !== "session") {
-    const [pts, stepRows, { data: scans }, { data: food }] = await Promise.all([
+  if (kind !== "session" && !checkInOnly) {
+    const [pts, { data: scans }, { data: food }] = await Promise.all([
       trendPoints(supabase, today),
-      getSteps(supabase, today, 14),
       supabase.from("scans").select("scanned_on, weight_kg, body_fat_pct, fat_mass_kg, muscle_mass_kg").order("scanned_on", { ascending: false }).limit(60),
       supabase.from("food_logs").select("day, kcal, source, drinks").gte("day", daysAgo(today, 7)).lt("day", today),
     ]);
@@ -359,17 +332,10 @@ export async function gatherSignals(supabase: Supa, kind: ReadKind, sourceId?: s
     const full = [...byDay].filter(([, k]) => k >= FULL_DAY_KCAL).sort();
     const over = tK ? full.filter(([, k]) => kcalOver(k, tK)) : [];
     const dow = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" });
-    if (rate != null && target != null) {
-      const ss = stepSummary(stepRows, today);
-      const stepsFell = ss.avg7 != null && ss.avgPrev7 != null && ss.avg7 < ss.avgPrev7 * 0.85;
-      lines.push(`${rate <= 0 ? "Losing" : "Gaining"} ${r1(Math.abs(rate))} kg a week over six weeks, against a ${r1(Math.abs(target))} kg target.` +
-        (fatOnPace && onPace(rate, target) === false ? ` Fat is ${fatRate! < 0 ? "coming off" : "going on"} at ${r1(Math.abs(fatRate!))} kg a week, so you're on track.`
-          : !behind ? ` On track. ${praise(today + kind)}, keep it locked in.`
-          : over.length >= 2 ? ` You were over your calories on ${over.length} of the last ${full.length} full days. No guilt: you can get back on track, just start today.`
-          : stepsFell ? ` Steps fell from ${ss.avgPrev7!.toLocaleString("en-US")} to ${ss.avg7!.toLocaleString("en-US")} a day; get those back first.`
-          : full.length >= 4 ? " Your logged calories look on target, so hold them there."
-          : " Log your food every day this week so I can see what's holding it up."));
-    } else if (pts.length) lines.push(`Latest weigh-in ${kg(pts[0].weight_kg)}.`);
+    // Facts only. What to do about them is the focus, added once at the end.
+    if (rate != null && target != null) lines.push(`${rate <= 0 ? "Losing" : "Gaining"} ${r1(Math.abs(rate))} kg a week over six weeks, against a ${r1(Math.abs(target))} kg target.`);
+    else if (pts.length) lines.push(`Latest weigh-in ${kg(pts[0].weight_kg)}.`);
+    if (coachCall?.track && coachCall.track.verdict.good != null) lines.push(coachCall.track.verdict.line);
     if (tK && full.length >= 3) {
       lines.push(over.length
         ? `Over ${tK.toLocaleString("en-US")} kcal on ${over.length} of ${full.length} full days (${over.map(([d]) => dow(d)).join(", ")}).`
@@ -377,13 +343,14 @@ export async function gatherSignals(supabase: Supa, kind: ReadKind, sourceId?: s
     }
     const cr = mind?.newSupplements.find((x) => x.creatine);
     if (cr) lines.push(`You started creatine on ${fmtDate(cr.since)}: expect 1 to 2 kg of water on the scale for a few weeks. That's not fat, so don't react to it.`);
-    if (fuel?.wellUnder && fuel.avgKcal && fuel.targetKcal)
-      lines.push(`You've averaged ${fuel.avgKcal.toLocaleString("en-US")} kcal a day against a ${fuel.targetKcal.toLocaleString("en-US")} target. That far under can cost muscle; eat closer to target.`);
     if (drinkKcal >= 100) lines.push(`Drinks added about ${Math.round(drinkKcal / 10) * 10} kcal this week.`);
+    if (coachCall?.focus) lines.push(`${coachCall.focus.title}. ${coachCall.focus.line}`);
     weight = { lines, latestKg: pts[0]?.weight_kg ?? null, rateKgWeek: rate == null ? null : r1(rate), targetKgWeek: target, behind };
   }
 
-  return { kind, today, sessionTitle, liftsFor, lifts, skipped, checkIn, splitDue: onBreak ? [] : due.slice(0, 4), sleep, weight, fuel, drinks, holiday: !!onBreak, holidayWorkout, mind, dayOff };
+  return { kind, today, sessionTitle, liftsFor, lifts, skipped, checkIn, splitDue: onBreak ? [] : due.slice(0, 4), sleep, weight, fuel, drinks, holiday: !!onBreak, holidayWorkout, mind, dayOff,
+    focus: coachCall?.focus ?? null, habits: coachCall?.rows ?? [], checkInOnly,
+    onTrack: coachCall?.track ? { title: coachCall.track.verdict.title, line: coachCall.track.verdict.line, good: coachCall.track.verdict.good } : null };
 }
 
 export type Read = { headline: string; next_session: string | null; recovery: string | null; weight: string | null };
@@ -473,10 +440,10 @@ function ruleNote(s: Signals, up: LiftSignal[], stalled: LiftSignal[]): string |
   if (dr && !offDay) first.unshift(`You showed up after ${dr.lastNight} drink${dr.lastNight === 1 ? "" : "s"} last night. Good.${lighter.length ? ` It showed on ${lighter[0].lift}.` : ""}`);
   else if (lighter.length && !offDay) first.push(`I noticed you went lighter on ${lighter[0].lift} today. Everything okay?`);
   else if (stalled.length && !lowMind) first.push(`${stalled[0].name} has been stuck a while. Lock in, let's break through it.`);
-  if (first.length < 2 && s.fuel?.wellUnder && s.fuel.avgKcal && s.fuel.targetKcal)
-    first.push(`You've averaged ${s.fuel.avgKcal.toLocaleString("en-US")} kcal against ${s.fuel.targetKcal.toLocaleString("en-US")}. That far under can cost muscle: eat closer to target, especially on training days.`);
   const off = dayOffLine(s);
   if (first.length < 2 && off) first.push(off);
+  // Food only comes up after a workout when it is the Coach's focus.
+  if (first.length < 2 && !offDay && (s.focus?.key === "food" || s.focus?.key === "protein")) first.push(`${s.focus.title}. ${s.focus.line}`);
   const sk = s.skipped ?? [];
   if (first.length < 2 && sk.length) first.push(sk.length === 1
     ? `You skipped ${sk[0].lift} (${sk[0].reason}). I'll remind you to fit it in this week.`
@@ -497,7 +464,7 @@ export function ruleRead(s: Signals): Read {
   const note = ruleNote(s, up, stalled);
   if (s.mind?.support) headline = SUPPORT_LINE;
   else if (note) headline = note;
-  else if (s.kind !== "session" && s.weight?.lines.length) headline = s.weight.lines[s.weight.lines.length - 1].split(". ")[0].replace(/\.$/, "") + ".";
+  else if (s.kind !== "session" && s.focus) headline = `${s.focus.title}. ${s.focus.line}`;
   else if (s.sleep.call === "ease") headline = `Ease off next session: ${s.sleep.reasons[0]}.`;
   else if (up.length) headline = up.length === 1 ? `${up[0].name} is ready to go up next time.` : `${up.length} lifts are ready to go up: ${up.slice(0, 3).map((l) => l.name).join(", ")}.`;
   else if (stalled.length) headline = `${stalled[0].name} has stalled for ${stalled[0].stalledFor} sessions. Time to back off or swap it.`;
@@ -524,6 +491,9 @@ function numbersOk(text: string, facts: string) {
   const allowed = new Set((facts.match(/\d+(?:\.\d+)?/g) ?? []).map((n) => String(Number(n))));
   return (text.match(/\d+(?:\.\d+)?/g) ?? []).every((n) => allowed.has(String(Number(n))));
 }
+/** Telling them to go harder. Only allowed when sleep says push and nobody's sick. */
+const PUSH_TALK = /\bpush(?!-)\b|go (hard|heavy|all out)|chase|attack|max out/i;
+const mayPush = (s: Signals) => s.sleep.call === "push" && s.checkIn?.feel !== "sick" && !s.holiday;
 const WEIGHT_TALK = /weigh|weight loss|kg\s*(a|per|\/)\s*week|calori|kcal|deficit|scale/i;
 
 /**
@@ -549,7 +519,8 @@ async function polish(s: Signals, base: Read): Promise<{ read: Read; model: stri
     sleep: { call: s.sleep.call, reasons: s.sleep.reasons, advice: s.holiday ? base.recovery : s.sleep.line },
     drinksLastNight: s.drinks?.lastNight ?? null,
     weight: s.kind === "session" ? null : s.weight?.lines ?? null,
-    fuel: s.fuel ?? null,
+    focus: s.focus ? `${s.focus.title}. ${s.focus.line}` : null,
+    onTrack: s.onTrack ?? null,
     mind: s.mind ? { checkInsThisWeek: s.mind.checkIns7, moodAvg: avgFive(s.mind.moodAvg7), moodAvgLastWeek: avgFive(s.mind.moodAvgPrev7), energyAvg: avgFive(s.mind.energyAvg7), anxietyAvg: avgFive(s.mind.anxietyAvg7), lowMoodDaysInARow: s.mind.lowStreak, newSupplements: s.mind.newSupplements.map((x) => x.name), evenings: s.mind.evening } : null,
     draftHeadline: base.headline,
     draftRecovery: base.recovery,
@@ -569,12 +540,14 @@ async function polish(s: Signals, base: Read): Promise<{ read: Read; model: stri
       "If `drinksLastNight` is set, mention once, without lecturing, that they trained after drinking, and if a lift is in `lighter` that the drinks likely explain it (so don't ask why). " +
       "If a lift is in `lighter` and they didn't explain it in checkIn, ask about it kindly, e.g. \"I noticed you went lighter on Seated Row today. Everything okay?\". If lifts are in `heavier`, call out the best one. " +
       "You are given conclusions that are already worked out. Never compare numbers yourself, never add numbers that are not in the facts, never change a call (up, hold, back_off, ease, push). " +
-      "`fuel` is their last 7 full days of food: proteinHit of fullDays met the protein target, and wellUnder means they averaged 20% or more under their calorie target. If wellUnder, tell them plainly that eating that far under can cost muscle in a cut and to eat closer to target, especially on training days; protein over target is good, never a problem. If proteinHit is under half of fullDays, one short push on protein. Otherwise leave food alone. " +
+      "`focus` is the one thing to work on this week. The app shows the same words on every screen, so if you give any advice beyond this workout and tonight's recovery, it must be this one, and nothing may contradict it. Never give other advice on calories, protein, steps or weight. `onTrack` is the verdict on their body fat goal: never say the opposite. " +
       "`mind` is their daily mood check-in, scored 1 to 5. If lowMoodDaysInARow is 3 or more, be gentle: no pushing, no \"lock in\", no \"you can do better\"; tell them a lighter session still counts. If mood is up on last week, you may mention it briefly. Never comment on medication or doses: that is their doctor's call. " +
       "`mind.evenings` is their evening check-in for the last week, newest first: did they enjoy something, connect with someone, speak up for what they wanted, and how they handled stress, each on a four-step scale, with their own notes. Read it like a trainer who cares about the whole person: if it links to their training, sleep or effort (a stressful day before a flat session, better days after training), say so in one short line. Never grade it, never treat a low answer as a failure, never diagnose. " +
       "Priorities: training first, then sleep and recovery, then body weight. " +
       (s.kind === "session"
         ? "This read is after a workout: the headline must be about this workout or recovery and must not mention body weight, calories or the scale. Do not list every lift; pick the one or two things that matter most. "
+        : s.checkInOnly
+        ? "This read is after a morning check-in, with no new weight: respond to how they feel and don't mention body weight, calories or the scale. "
         : "This read is after a weigh-in or body scan: the headline may mention weight, in one short sentence. ") +
       "Plain words, full exercise names, no gym shorthand, no emoji, no em dashes. " +
       'Reply with JSON only: {"headline": the coach talking, two or three short sentences, each under 14 words, under 35 words in total, each sentence one separate point (they are shown as bullet points), "recovery": one or two sentences saying whether to push or ease off next session and why, keeping the same call as draftRecovery, "punch": the whole read as ONE punchy line of at most 8 words, with energy, like a trainer shouting across the gym (e.g. "On pace. Lock in your sleep tonight.", "Four lifts up. Keep the fire going."), no numbers}.',
@@ -585,11 +558,12 @@ async function polish(s: Signals, base: Read): Promise<{ read: Read; model: stri
   let j: { headline?: unknown; recovery?: unknown; punch?: unknown };
   try { j = JSON.parse(m[0]); } catch { return { read: base, model: "rules" }; }
   const ok = (v: unknown): v is string => typeof v === "string" && v.trim().length > 0 && numbersOk(v, factsText) && !/—/.test(v);
-  const headline = ok(j.headline) && !(s.kind === "session" && WEIGHT_TALK.test(j.headline)) ? j.headline.trim() : base.headline;
-  const recovery = ok(j.recovery) && !WEIGHT_TALK.test(j.recovery) ? j.recovery.trim() : base.recovery;
+  const noWeight = s.kind === "session" || s.checkInOnly;
+  const headline = ok(j.headline) && !(noWeight && WEIGHT_TALK.test(j.headline)) ? j.headline.trim() : base.headline;
+  const recovery = ok(j.recovery) && !WEIGHT_TALK.test(j.recovery) && (mayPush(s) || !PUSH_TALK.test(j.recovery)) ? j.recovery.trim() : base.recovery;
   const used = headline !== base.headline || recovery !== base.recovery;
   // The one-line punch shown big on Progress: short, no numbers, no weight talk after a workout.
-  const punch = typeof j.punch === "string" && j.punch.trim() && j.punch.trim().split(/\s+/).length <= 10 && !/\d|—/.test(j.punch) && !(s.kind === "session" && WEIGHT_TALK.test(j.punch)) ? j.punch.trim() : null;
+  const punch = typeof j.punch === "string" && j.punch.trim() && j.punch.trim().split(/\s+/).length <= 10 && !/\d|—/.test(j.punch) && !(noWeight && WEIGHT_TALK.test(j.punch)) && (mayPush(s) || !PUSH_TALK.test(j.punch)) ? j.punch.trim() : null;
   return { read: { ...base, headline, recovery }, model: used ? COACH_MODEL : "rules", punch };
 }
 
@@ -604,14 +578,16 @@ export async function buildCoachRead(supabase: Supa, kind: ReadKind, sourceId?: 
 
 export async function writeCoachRead(supabase: Supa, { kind, sourceId }: { kind: ReadKind; sourceId?: string }) {
   const { read, model, signals } = await buildCoachRead(supabase, kind, sourceId);
-  const { error } = await supabase.from("coach_reads").insert({ kind, source_id: sourceId ?? null, model, ...read, lifting: null, signals });
+  const { data: row, error } = await supabase.from("coach_reads").insert({ kind, source_id: sourceId ?? null, model, ...read, lifting: null, signals }).select("id").single();
   if (error) throw new Error(error.message);
+  // One check-in message a day: a later one takes the earlier one's place.
+  if (signals.checkInOnly) await supabase.from("coach_reads").delete().eq("kind", "weigh_in").is("source_id", null).eq("signals->>today", signals.today).neq("id", row.id);
 }
 
 export async function askCoach(supabase: Supa, question: string): Promise<string> {
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) return "Coach can't answer questions yet: the Anthropic API key hasn't been added to the app's settings on Vercel.";
-  const signals = await gatherSignals(supabase, "weigh_in");
+  const signals = await gatherSignals(supabase, "weigh_in", undefined, true);
   const { data: recent } = await supabase.from("sessions").select("title, session_date, status, feel, pain_areas, notes").order("started_at", { ascending: false }).limit(8);
   const { data: food } = await supabase.from("food_logs").select("day, kcal, protein_g, source, drinks").gte("day", daysAgo(signals.today, 7));
   const me = await currentUser(supabase);
@@ -628,7 +604,7 @@ export async function askCoach(supabase: Supa, question: string): Promise<string
   const tanita = scanHistory((scans ?? []) as ScanRow[]);
   const text = await callClaude({
     max_tokens: 500,
-    system: "You are the coach in a personal training app. Answer in under 120 words, plainly and encouragingly, using the user's data. Be on their side: their goal is to lose fat and build muscle; if they slipped, tell them they can get back on track and to just start now. The lift calls, sleep call and weight trend are already worked out: use them as given and never redo the math or invent numbers. Training and sleep come before body weight. No emoji, no em dashes. You are not a doctor; for pain or injury, say to see one. Never advise on medication or doses: that is their prescriber's call. Write any date in full, like \"January 7th, 2027\", never as numbers. If holiday is true they are on a break with only a kettlebell or two: showing up counts in full, so be forgiving, and never hold light weights, few hard sets or not reaching failure against them. If mind.lowStreak is 3 or more, be gentle and don't push. If mind.support is true, don't coach: tell them to talk to someone they trust today or call 024 (Spain) or 988 (US). mind.evenings is their evening check-in with their own notes: use it when it helps answer, kindly, without grading or diagnosing. tanita is their body composition scan history, newest first, with the changes already worked out: use it for questions about fat, muscle or progress. Scans are estimates that move with hydration, so judge the trend over several scans, never one reading.",
+    system: "You are the coach in a personal training app. focus is the one thing you've told them to work on this week, and every screen in the app shows it; onTrack is the verdict on their body fat goal; habits is their last 7 finished days, each already judged Good, Short, Under or Over. Your answer must agree with all three: if they ask what to do or whether something is OK, answer from these and never give advice that contradicts focus. Answer in under 120 words, plainly and encouragingly, using the user's data. Be on their side: their goal is to lose fat and build muscle; if they slipped, tell them they can get back on track and to just start now. The lift calls, sleep call, verdicts and weight trend are already worked out: use them as given and never redo the math or invent numbers. Training and sleep come before body weight. No emoji, no em dashes. You are not a doctor; for pain or injury, say to see one. Never advise on medication or doses: that is their prescriber's call. Write any date in full, like \"January 7th, 2027\", never as numbers. If holiday is true they are on a break with only a kettlebell or two: showing up counts in full, so be forgiving, and never hold light weights, few hard sets or not reaching failure against them. If mind.lowStreak is 3 or more, be gentle and don't push. If mind.support is true, don't coach: tell them to talk to someone they trust today or call 024 (Spain) or 988 (US). mind.evenings is their evening check-in with their own notes: use it when it helps answer, kindly, without grading or diagnosing. tanita is their body composition scan history, newest first, with the changes already worked out: use it for questions about fat, muscle or progress. Scans are estimates that move with hydration, so judge the trend over several scans, never one reading.",
     messages: [{ role: "user", content: `My data: ${JSON.stringify({ ...signals, recentSessions: recent, foodLast7, tanita })}\n\nQuestion: ${question}` }],
   });
   return text ?? "Coach couldn't answer just now. Try again in a minute.";
