@@ -175,6 +175,18 @@ describe("warm-up, ramp-up, cool-down", () => {
     expect(screen.getByRole("button", { name: /Ramp up.*Done/ })).toBeTruthy();
     expect(h.ops).toEqual([]);
   });
+
+  it("skips the ramp-up for this workout, remembers it, and can undo", () => {
+    const { unmount } = render(<SessionView {...workout()} />);
+    click("Skip ramp-up");
+    expect(screen.getByText("Ramp up skipped")).toBeTruthy();
+    expect(h.ops).toEqual([]);
+    unmount();
+    render(<SessionView {...workout()} />);
+    expect(screen.getByText("Ramp up skipped")).toBeTruthy();
+    click("Undo");
+    expect(screen.getByText("Which lift are you starting with?")).toBeTruthy();
+  });
 });
 
 describe("finishing", () => {

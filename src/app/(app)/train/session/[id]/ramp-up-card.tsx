@@ -28,7 +28,7 @@ export function rampCandidates(exs: SEx[]): SEx[] {
   return exs.filter((e) => !e.skill && !e.skipped && !isBellLift(e.name) && !isAssisted(e.name) && !isTimed(e) && !(e.last && rampKg(e) == null));
 }
 
-type RampState = { liftId: string | null; ticks: boolean[] };
+type RampState = { liftId: string | null; ticks: boolean[]; /** Not ramping up in this workout. */ skipped?: boolean };
 const rampKey = (sessionId: string) => `coltasi-ramp-${sessionId}`;
 function loadRamp(sessionId: string): RampState {
   try {
@@ -41,6 +41,7 @@ function loadRamp(sessionId: string): RampState {
 /**
  * Ramp-up as its own block in the workout. Pick the lift you're starting with (rows, bench, whatever),
  * then tick off three light sets built from that lift's last weight. Folds away when all are ticked.
+ * Skipping it is for this workout only, and can be undone.
  */
 export function RampUpCard({ sessionId, choices, units, onPick }: { sessionId: string; choices: SEx[]; units: Units; onPick: (id: string) => void }) {
   const [st, setSt] = useState<RampState>({ liftId: null, ticks: [false, false, false] });
@@ -51,7 +52,7 @@ export function RampUpCard({ sessionId, choices, units, onPick }: { sessionId: s
     // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from browser storage after mount
     setSt(v); setOpen(!v.ticks.every(Boolean)); setLoaded(true);
     // Coming back before anything is logged: the ramp lift is still the one underneath.
-    if (v.liftId && choices.some((c) => c.id === v.liftId) && !choices.some((c) => c.sets.some((z) => z.done))) onPick(v.liftId);
+    if (!v.skipped && v.liftId && choices.some((c) => c.id === v.liftId) && !choices.some((c) => c.sets.some((z) => z.done))) onPick(v.liftId);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the workout opens
   }, [sessionId]);
   const save = (next: RampState) => {
@@ -69,6 +70,13 @@ export function RampUpCard({ sessionId, choices, units, onPick }: { sessionId: s
     if (ticks.slice(0, rows.length).every(Boolean)) setOpen(false);
   };
   if (!loaded) return null;
+
+  if (st.skipped) return (
+    <div className="card" style={{ padding: "8px 16px", minHeight: 60, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+      <span style={{ fontSize: 17, fontWeight: 600, color: "var(--muted)" }}>Ramp up skipped</span>
+      <button type="button" className="pill" onClick={() => save({ ...st, skipped: false })}>Undo</button>
+    </div>
+  );
 
   return (
     <div className="card" style={{ padding: "4px 16px", background: "var(--tint-ember-soft)" }}>
@@ -108,12 +116,13 @@ export function RampUpCard({ sessionId, choices, units, onPick }: { sessionId: s
                   </div>
                 );
               })}
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-                <p className="cap" style={{ margin: 0 }}>Light and easy. Not logged.</p>
-                <button type="button" className="pill" onClick={() => save({ liftId: null, ticks: [false, false, false] })}>Change lift</button>
-              </div>
+              <p className="cap" style={{ margin: 0 }}>Light and easy. Not logged.</p>
             </>
           )}
+          <div style={{ display: "flex", gap: 10 }}>
+            {lift ? <button type="button" className="pill" onClick={() => save({ liftId: null, ticks: [false, false, false] })}>Change lift</button> : null}
+            {all ? null : <button type="button" className="pill" onClick={() => save({ ...st, skipped: true })}>Skip ramp-up</button>}
+          </div>
         </div>
       ) : null}
     </div>
