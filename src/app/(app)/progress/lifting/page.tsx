@@ -2,7 +2,7 @@ import { isAssisted, score, topKg } from "@/lib/load";
 import Link from "next/link";
 import { BackHeader, Section } from "@/components/ui";
 import { getContext, getProgram } from "@/lib/data";
-import { getLiftHistory, type ExHistory } from "@/lib/lifts";
+import { getLiftHistory, gymSessions, type ExHistory } from "@/lib/lifts";
 import { fmtDate } from "@/lib/dates";
 import { unit, w } from "@/lib/units";
 import { Sparkline } from "../parts";
@@ -72,10 +72,11 @@ export default async function LiftingPage({ searchParams }: PageProps<"/progress
           </div>
           <div className="list">
             {groups.get(g)!.map((h) => {
-              const tops = h.sessions.map((s) => s.top).filter((x): x is number => x != null);
+              const gym = gymSessions(h.sessions);
+              const tops = gym.map((s) => s.top).filter((x): x is number => x != null);
               const a = isAssisted(h.name);
               const best = topKg(tops, a);
-              const lastS = h.sessions.at(-1);
+              const lastS = gym.at(-1);
               const latestTop = lastS?.top ?? null;
               const sub = best != null
                 ? `Latest ${latestTop != null ? `${w(latestTop, units)} ${unit(units)}` : "–"}${lastS ? ` · ${fmtDate(lastS.date)}` : ""}`

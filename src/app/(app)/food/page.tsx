@@ -16,6 +16,7 @@ import { trendPoints, trendRate } from "@/lib/coach";
 import { analyzePlate, type PlateRow } from "@/lib/plate";
 import { fetchAll } from "@/lib/fetch-all";
 import { macroDays, type MacroRow, type Step } from "@/lib/food-trends";
+import { activeBreak, getBreaks, isHolidayWorkout } from "@/lib/breaks";
 import { MacroTrends } from "./macro-trends";
 import { PlateCard } from "./plate-card";
 import { MealIdea } from "./meal-idea";
@@ -36,9 +37,10 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
     supabase.from("food_logs").select("day, kcal, protein_g").gte("day", checkFrom).lt("day", today),
     trendPoints(supabase, today),
     supabase.from("sessions").select("id").eq("status", "done").eq("session_date", today).limit(1),
-    supabase.from("session_exercises").select("exercise_id, exercises(name), sessions!inner(session_date, status), session_sets(weight_kg, done)")
+    supabase.from("session_exercises").select("exercise_id, exercises(name), sessions!inner(session_date, status, kind), session_sets(weight_kg, done)")
       .eq("sessions.status", "done").gte("sessions.session_date", addDays(today, -42)),
     supabase.from("food_logs").select("id, day, name, kcal, protein_g, carbs_g, fat_g, source").gte("day", addDays(today, -13)).lte("day", today),
+    getBreaks(supabase),
   ]);
   const [{ data: rows }, energy, week, { data: lastWeigh }, { data: lastScan }] = await Promise.all([
     supabase.from("food_logs").select("id, name, kcal, protein_g, carbs_g, fat_g, portion, source, saved_food_id, saved_foods(kcal, protein_g, carbs_g, fat_g, base_g)").eq("day", day).order("created_at"),
@@ -48,7 +50,8 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
     supabase.from("weigh_ins").select("measured_on, weight_kg").order("measured_on", { ascending: false }).limit(1),
     supabase.from("scans").select("scanned_on, weight_kg").not("weight_kg", "is", null).order("scanned_on", { ascending: false }).limit(1),
   ]);
-  const [{ data: last7 }, points, { data: doneToday }, { data: liftRows }, { data: plateRows }] = await checkP;
+  const [{ data: last7 }, points, { data: doneToday }, { data: liftRows }, { data: plateRows }, breaks] = await checkP;
+  const onBreak = activeBreak(breaks, today) != null;
   const items = (rows ?? []) as unknown as { id: string; name: string; kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; portion: string | null; source: string; saved_foods: { kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; base_g: number | null } | null }[];
   const kcal = items.reduce((s, r) => s + Number(r.kcal), 0);
   const protein = items.reduce((s, r) => s + Number(r.protein_g), 0);
@@ -66,7 +69,8 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
   const hour = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone: tz }).format(new Date()));
   const coachLine = day === today ? todayLine({ hour, trained: (doneToday ?? []).length > 0, kcal, targetKcal: tK, protein, targetProtein: tP }) : null;
   const liftMap = new Map<string, { top: number | null; date: string }[]>();
-  for (const r of (liftRows ?? []) as unknown as { exercise_id: string; sessions: { session_date: string }; session_sets: { weight_kg: number | null; done: boolean }[] | null }[]) {
+  for (const r of (liftRows ?? []) as unknown as { exercise_id: string; sessions: { session_date: string; kind: string }; session_sets: { weight_kg: number | null; done: boolean }[] | null }[]) {
+    if (isHolidayWorkout(r.sessions.kind, r.sessions.session_date, breaks)) continue;
     if (isAssisted((r as unknown as { exercises?: { name: string } | null }).exercises?.name ?? "")) continue;
     const ws = (r.session_sets ?? []).filter((x) => x.done).map((x) => Number(x.weight_kg)).filter((x) => x > 0);
     if (!liftMap.has(r.exercise_id)) liftMap.set(r.exercise_id, []);
@@ -74,7 +78,9 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
   }
   const check = muscleCheck({
     fullDays: dayTotals((last7 ?? []) as FoodRow[]).filter((d) => d.kcal >= FULL_DAY_KCAL).map((d): DayFull => ({ day: d.day, kcal: d.kcal, protein: d.protein })),
-    rateKgWeek: trendRate(points, today), currentKg, lifts: liftTrend([...liftMap.values()], checkFrom),
+    rateKgWeek: trendRate(points, today), currentKg,
+    // Away with a kettlebell, your lifts can't say anything about muscle: weight, calories and protein still can.
+    lifts: onBreak ? null : liftTrend([...liftMap.values()], checkFrom),
     burn: energy.tdee ? Math.round(energy.tdee) : null, targetKcal: tK, targetProtein: tP,
   });
 
@@ -202,7 +208,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
           <section className="feature" aria-label="Deficit" style={{ padding: 20, gap: 20, borderRadius: 20 }}>
             <WeekView today={today} range={range} totals={totals} energy={energy} proteinTarget={tP} currentKg={currentKg} goalKg={profile.goal_weight_kg == null ? null : Number(profile.goal_weight_kg)} units={units} />
           </section>
-          {check ? <MuscleCard c={check} units={units} /> : null}
+          {check ? <MuscleCard onBreak={onBreak} c={check} units={units} /> : null}
           {burnDetails}
         </>
       ) : (
@@ -432,12 +438,12 @@ const fmtRate = (r: number, units: Units) => `${r > 0 ? "+" : r < 0 ? "−" : ""
 const LIFT_LABEL = { up: "Going up", holding: "Holding", slipping: "Slipping" } as const;
 
 /** Weekly muscle check: green when the week protects muscle, red with one instruction when it doesn't. */
-function MuscleCard({ c, units }: { c: NonNullable<ReturnType<typeof muscleCheck>>; units: Units }) {
+function MuscleCard({ c, units, onBreak }: { c: NonNullable<ReturnType<typeof muscleCheck>>; units: Units; onBreak: boolean }) {
   const color = c.ok ? "var(--jade)" : "var(--crimson)";
   const stats = [
     { label: "Avg, last 7 days", value: c.avgKcal != null ? `${c.avgKcal.toLocaleString("en-US")} kcal` : "–" },
     { label: "Weight", value: c.rateKgWeek != null ? fmtRate(c.rateKgWeek, units) : "–" },
-    { label: "Lifts", value: c.lifts ? LIFT_LABEL[c.lifts] : "–" },
+    { label: "Lifts", value: c.lifts ? LIFT_LABEL[c.lifts] : onBreak ? "On holiday" : "–" },
     { label: "Protein days", value: `${c.proteinHit} of ${c.proteinDays}` },
   ];
   return (

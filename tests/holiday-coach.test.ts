@@ -3,6 +3,8 @@ import { isHolidayWorkout, type Break } from "@/lib/breaks";
 import { ruleRead, type Signals } from "@/lib/coach";
 import { liftSignal, sleepSignal } from "@/lib/coach-signals";
 import { HOLIDAY_VERDICT, effortCallout } from "@/lib/effort";
+import { muscleCheck } from "@/lib/food-coach";
+import { gymSessions } from "@/lib/lifts";
 
 const brk: Break = { id: "b", name: null, start_date: "2026-12-28", end_date: "2027-01-06", workouts_per_week: 3, kettlebells_kg: [12] };
 const stalled = liftSignal({ name: "Seated Row", modality: "cable", repRange: "8–10", history: [80, 80, 80, 80].map((kg, i) => ({ date: `2026-12-0${i + 1}`, sets: [{ weight_kg: kg, reps: 8 - i }] })) }, [], false)!;
@@ -33,5 +35,16 @@ describe("Coach on holiday", () => {
     expect(HOLIDAY_VERDICT.grade).toBe("solid");
     expect(effortCallout("okay", HOLIDAY_VERDICT)).toBeNull();
     expect(effortCallout("slacked", HOLIDAY_VERDICT)).toContain("credit");
+  });
+  it("doesn't tell you to eat more because of a light bell", () => {
+    const fullDays = Array.from({ length: 7 }, (_, i) => ({ day: `2026-12-2${i}`, kcal: 2314, protein: 180 }));
+    const week = { fullDays, rateKgWeek: -0.3, currentKg: 97, burn: 2901, targetKcal: 2500, targetProtein: 180 };
+    expect(muscleCheck({ ...week, lifts: null })).toMatchObject({ ok: true, advice: null });
+    expect(muscleCheck({ ...week, lifts: "slipping" })?.ok).toBe(false);
+  });
+  it("judges progress on gym sessions, unless there are only holiday ones", () => {
+    const s = (top: number, holiday: boolean) => ({ date: "2026-12-30", top, sets: [], holiday });
+    expect(gymSessions([s(24, false), s(12, true)]).map((x) => x.top)).toEqual([24]);
+    expect(gymSessions([s(12, true)]).map((x) => x.top)).toEqual([12]);
   });
 });

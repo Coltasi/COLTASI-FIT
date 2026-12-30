@@ -4,7 +4,7 @@ import { BackHeader } from "@/components/ui";
 import { getContext } from "@/lib/data";
 import { fmtDate } from "@/lib/dates";
 import { unit, w } from "@/lib/units";
-import { getLiftHistory } from "@/lib/lifts";
+import { getLiftHistory, gymSessions } from "@/lib/lifts";
 import { LiftChart } from "./lift-chart";
 import { liftChange } from "@/components/coach-plan";
 import type { LiftSignal } from "@/lib/coach-signals";
@@ -38,7 +38,9 @@ export default async function ExercisePage({ params, searchParams }: PageProps<"
     supabase.from("coach_reads").select("signals, created_at").not("signals", "is", null).order("created_at", { ascending: false }).limit(15),
   ]);
   if (!ex) notFound();
-  const sessions = hist?.sessions ?? [];
+  // The history lists every session; the numbers and the chart leave out holiday ones.
+  const all = hist?.sessions ?? [];
+  const sessions = gymSessions(all);
   type Top = { date: string; top: number; sets: { weight_kg: number | null; reps: number | null }[] };
   const tops = sessions.filter((s) => s.top != null) as Top[];
   const assisted = isAssisted(ex.name);
@@ -106,7 +108,7 @@ export default async function ExercisePage({ params, searchParams }: PageProps<"
           <StatRow color="#b44824" label={bw || assisted ? "Total reps" : "One-rep max"} note={bw || assisted ? "Last workout, all sets" : "Estimate of your single heaviest lift"}
             value={bw || assisted ? `${repsOf(latestS!)}` : e1rm ? `${w(Math.round(e1rm * 2) / 2, units)} ${u}` : "–"} />
           <StatRow color="#f1ddcf" ink="#17315a" label="Times trained" note={bw ? "Workouts with this lift" : `Set a new best ${prDates.size} ${prDates.size === 1 ? "time" : "times"}`}
-            value={`${sessions.length}`} />
+            value={`${all.length}`} />
         </div>
       ) : null}
 
@@ -134,12 +136,12 @@ export default async function ExercisePage({ params, searchParams }: PageProps<"
           <div style={{ display: "grid", gridTemplateColumns: "98px minmax(0,1fr) 64px", gap: 8, padding: "8px 8px", borderBottom: "1px solid var(--line-strong)" }}>
             <span className="lab">Date</span><span className="lab">Reps per set</span><span className="lab" style={{ textAlign: "right" }}>{bw ? "Total" : assisted ? `Help ${u}` : `Top ${u}`}</span>
           </div>
-          {[...sessions].reverse().map((s, i) => (
-            <div key={i} style={{ display: "grid", gridTemplateColumns: "98px minmax(0,1fr) 64px", gap: 8, alignItems: "center", padding: "12px 8px", borderBottom: "1px solid var(--line-strong)", background: prDates.has(s.date) ? "var(--tint-ember)" : undefined }}>
+          {[...all].reverse().map((s, i) => (
+            <div key={i} style={{ display: "grid", gridTemplateColumns: "98px minmax(0,1fr) 64px", gap: 8, alignItems: "center", padding: "12px 8px", borderBottom: "1px solid var(--line-strong)", background: !s.holiday && prDates.has(s.date) ? "var(--tint-ember)" : undefined }}>
               <span style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.3 }}>{fmtDate(s.date)}</span>
               <span style={{ fontSize: 15, color: "var(--muted)", fontVariantNumeric: "tabular-nums" }}>
                 {s.sets.map((z) => z.reps ?? "?").join(", ")}
-                {prDates.has(s.date) ? <span className="tag" style={{ display: "table", marginTop: 4, background: "var(--rust)", color: "#fff", whiteSpace: "nowrap" }}>New best</span> : null}
+                {s.holiday ? <span className="tag neutral" style={{ display: "table", marginTop: 4 }}>Holiday</span> : prDates.has(s.date) ? <span className="tag" style={{ display: "table", marginTop: 4, background: "var(--rust)", color: "#fff", whiteSpace: "nowrap" }}>New best</span> : null}
               </span>
               <span className="num" style={{ fontSize: 17, textAlign: "right" }}>{bw ? repsOf(s) : s.top != null ? w(s.top, units) : "–"}</span>
             </div>
