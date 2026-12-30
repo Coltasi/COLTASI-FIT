@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { PageHeader } from "@/components/ui";
-import { IconChevron } from "@/components/icons";
+import { IconChevron, IconCoach, IconKettlebell, IconScale, IconSmile } from "@/components/icons";
 import { getContext } from "@/lib/data";
 import type { Focus, OnTrack } from "@/lib/on-track";
 import { getCoachCall } from "@/lib/on-track-data";
@@ -34,25 +34,40 @@ export default async function ProgressPage() {
         </Link>
       ) : null} />
 
-      <div className="prows">
-        <Row href="/progress/body" title="Body and Tanita scans" />
-        <Row href="/progress/lifting" title="Strength" />
-        <Row href="/progress/coverage" title="Muscle coverage" />
-        <Row href="/mind" title="Mind" />
-        <Row href="/coach" title="Past Coach messages" />
-      </div>
+      <section>
+        <h2 className="sec" style={{ marginBottom: 10 }}>Look closer</h2>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10 }}>
+          <Tile href="/progress/body" title="Body" sub="Weight, fat and Tanita scans" color="var(--kingfisher)" icon={<IconScale size={24} />} />
+          <Tile href="/progress/lifting" title="Strength" sub="Best weight on every lift" color="var(--rust)" icon={<IconKettlebell size={24} />} />
+          <Tile href="/progress/coverage" title="Muscles" sub="What you've trained this week" color="var(--jade)" icon={<IconBody />} />
+          <Tile href="/mind" title="Mind" sub="Mood, habits and evenings" color="#6b63a8" icon={<IconSmile size={24} />} />
+          <Tile wide href="/coach" title="Coach messages" sub="What the Coach has told you so far" color="var(--navy-fill)" icon={<IconCoach size={24} />} />
+        </div>
+      </section>
 
       <AskBox />
     </main>
   );
 }
 
-function Row({ href, title }: { href: string; title: string }) {
+/** A way in to a detail page: its own colour and icon, so you can find it without reading. */
+function Tile({ href, title, sub, color, icon, wide }: { href: string; title: string; sub: string; color: string; icon: React.ReactNode; wide?: boolean }) {
   return (
-    <Link prefetch={false} href={href as never} className="prow">
-      <span className="t" style={{ flex: 1 }}>{title}</span>
-      <IconChevron className="chev" />
+    <Link prefetch={false} href={href as never} className={`logtile${wide ? " wide" : ""}`} style={{ "--c": color } as React.CSSProperties}>
+      <span className="logtile-ic" aria-hidden>{icon}</span>
+      <span style={{ display: "grid", gap: 2 }}>
+        <span className="logtile-t">{title}</span>
+        <span className="logtile-s">{sub}</span>
+      </span>
     </Link>
+  );
+}
+
+function IconBody() {
+  return (
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="4.5" r="2.2" /><path d="M5 10.5c2-1.6 4.4-2 7-2s5 .4 7 2M8.5 9v6.5L9 21M15.5 9v6.5L15 21M9 15.5h6" />
+    </svg>
   );
 }
 
