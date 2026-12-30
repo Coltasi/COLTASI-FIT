@@ -14,6 +14,7 @@ import { praise } from "@/lib/praise";
 import { kg, liftSignal, sleepSignal, splitDue, type DayDue, type LiftSignal, type Night, type Perf, type SleepSignal } from "@/lib/coach-signals";
 import type { FoodRow, HistoryRow, Num, NightRow, WeighRow } from "@/lib/rows";
 import { activeBreak, getBreaks, isHolidayWorkout } from "@/lib/breaks";
+import { gradeSession } from "@/lib/effort";
 import { FULL_DAY_KCAL, kcalOver, proteinHit } from "@/lib/rules";
 import { avgFive, mindSignal, type MindSignal } from "@/lib/mind";
 
@@ -436,6 +437,9 @@ function dayOffLine(s: Signals): string | null {
   return null;
 }
 
+/** The grade Workout history shows for this session. */
+const gradeOf = (s: Signals) => (s.kind === "session" ? gradeSession(s.lifts, s.skipped?.length ?? 0)?.grade ?? null : null);
+
 /** Two short coach-voice sentences reacting to the session, built in code. */
 function ruleNote(s: Signals, up: LiftSignal[], stalled: LiftSignal[]): string | null {
   if (s.mind?.support) return SUPPORT_LINE;
@@ -460,9 +464,11 @@ function ruleNote(s: Signals, up: LiftSignal[], stalled: LiftSignal[]): string |
   else if (ci?.feel === "low") first.push("Low-energy day, and you still got it done. That counts.");
   const pain = painLine(ci);
   if (pain) first.push(pain);
+  // History grades this workout from the same lifts, so the words here have to match it.
+  const stepBack = !s.holidayWorkout && gradeOf(s) === "slacked";
   if (first.length >= 2) return first.slice(0, 2).join(" ");
   if (s.holiday && !offDay) first.push(`Holiday workout done. ${praise(s.today + "hol")}. Keeping the habit alive is the whole job right now.`);
-  if (heavier.length) first.push(`${praise(s.today + (s.sessionTitle ?? ""))}. ${heavier[0].lift} ${isAssisted(heavier[0].lift) ? "is down to" : "went up to"} ${kg(heavier[0].to as number)}${isAssisted(heavier[0].lift) ? " of help" : ""}${heavier.length > 1 ? `, and ${heavier.length - 1} more lift${heavier.length > 2 ? "s" : ""} went heavier too` : ""}.`);
+  if (heavier.length) first.push(`${stepBack ? "Mixed day: more lifts slipped than climbed. Still," : `${praise(s.today + (s.sessionTitle ?? ""))}.`} ${heavier[0].lift} ${isAssisted(heavier[0].lift) ? "is down to" : "went up to"} ${kg(heavier[0].to as number)}${isAssisted(heavier[0].lift) ? " of help" : ""}${heavier.length > 1 ? `, and ${heavier.length - 1} more lift${heavier.length > 2 ? "s" : ""} went heavier too` : ""}.`);
   else if (up.length) first.push(`Great session. You're ready to go up on ${up[0].name}. You've got this.`);
   if (dr && !offDay) first.unshift(`You showed up after ${dr.lastNight} drink${dr.lastNight === 1 ? "" : "s"} last night. Good.${lighter.length ? ` It showed on ${lighter[0].lift}.` : ""}`);
   else if (lighter.length && !offDay) first.push(`I noticed you went lighter on ${lighter[0].lift} today. Everything okay?`);
@@ -534,6 +540,7 @@ async function polish(s: Signals, base: Read): Promise<{ read: Read; model: stri
     holidayWorkout: !!s.holidayWorkout,
     liftCalls: s.holiday && s.kind !== "session" || s.holidayWorkout ? [] : s.lifts.map((l) => ({ lift: l.name, call: l.call, instruction: l.line })),
     ...(s.kind === "session" ? moves(s) : {}),
+    grade: s.holidayWorkout ? null : gradeOf(s),
     assistedLifts: s.lifts.filter((l) => isAssisted(l.name)).map((l) => `${l.name}: the kg is machine help, so less is better`),
     skipped: s.skipped ?? [],
     daysSkipped: (s.dayOff ?? []).map((d) => ({ date: d.date, workout: d.day, reason: SKIP_DAY_LABEL[d.reason], note: d.note })),
@@ -552,6 +559,7 @@ async function polish(s: Signals, base: Read): Promise<{ read: Read; model: stri
     max_tokens: 300,
     system:
       "You are the coach in a personal training app, talking to one person you train. Encouraging, warm, direct and human, like a good personal trainer who believes in them: praise real wins, varying the wording every time (\"Nice work\", \"Well done\", \"Strong work\", \"Big win\", \"Nailed it\", \"That's how it's done\"; say \"Great work\" rarely, at most once in a read), fire them up (\"Lock in\", \"You've got this\"), push when it's earned (\"Come on, you can do better\"), and check in when something looks off. " +
+      "`grade` is how the workout compared with last time, and the app shows it to them. If it is \"slacked\", more lifts dropped than rose: say so honestly and kindly, credit any lift in `heavier`, and don't call it a great workout. " +
       "If something slipped (a lighter lift, a skipped lift, a missed day), never guilt them: tell them they can get back on track and to just start now. " +
       "Tie praise to something they actually did, and don't use the same rally phrase twice in one read. " +
       "`daysSkipped` is days in the last two weeks they didn't lift, with the reason and their own note. \"Rest day\" is a planned rest and \"Other sport\" is another activity like mountain biking: neither is a skip, never treat them as missed; an other-sport day is active recovery worth a quick nod, and it may explain tired legs the next day. For real skips, never guilt them. If this read is a workout after a skip, praise them for coming back. Respond to anything specific in a note. If the same reason shows up 3 or more times, suggest one practical fix: a short kettlebell session on days with no time, an earlier night if tired, a physio for pain, a doctor if sick that isn't lifting. " +

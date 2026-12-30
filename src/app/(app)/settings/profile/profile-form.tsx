@@ -6,6 +6,7 @@ import type { Profile } from "@/lib/data";
 import { saveProfile } from "../actions";
 import { w, unit, type Units } from "@/lib/units";
 import { fmtDate } from "@/lib/dates";
+import { weightAtGoal } from "@/lib/on-track-weight";
 
 function Field({ label, name, value, hint, inputMode = "decimal", placeholder }: {
   label: string; name: string; value: string | number | null | undefined; hint?: string; inputMode?: "decimal" | "numeric" | "text"; placeholder?: string;
@@ -83,6 +84,8 @@ function GoalPicker({ units, scan, sex, phase, initialKg }: { units: Units; scan
 export function ProfileForm({ profile: p, scan }: { profile: Profile; scan: LatestScan | null }) {
   const [state, action, pending] = useActionState(saveProfile, { error: null as string | null });
   const [phase, setPhase] = useState(p.phase ?? "cut");
+  /** On a cut with a body fat goal, goal weight is worked out, not typed. */
+  const follows = phase === "cut" && !!p.goal_body_fat_pct && !!scan;
   return (
     <form action={action} style={{ display: "flex", flexDirection: "column", gap: 20 }}>
       <div className="card" style={{ padding: 16, display: "grid", gap: 14 }}>
@@ -109,10 +112,14 @@ export function ProfileForm({ profile: p, scan }: { profile: Profile; scan: Late
           </select>
         </label>
         <input type="hidden" name="units" value={p.units ?? "metric"} />
-        <input type="hidden" name="had_goal" value={p.goal_weight_kg == null ? "0" : "1"} />
-        <GoalPicker units={p.units ?? "metric"} scan={scan} sex={p.sex} phase={phase} initialKg={p.goal_weight_kg == null ? null : Number(p.goal_weight_kg)} />
+        {follows ? null : (
+          <>
+            <input type="hidden" name="had_goal" value={p.goal_weight_kg == null ? "0" : "1"} />
+            <GoalPicker units={p.units ?? "metric"} scan={scan} sex={p.sex} phase={phase} initialKg={p.goal_weight_kg == null ? null : Number(p.goal_weight_kg)} />
+          </>
+        )}
         <input type="hidden" name="had_goal_bf" value={p.goal_body_fat_pct == null ? "0" : "1"} />
-        <Field label="Goal body fat (%)" name="goal_body_fat_pct" value={p.goal_body_fat_pct ?? ""} inputMode="decimal" hint="Coach cheers you on toward this." placeholder="15" />
+        <Field label="Goal body fat (%)" name="goal_body_fat_pct" value={p.goal_body_fat_pct ?? ""} inputMode="decimal" hint={follows ? `Your main goal. At today's lean mass that's about ${w(weightAtGoal({ kg: scan!.weightKg, fatPct: scan!.bodyFat }, Number(p.goal_body_fat_pct)), p.units ?? "metric")} ${unit(p.units ?? "metric")}.` : "Your main goal on a cut. Your goal weight follows from it."} placeholder="15" />
         <Field label="Target rate (kg per week)" name="target_rate_kg_week" value={p.target_rate_kg_week == null ? "" : Math.abs(Number(p.target_rate_kg_week))} hint="How fast you aim to lose (cut) or gain (bulk). Coach compares your weigh-ins to this." placeholder="0.5" />
       </div>
 
@@ -121,7 +128,7 @@ export function ProfileForm({ profile: p, scan }: { profile: Profile; scan: Late
         <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 10 }}>
           <Field label="Daily burn from your watch (kcal)" name="burn_kcal" value={p.burn_kcal} inputMode="numeric" placeholder="e.g. 2500" hint="Your Garmin's average daily calories. Food uses this as what you burn. Fills in on its own if you connect Garmin in Settings." />
           {p.burn_kcal != null ? <input type="hidden" name="had_burn" value="1" /> : null}
-          <Field label="TDEE (kcal)" name="tdee_kcal" value={p.tdee_kcal} inputMode="numeric" />
+          {p.burn_kcal != null ? <input type="hidden" name="tdee_kcal" value={p.tdee_kcal ?? ""} /> : <Field label="TDEE (kcal)" name="tdee_kcal" value={p.tdee_kcal} inputMode="numeric" />}
           <Field label="Target (kcal)" name="target_kcal" value={p.target_kcal} inputMode="numeric" />
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 10 }}>

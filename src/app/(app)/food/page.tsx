@@ -26,6 +26,9 @@ import { PhoneWhenOffline } from "./phone-when-offline";
 import { HeldPhotos } from "./held-photos";
 import { BurnCard } from "./burn-card";
 import { getBurnCheck } from "@/lib/burn-check";
+import { getScore } from "@/lib/score-data";
+import { weightAtGoal } from "@/lib/on-track-weight";
+import { HabitTable } from "../progress/habit-table";
 
 export default async function FoodPage({ searchParams }: { searchParams: Promise<{ day?: string; edit?: string; view?: string; range?: string; item?: string }> }) {
   const { supabase, today, profile, units, tz } = await getContext();
@@ -52,7 +55,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
     // Paged: a few months of food is more rows than one request returns. A failed load leaves the rest of the page working.
     fetchAll<MacroRow>((a, b) => supabase.from("food_logs").select("day, kcal, protein_g, carbs_g, fat_g").gte("day", rangeStart < checkFrom ? rangeStart : checkFrom).lte("day", today).order("id").range(a, b)).catch((): MacroRow[] => []),
     supabase.from("weigh_ins").select("measured_on, weight_kg").order("measured_on", { ascending: false }).limit(1),
-    supabase.from("scans").select("scanned_on, weight_kg").not("weight_kg", "is", null).order("scanned_on", { ascending: false }).limit(1),
+    supabase.from("scans").select("scanned_on, weight_kg, body_fat_pct").not("weight_kg", "is", null).order("scanned_on", { ascending: false }).limit(1),
   ]);
   const [{ data: last7 }, points, { data: doneToday }, { data: liftRows }, { data: plateRows }, breaks] = await checkP;
   const onBreak = activeBreak(breaks, today) != null;
@@ -66,8 +69,14 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
 
   // Latest known body weight: newest of the last weigh-in and the last scan.
   const wi = lastWeigh?.[0] as { measured_on: string; weight_kg: number } | undefined;
-  const sc = lastScan?.[0] as { scanned_on: string; weight_kg: number } | undefined;
+  const sc = lastScan?.[0] as { scanned_on: string; weight_kg: number; body_fat_pct: number | null } | undefined;
   const currentKg = wi && (!sc || wi.measured_on >= sc.scanned_on) ? Number(wi.weight_kg) : sc ? Number(sc.weight_kg) : null;
+
+  // Goal weight follows from the body fat goal; the typed-in weight only counts without one.
+  const goalKg = profile.phase === "cut" && profile.goal_body_fat_pct && sc?.body_fat_pct != null
+    ? weightAtGoal({ kg: Number(sc.weight_kg), fatPct: Number(sc.body_fat_pct) }, Number(profile.goal_body_fat_pct))
+    : profile.goal_weight_kg == null ? null : Number(profile.goal_weight_kg);
+  const foodRows = view === "day" && sp.edit !== "1" ? (await getScore(supabase, today, { kcal: tK, protein: tP })).rows.filter((r) => r.key === "calories" || r.key === "protein").reverse() : [];
 
   // Coach: one line for today, plus the weekly muscle check.
   const hour = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone: tz }).format(new Date()));
@@ -101,21 +110,6 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
   const viewHref = q(view === "week" ? { view: "week" } : {});
   const showSuggest = (energy.source === "measured" || energy.source === "watch") && energy.suggestedTarget != null && tK != null && Math.abs(energy.suggestedTarget - tK) >= 100;
 
-  // Burn (watch number when set) drives the weekly deficit strip only.
-  const burn = energy.tdee ? Math.round(energy.tdee) : null;
-  const wkStart = sundayOf(today);
-  const LETTERS = ["S", "M", "T", "W", "T", "F", "S"], NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-  const wkDays = LETTERS.map((letter, i) => {
-    const d = addDays(wkStart, i);
-    const eaten = totals.get(d)?.kcal ?? 0;
-    const full = eaten >= FULL_DAY_KCAL;
-    const diff = burn != null && full ? Math.round(burn - eaten) : null;
-    return { d, letter, name: NAMES[i], eaten, full, diff };
-  });
-  const counted = wkDays.filter((x) => x.diff != null);
-  const weekUnder = counted.length ? counted.reduce((t, x) => t + (x.diff as number), 0) : null;
-  const weekLine = weekUnder == null ? "Log full days to see your week"
-    : `${Math.abs(weekUnder).toLocaleString("en-US")} kcal ${weekUnder >= 0 ? "under" : "over"} your burn this week${Math.abs(weekUnder) / KCAL_PER_KG >= 0.05 ? ` (~${(Math.abs(weekUnder) / KCAL_PER_KG).toFixed(1)} kg)` : ""}`;
   const dayTitle = day === today ? `Today, ${fmtDate(day)}` : day === yesterday ? `Yesterday, ${fmtDate(day)}` : fmtLong(day);
   const loggedKcal = Math.round(kcal).toLocaleString("en-US");
 
@@ -220,9 +214,10 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
           <MacroTrends days={macroDays(week).filter((d) => d.kcal >= FULL_DAY_KCAL)} from={range === "week" ? checkFrom : rangeStart} to={yesterday} step={STEP[range]}
             targets={{ kcal: tK, fat: profile.fat_g ?? null, carbs: profile.carbs_g ?? null, protein: tP }} />
           <section className="feature" aria-label="Deficit" style={{ padding: 20, gap: 20, borderRadius: 20 }}>
-            <WeekView today={today} range={range} totals={totals} energy={energy} proteinTarget={tP} currentKg={currentKg} goalKg={profile.goal_weight_kg == null ? null : Number(profile.goal_weight_kg)} units={units} />
+            <WeekView today={today} range={range} totals={totals} energy={energy} proteinTarget={tP} currentKg={currentKg} goalKg={goalKg} units={units} />
           </section>
-          {check ? <MuscleCard onBreak={onBreak} c={check} units={units} /> : null}
+          {check ? <MuscleCard onBreak={onBreak} c={check} /> : null}
+          <PlateCard plate={plate} />
           {burnDetails}
         </>
       ) : (
@@ -234,23 +229,15 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
 
       <CaloriesCard kcal={kcal} protein={protein} carbs={carbs} fat={fat} targets={{ kcal: tK, protein: tP, carbs: profile.carbs_g ?? null, fat: profile.fat_g ?? null }} coachLine={coachLine} />
 
-      <Link prefetch={false} href={q({ view: "week" })} className="card" aria-label="Food trends"
-        style={{ display: "flex", alignItems: "center", gap: 12, padding: "14px 16px", color: "var(--navy)", textDecoration: "none",
-          boxShadow: check ? `inset 5px 0 0 ${check.ok ? "var(--jade)" : "var(--crimson)"}` : undefined }}>
-        <span style={{ flex: 1, minWidth: 0 }}>
-          <span style={{ display: "block", fontSize: 17, fontWeight: 700 }}>Food trends</span>
-          <span style={{ display: "block", fontSize: 16, fontWeight: 600, lineHeight: 1.35, marginTop: 2, color: check ? (check.ok ? "var(--jade)" : "var(--crimson)") : "var(--muted)" }}>
-            {check ? check.title : weekLine}
-          </span>
-        </span>
-        <IconChevron className="chev" />
-      </Link>
-
       {day === today ? <MealIdea /> : null}
 
       {foodLog}
 
-      {day === today ? <PlateCard plate={plate} /> : null}
+      <section aria-label="Last 7 days" style={{ display: "grid", gap: 10 }}>
+        <HabitTable title="Last 7 days" first="Target" rows={foodRows} />
+        {check && !check.ok && check.advice ? <p style={{ fontSize: 17, fontWeight: 600, lineHeight: 1.45, color: "var(--crimson)" }}>{check.advice}</p> : null}
+        <Link prefetch={false} href={q({ view: "week" })} className="btn2" style={{ height: 52, borderRadius: 14, fontSize: 17, fontWeight: 700 }}>Trends and easy swaps</Link>
+      </section>
       </>
       )}
       </>
@@ -281,9 +268,9 @@ const STEP: Record<Range, Step> = { week: "day", "1m": "day", "3m": "week", "6m"
 const daysBetweenIso = (a: string, b: string) => Math.round((Date.parse(b + "T12:00:00Z") - Date.parse(a + "T12:00:00Z")) / 86400000);
 const monthStart = (iso: string, back: number) => { const d = new Date(iso.slice(0, 7) + "-01T12:00:00Z"); d.setUTCMonth(d.getUTCMonth() - back); return d.toISOString().slice(0, 10); };
 
-/** First day shown: this Sunday for a week, whole Sunday-start weeks for 1 and 3 months, whole months for the rest. */
+/** First day shown: the last 7 finished days for a week (the same seven every other screen uses), whole Sunday-start weeks for 1 and 3 months, whole months for the rest. */
 function startOfRange(r: Range, today: string): string {
-  if (r === "week") return sundayOf(today);
+  if (r === "week") return addDays(today, -7);
   if (r === "1m") return addDays(sundayOf(today), -7 * 4);
   if (r === "3m") return addDays(sundayOf(today), -7 * 12);
   if (r === "6m") return monthStart(today, 5);
@@ -331,13 +318,13 @@ function RangePills({ range }: { range: Range }) {
   );
 }
 
-/** Deficit vs TDEE over the range (1W is this week, Sun to Sat), then weight, protein and goal rows. */
+/** Deficit vs TDEE over the range (1W is the last 7 finished days), then weight, protein and goal rows. */
 function WeekView({ today, range, totals, energy, proteinTarget, currentKg, goalKg, units }: {
   today: string; range: Range; totals: Map<string, DayTotal>; energy: Energy; proteinTarget: number | null; currentKg: number | null; goalKg: number | null; units: Units;
 }) {
   const tdee = energy.tdee;
   const start = startOfRange(range, today);
-  const nDays = daysBetweenIso(start, today) + 1 + (range === "week" ? 6 - daysBetweenIso(start, today) : 0);
+  const nDays = daysBetweenIso(start, today) + 1;
   const days = Array.from({ length: nDays }, (_, i) => {
     const d = addDays(start, i);
     const t = totals.get(d);
@@ -382,13 +369,13 @@ function WeekView({ today, range, totals, energy, proteinTarget, currentKg, goal
           </p>
           <p style={{ fontSize: 17, color: "var(--on-navy-muted)", marginTop: 8, lineHeight: 1.4 }}>
             {!tdee ? "Log a Tanita scan so your TDEE can be worked out."
-              : !has ? (range === "week" ? "No full days yet this week. Today counts once it's over." : "No full days logged in this period yet.")
-              : `${under ? "under" : "over"} your TDEE${kg >= 0.05 ? `, about ${kg.toFixed(1)} kg of fat` : ""}${range === "week" ? " this week" : ` over ${counted.length} full day${counted.length === 1 ? "" : "s"}`}`}
+              : !has ? (range === "week" ? "No full days logged in the last 7 days." : "No full days logged in this period yet.")
+              : `${under ? "less" : "more"} than you burned${kg >= 0.05 ? `, about ${kg.toFixed(1)} kg of fat` : ""}${range === "week" ? ", last 7 days" : ` over ${counted.length} full day${counted.length === 1 ? "" : "s"}`}`}
           </p>
         </div>
         {has ? (
           <span style={{ background: under ? "var(--pill-good-bg)" : "var(--pill-bad-bg)", color: under ? "var(--pill-good-fg)" : "var(--pill-bad-fg)", fontSize: 15, fontWeight: 700, padding: "6px 12px", borderRadius: 999, whiteSpace: "nowrap" }}>
-            {under ? "In deficit" : "Over TDEE"}
+            {under ? "In deficit" : "Over"}
           </span>
         ) : null}
       </div>
@@ -446,17 +433,14 @@ function Row({ title, sub, value, color }: { title: string; sub: string | null; 
   );
 }
 
-const fmtRate = (r: number, units: Units) => `${r > 0 ? "+" : r < 0 ? "−" : ""}${w(Math.abs(r), units)} ${unit(units)}/wk`;
 const LIFT_LABEL = { up: "Going up", holding: "Holding", slipping: "Slipping" } as const;
 
 /** Weekly muscle check: green when the week protects muscle, red with one instruction when it doesn't. */
-function MuscleCard({ c, units, onBreak }: { c: NonNullable<ReturnType<typeof muscleCheck>>; units: Units; onBreak: boolean }) {
+function MuscleCard({ c, onBreak }: { c: NonNullable<ReturnType<typeof muscleCheck>>; onBreak: boolean }) {
   const color = c.ok ? "var(--jade)" : "var(--crimson)";
   const stats = [
     { label: "Avg, last 7 days", value: c.avgKcal != null ? `${c.avgKcal.toLocaleString("en-US")} kcal` : "–" },
-    { label: "Weight", value: c.rateKgWeek != null ? fmtRate(c.rateKgWeek, units) : "–" },
     { label: "Lifts", value: c.lifts ? LIFT_LABEL[c.lifts] : onBreak ? "On holiday" : "–" },
-    { label: "Protein days", value: `${c.proteinHit} of ${c.proteinDays}` },
   ];
   return (
     <section className="card" aria-label="Muscle check" style={{ padding: 18, borderRadius: 20, border: `2px solid ${color}`, display: "flex", flexDirection: "column", gap: 14 }}>

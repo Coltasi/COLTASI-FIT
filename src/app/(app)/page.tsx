@@ -17,11 +17,10 @@ import { PhoneStartForm } from "@/components/phone-start";
 import { getOwed, owedFor, SKIP_LABEL } from "@/lib/owed";
 import type { Num, NightRow } from "@/lib/rows";
 import { pepTalk } from "@/lib/pep";
-import { breakLabel } from "@/lib/breaks";
-import { getEnergy } from "@/lib/energy";
+import { getOnTrack } from "@/lib/on-track";
 import { dayOffStatus, type SkipDayReason } from "@/lib/skip-day";
-import { FULL_DAY_KCAL, SLEEP_GOAL_H, STEP_GOAL, proteinHit } from "@/lib/rules";
-import { changeLine, ON_TRACK } from "@/lib/score";
+import { FULL_DAY_KCAL, STEP_GOAL, proteinHit } from "@/lib/rules";
+import { changeLine } from "@/lib/score";
 import { getScore } from "@/lib/score-data";
 
 /** Today: Stoic line, the workout with the Coach's line inside it, the check-in while it's due, then today's bars. */
@@ -33,7 +32,10 @@ export default async function OverviewPage() {
   // Start every independent query at once: one round trip to the database instead of four.
   const stepsP = Promise.all([
     supabase.from("step_logs").select("steps").eq("day", today).maybeSingle(),
-    getEnergy(supabase, today, profile.sex, profile.target_rate_kg_week == null ? null : Number(profile.target_rate_kg_week), profile.burn_kcal ?? null),
+    getOnTrack(supabase, today, {
+      phase: profile.phase, goalPct: profile.goal_body_fat_pct == null ? null : Number(profile.goal_body_fat_pct),
+      targetRate: profile.target_rate_kg_week == null ? null : Number(profile.target_rate_kg_week),
+    }),
   ]);
   // For the Coach's pep talk: yesterday's food, drink-free days, and where the goals stand.
   const pepP = Promise.all([
@@ -61,7 +63,7 @@ export default async function OverviewPage() {
     supabase.from("sessions").select("session_date").eq("status", "done").gte("session_date", addDays(today, -400)).lt("session_date", today).order("session_date", { ascending: false }).limit(1),
     supabase.from("food_logs").select("kcal, protein_g").eq("day", today),
   ]);
-  const [{ data: stepToday }, energy] = await stepsP;
+  const [{ data: stepToday }, track] = await stepsP;
   const [{ data: recentFood }, { data: lastDrink }, { data: firstFood }, { data: lastScan }, { data: lastWeigh }] = await pepP;
   const [{ data: mindToday }, { count: stackCount }, { count: tickCount }, { data: eveRows }, { data: skipRow }] = await mindP;
   const score = await scoreP;
@@ -127,7 +129,7 @@ export default async function OverviewPage() {
     targets: { kcal: profile.target_kcal ?? null, protein: profile.protein_g ?? null },
     dryDays: dryFrom && loggedDays >= 4 ? daysBetween(dryFrom, today) : null,
     bodyFat: { now: scan?.body_fat_pct == null ? null : Number(scan.body_fat_pct), goal: profile.goal_body_fat_pct == null ? null : Number(profile.goal_body_fat_pct) },
-    weight: { now: nowKg, goal: profile.goal_weight_kg == null ? null : Number(profile.goal_weight_kg) },
+    weight: { now: nowKg, goal: track?.goalKg ?? (profile.goal_weight_kg == null ? null : Number(profile.goal_weight_kg)) },
     holiday: brk ? { target: brk.workouts_per_week, done: week.breakDone, lastDay: brk.end_date === today } : null,
     skippedToday: skip ? { reason: skip.reason, day: skip.day_name } : null,
   });
@@ -156,23 +158,19 @@ export default async function OverviewPage() {
   const cardSub = day && !week.inProgress && !doneToday ? `${day.exercises.length} lifts` : null;
 
   // Bars: green only once the target is hit, otherwise the bar's own colour.
-  const burn = energy.tdee ? Math.round(energy.tdee) : null;
   const steps = stepToday?.steps == null ? null : Number(stepToday.steps);
   const pct = (v: number, max: number) => Math.max(0, Math.min(100, Math.round((v / max) * 100)));
   const bars: { href: string; label: string; value: string; pct: number; color: string }[] = [];
   if (tProt) bars.push({ href: "/food", label: "Protein", value: `${Math.round(foodProtein)} / ${tProt} g`, pct: pct(foodProtein, tProt), color: proteinHit(foodProtein, tProt) ? "var(--jade)" : "var(--rust)" });
-  const kTarget = profile.target_kcal ?? burn;
+  const kTarget = profile.target_kcal;
   if (kTarget) {
     const left = Math.round(kTarget - foodKcal);
     bars.push({ href: "/food", label: "Calories", value: left >= 0 ? `${left.toLocaleString("en-US")} left` : `${Math.abs(left).toLocaleString("en-US")} over`, pct: pct(foodKcal, kTarget), color: left >= 0 ? "var(--navy-fill)" : "var(--crimson)" });
   }
-  const sleepH = lastNight ? Number(lastNight.hours) : null;
-  const sleepMin = Math.round((sleepH ?? 0) * 60);
-  bars.push({ href: "/progress/habits?tab=sleep", label: "Sleep", value: sleepH == null ? "Not logged" : `${Math.floor(sleepMin / 60)}h ${String(sleepMin % 60).padStart(2, "0")}m / 7h`, pct: pct(sleepH ?? 0, 7), color: (sleepH ?? 0) >= SLEEP_GOAL_H ? "var(--jade)" : "#5a6f93" });
-  bars.push({ href: "/steps", label: "Steps", value: `${(steps ?? 0).toLocaleString("en-US")} / 10k`, pct: pct(steps ?? 0, 10000), color: (steps ?? 0) >= STEP_GOAL ? "var(--jade)" : "#5a6f93" });
+  bars.push({ href: "/steps", label: "Steps", value: `${(steps ?? 0).toLocaleString("en-US")} / ${STEP_GOAL.toLocaleString("en-US")}`, pct: pct(steps ?? 0, STEP_GOAL), color: (steps ?? 0) >= STEP_GOAL ? "var(--jade)" : "var(--kingfisher)" });
 
   const allCheck = checkLeft.filter((c) => c !== "weigh-in").length === 0;
-  const sessionLabel = week.inProgress ? "In progress" : doneToday ? "Done today ✓" : skippedNow ? dayOffStatus(skip!.reason) : day ? `${brk ? `Workout ${week.breakDone + 1} of ${Math.max(brk.workouts_per_week, week.breakDone + 1)}` : `Workout ${weekCount + 1} this week`}${cardSub ? ` · ${cardSub}` : ""}` : "Rest day";
+  const sessionLabel = week.inProgress ? "In progress" : doneToday ? (brk ? `${week.breakDone} of ${Math.max(brk.workouts_per_week, week.breakDone)} done this week` : "Done today") : skippedNow ? dayOffStatus(skip!.reason) : day ? `${brk ? `Workout ${week.breakDone + 1} of ${Math.max(brk.workouts_per_week, week.breakDone + 1)}` : `Workout ${weekCount + 1} this week`}${cardSub ? ` · ${cardSub}` : ""}` : "Rest day";
   const restDay = skippedNow || (!week.inProgress && !doneToday && !day);
   const checkinBtn = evening
     ? { done: eveDone, due: !eveDone, status: eveDone ? "Done" : "Evening", href: "/mind#evening" }
@@ -194,18 +192,6 @@ export default async function OverviewPage() {
       <PageHeader gear aboveGap={14} above={fmtDate(today)} title={firstName ? `Hello, ${firstName}` : "Hello"} />
 
       <StoicCard line={stoicFor(today)} />
-
-      {score.now.hasData ? (
-        <Link prefetch={false} href="/score" className="card" aria-label={`Weekly score ${score.now.total} out of 100. ${changeLine(score.change)}`}
-          style={{ padding: "14px 16px", display: "flex", alignItems: "center", gap: 16, color: "var(--navy)" }}>
-          <span className="disp" style={{ fontSize: 44, lineHeight: 1, color: score.now.total >= ON_TRACK ? "var(--jade)" : "var(--crimson)" }}>{score.now.total}</span>
-          <span style={{ flex: 1, minWidth: 0 }}>
-            <span style={{ display: "block", fontSize: 17, fontWeight: 600 }}>Last 7 days</span>
-            <span style={{ display: "block", fontSize: 15, color: score.change == null ? "var(--muted)" : score.change >= 0 ? "var(--jade)" : "var(--crimson)" }}>{changeLine(score.change)}</span>
-          </span>
-          <IconChevron />
-        </Link>
-      ) : null}
 
       {restDay ? (
         // Rest day or a skipped day: one slim line with the Coach, no big navy card.
@@ -238,29 +224,42 @@ export default async function OverviewPage() {
         </section>
       )}
 
-      {habits.length ? <HabitsSection habits={habits} today={today} compact /> : null}
+      {track || score.now.hasData ? (
+        <Link prefetch={false} href="/progress" className="card" style={{ padding: 16, display: "flex", alignItems: "center", gap: 14, color: "var(--navy)", textDecoration: "none" }}>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span className="disp" style={{ display: "block", fontSize: 22, lineHeight: 1.2, color: track?.verdict.good == null ? undefined : track.verdict.good ? "var(--pill-good-fg)" : "var(--crimson)" }}>
+              {!track ? "Your week" : track.verdict.good == null ? track.verdict.title : track.verdict.good ? "You're on track" : "Not on track yet"}
+            </span>
+            <span style={{ display: "block", fontSize: 16, lineHeight: 1.4, color: "var(--muted)", marginTop: 4 }}>{track ? track.verdict.short : changeLine(score.change)}</span>
+          </span>
+          {score.now.hasData ? (
+            <span style={{ textAlign: "right", flexShrink: 0 }}>
+              <span className="disp" style={{ display: "block", fontSize: 28, lineHeight: 1 }}>{score.now.total}</span>
+              <span style={{ display: "block", fontSize: 15, color: "var(--muted)", marginTop: 4 }}>week score</span>
+            </span>
+          ) : null}
+          <IconChevron />
+        </Link>
+      ) : null}
 
       <InstallCard />
 
-      {brk ? (
-        <section className="card cream" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 4 }}>
-          <p className="lab" style={{ color: "var(--rust)", fontWeight: 700 }}>Holiday mode · {breakLabel(brk)}</p>
-          <p className="cap">{brk.end_date === today ? "Last day" : `Back ${fmtDate(addDays(brk.end_date, 1))}`}</p>
-        </section>
-      ) : null}
-
       {checkinBtn.due ? <TodayLog checkin={checkinBtn} /> : null}
 
-      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      <section aria-label="Today so far" style={{ display: "grid", gap: 8 }}>
         {bars.map((b) => (
-          <Link key={b.label} prefetch={false} href={b.href as never} className="tbar" aria-label={`${b.label}: ${b.value}`}>
-            <i style={{ width: `${b.pct}%`, background: b.color }} />
-            {/* Navy text underneath, the same text in white on top clipped to the fill: crisp wherever the fill ends. */}
-            <span><span>{b.label}</span><span>{b.value}</span></span>
-            <span aria-hidden style={{ color: "#fff", clipPath: `inset(0 ${100 - b.pct}% 0 0)` }}><span>{b.label}</span><span>{b.value}</span></span>
+          <Link key={b.label} prefetch={false} href={b.href as never} aria-label={`${b.label}: ${b.value}`}
+            style={{ display: "grid", gap: 8, alignContent: "center", minHeight: 52, color: "var(--navy)", textDecoration: "none" }}>
+            <span style={{ display: "flex", justifyContent: "space-between", gap: 12, fontSize: 17, fontWeight: 700 }}><span>{b.label}</span><span>{b.value}</span></span>
+            <span aria-hidden style={{ display: "block", height: 14, borderRadius: 7, background: "var(--track)", overflow: "hidden" }}>
+              <span style={{ display: "block", width: `${b.pct}%`, height: "100%", background: b.color }} />
+            </span>
           </Link>
         ))}
-      </div>
+      </section>
+
+      {habits.length ? <HabitsSection habits={habits} today={today} compact /> : null}
+
       <AskBox />
     </main>
   );

@@ -40,7 +40,7 @@ export function WeekPlan({ done, todo, count, cap, holiday, selectedId, nextId, 
     <section className="card" style={{ padding: 16, display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 }} aria-label="Your week">
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
         <h2 className="sec">This week</h2>
-        <span className={`tag ${goal.done >= goal.target ? "jade" : "ember"}`}>{goal.done} of {goal.target} {holiday ? "holiday" : "done"}</span>
+        <span className={`tag ${goal.done >= goal.target || (!holiday && goal.done > 0) ? "jade" : "ember"}`}>{holiday ? `${goal.done} of ${goal.target} holiday` : `${goal.done} done`}</span>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gap: 5 }}>
         {done.map((d) => (

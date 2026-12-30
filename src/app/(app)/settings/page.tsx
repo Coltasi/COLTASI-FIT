@@ -63,12 +63,8 @@ export default async function SettingsPage() {
             <div><p style={{ fontSize: 16, fontWeight: 600 }}>Weigh-ins</p><p className="cap">{WEIGH_LABEL} at {profile.weigh_in_time?.slice(0, 5) ?? "08:45"}</p></div>
             <PrefToggle field="notify_weigh_in" on={profile.notify_weigh_in} label="Weigh-in reminders" />
           </div>
-          <div className="row" style={{ minHeight: 56, justifyContent: "space-between" }}>
-            <div><p style={{ fontSize: 16, fontWeight: 600 }}>Workout day</p><p className="cap">Split days at {profile.workout_time?.slice(0, 5) ?? "08:00"}</p></div>
-            <PrefToggle field="notify_workout" on={profile.notify_workout} label="Workout day reminder" />
-          </div>
         </div>
-        <p className="cap" style={{ marginTop: 8, lineHeight: 1.45 }}>Check-in and weigh-in reminders skip themselves if you have already logged. Workout-day reminders are coming soon.</p>
+        <p className="cap" style={{ marginTop: 8, lineHeight: 1.45 }}>Check-in and weigh-in reminders skip themselves if you have already logged.</p>
       </div>
 
       <div>

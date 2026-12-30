@@ -1,117 +1,66 @@
 import Link from "next/link";
-import { PageHeader } from "@/components/ui";
+import { CoachMark, PageHeader } from "@/components/ui";
 import { IconChevron } from "@/components/icons";
-import { getContext, getProgram } from "@/lib/data";
+import { getContext } from "@/lib/data";
 import { getActiveBreak } from "@/lib/breaks";
-import { addDays, writeDates } from "@/lib/dates";
-import { dayTotals } from "@/lib/energy";
-import { headline } from "@/lib/points";
-import { trendPoints, trendRate } from "@/lib/coach";
-import { FULL_DAY_KCAL, proteinHit } from "@/lib/rules";
-import { liftChange } from "@/components/coach-plan";
-import type { LiftSignal } from "@/lib/coach-signals";
+import { getOnTrack, oneFix, type OnTrack } from "@/lib/on-track";
+import { getScore } from "@/lib/score-data";
+import { fmtDate } from "@/lib/dates";
+import { unit, w, type Units } from "@/lib/units";
 import { AskBox } from "../coach/ask-box";
-import { analyzePlate, type PlateRow } from "@/lib/plate";
-import { CoachReadVisual, type DayVal, type LiftTile } from "./coach-read-visual";
+import { HabitTable } from "./habit-table";
 
-const GOOD = "var(--jade)", BAD = "var(--crimson)";
-
-/** Progress is where the Coach lives: the week as one line and five small pictures, then plain rows for each area. */
+/** Progress answers one question first: am I on track? Then the one thing to fix, the goals, and the week behind it. */
 export default async function ProgressPage() {
   const { supabase, today, units, profile } = await getContext();
-  // A rolling last 7 days (today included), so the card is never empty on a Sunday.
-  const wk = addDays(today, -6);
-  const days = Array.from({ length: 7 }, (_, i) => addDays(wk, i));
-  const [{ count: weekDone }, program, { data: food }, { data: moods }, { data: sleeps }, { data: reads }, { data: stepRows }, { data: bodyScans }, { data: plateRows }, weighs, brk] = await Promise.all([
-    supabase.from("sessions").select("id", { count: "exact", head: true }).eq("status", "done").gte("session_date", wk),
-    getProgram(supabase),
-    supabase.from("food_logs").select("day, kcal, protein_g").gte("day", wk).lt("day", today),
-    supabase.from("mind_checkins").select("day, mood, sick").gte("day", wk),
-    supabase.from("sleep_logs").select("night_of, hours").gte("night_of", addDays(wk, -1)),
-    supabase.from("coach_reads").select("kind, headline, signals, created_at").order("created_at", { ascending: false }).limit(10),
-    supabase.from("step_logs").select("day, steps").gte("day", wk).lt("day", today),
-    // Body: the two latest scans with body fat or muscle, to show direction rather than distance from the goal.
-    supabase.from("scans").select("scanned_on, body_fat_pct, muscle_mass_kg").or("body_fat_pct.not.is.null,muscle_mass_kg.not.is.null").order("scanned_on", { ascending: false }).limit(2),
-    // Nutrition card (Food tab): the same 14 days, for the Coach's one food line on the Food row.
-    supabase.from("food_logs").select("id, day, name, kcal, protein_g, carbs_g, fat_g, source").gte("day", addDays(today, -13)).lte("day", today),
-    // Weigh-ins and scan weights together: the same points and trend as the Body page.
-    trendPoints(supabase, today),
+  const [track, score, brk] = await Promise.all([
+    getOnTrack(supabase, today, {
+      phase: profile.phase, goalPct: profile.goal_body_fat_pct == null ? null : Number(profile.goal_body_fat_pct),
+      targetRate: profile.target_rate_kg_week == null ? null : Number(profile.target_rate_kg_week),
+    }),
+    getScore(supabase, today, { kcal: profile.target_kcal ?? null, protein: profile.protein_g ?? null }),
     getActiveBreak(supabase, today),
   ]);
-
-
-  // The Coach: latest read for the punch line, latest workout read for the lifts and the next move.
-  type ReadRow = { kind: string; headline: string; signals: { punch?: string | null; lifts?: LiftSignal[] } | null; created_at: string };
-  const rs = (reads ?? []) as ReadRow[];
-  const latest = rs[0];
-  const lastSession = rs.find((r) => r.kind === "session" && Array.isArray(r.signals?.lifts));
-  const liftSigs = (lastSession?.signals?.lifts ?? []) as LiftSignal[];
-  const punch = latest?.signals?.punch ?? (latest ? (headline(latest.headline).head ?? latest.headline).split(/(?<=[.!?])\s/)[0] : "Log a workout and the Coach will check in.");
-  // "Up" means heavier than the time before, the same thing the Coach's headline counts. The next-session calls go in words underneath.
-  const heavier = (l: LiftSignal) => (l.change?.kg ?? 0) > 0 && l.change?.from != null && l.top != null;
-  const tiles: LiftTile[] = liftSigs.map((l) => (heavier(l) ? "up" : l.call === "back_off" ? "down" : "hold"));
-  const ready = liftSigs.filter((l) => l.call === "up" && !heavier(l)).length;
-  const reset = liftSigs.filter((l) => l.call === "back_off").length;
-  const liftNote = [reset ? `${reset} to reset next time` : null, ready ? `${ready} ready to go heavier` : null].filter(Boolean).join(" · ") || null;
-  const nextLift = liftSigs.map((l) => ({ l, c: liftChange(l, units) })).find((x) => x.c);
-
-  // The last 7 days. Sleep is filed under the night before (night_of = day - 1).
-  const sleepBy = new Map(((sleeps ?? []) as { night_of: string; hours: number | string | null }[]).map((r) => [addDays(r.night_of, 1), r.hours == null ? null : Number(r.hours)]));
-  const moodBy = new Map(((moods ?? []) as { day: string; mood: number | null }[]).map((r) => [r.day, r.mood]));
-  // Steps leave today out: the count is still growing.
-  const stepsBy = new Map(((stepRows ?? []) as { day: string; steps: number | string }[]).map((r) => [r.day, Number(r.steps)]));
-  const stepSeries: DayVal[] = days.map((d) => ({ d, v: d >= today ? null : stepsBy.get(d) ?? null, future: d >= today }));
-  const series = (m: Map<string, number | null>): DayVal[] => days.map((d) => ({ d, v: d > today ? null : m.get(d) ?? null, future: d > today }));
-
-  // Rows.
-  const splitDays = program.filter((d) => d.program === "split").length || 4;
-  // Days marked sick in the morning check-in don't count against the week.
-  const sickDays = ((moods ?? []) as { day: string; sick: boolean | null }[]).filter((r) => r.sick && r.day <= today).length;
-  // Over any 7 days, one short of the full split still counts as on track (weekends off, life happens).
-  // On a break your own weekly target is the bar.
-  const expected = Math.max(0, Math.min(splitDays - 1, brk?.workouts_per_week ?? Infinity) - sickDays);
-  const done = weekDone ?? 0;
-  const tK = profile.target_kcal ?? null;
-  const full = dayTotals((food ?? []) as { day: string; kcal: number; protein_g: number }[]).filter((d) => d.kcal >= FULL_DAY_KCAL);
-  const fullBy = new Map(full.map((d) => [d.day, d]));
-  const tP = profile.protein_g ?? null;
-  // One dot per finished day this week: protein hit (green) or missed (red); empty when not a full logged day.
-  const proteinDots = days.filter((d) => d < today).map((d) => { const f = fullBy.get(d); return f && tP ? proteinHit(f.protein, tP) : null; });
-  const avgKcal = full.length ? full.reduce((t, d) => t + d.kcal, 0) / full.length : null;
-  const [s0, s1] = (bodyScans ?? []) as { scanned_on: string; body_fat_pct: number | string | null; muscle_mass_kg: number | string | null }[];
-  const num = (v: number | string | null | undefined) => (v == null ? null : Number(v));
-  const fat0 = num(s0?.body_fat_pct), fat1 = num(s1?.body_fat_pct), m0 = num(s0?.muscle_mass_kg), m1 = num(s1?.muscle_mass_kg);
-  // Body row leads with the latest weight, then the six-week trend.
-  const w0 = weighs.reduce<(typeof weighs)[number] | null>((a, p) => (!a || p.measured_on >= a.measured_on ? p : a), null);
-  const rate = trendRate(weighs, today);
-  const body = s0 || w0 ? {
-    weightKg: w0?.weight_kg ?? null,
-    weightRateKg: rate == null ? null : Math.round(rate * 10) / 10,
-    fat: fat0,
-    fatDown: fat0 != null && fat1 != null ? fat0 <= fat1 : null,
-    // Tanita muscle wobbles a few hundred grams scan to scan: under 0.3 kg counts as holding.
-    muscle: s0 && m0 != null && m1 != null ? (m0 - m1 >= 0.3 ? "up" as const : m1 - m0 >= 0.3 ? "down" as const : "holding" as const) : null,
-  } : null;
+  const fix = score.now.hasData ? oneFix(score.rows, track?.verdict ?? null, !!brk) : null;
 
   return (
-    <main className="screen" style={{ gap: 22 }}>
+    <main className="screen" style={{ gap: 26 }}>
       <PageHeader gear title="Progress" />
 
-      <CoachReadVisual
-        punch={writeDates(punch)}
-        body={body}
-        units={units}
-        lifts={tiles}
-        liftNote={liftNote}
-        workouts={{ done, good: done >= expected }}
-        sleep={series(sleepBy)} steps={stepSeries} mood={series(moodBy)}
-        food={{ protein: proteinDots, avgKcal, targetKcal: tK, note: analyzePlate((plateRows ?? []) as PlateRow[], { today, targetKcal: tK, targetProtein: tP }).short }}
-        next={nextLift ? { text: `${nextLift.l.name} ${nextLift.c!.short}` } : null}
-      />
+      {track ? <Hero t={track} /> : (
+        <section className="feature">
+          <h2 className="cap" style={{ fontWeight: 600 }}>Am I on track?</h2>
+          <p style={{ fontSize: 18, fontWeight: 600, lineHeight: 1.4 }}>Set a body fat goal and add a Tanita scan, and the answer shows here.</p>
+          <Link prefetch={false} href="/settings/profile" className="btn">Set your goal</Link>
+        </section>
+      )}
+
+      {fix ? (
+        <Link prefetch={false} href="/coach" className="card cream" aria-label={`Coach: ${fix.title}. ${fix.line}`}
+          style={{ display: "flex", alignItems: "center", gap: 14, padding: 16, color: "var(--navy)", textDecoration: "none" }}>
+          <CoachMark size={34} />
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span className="disp" style={{ display: "block", fontSize: 18, lineHeight: 1.3 }}>{fix.title}</span>
+            <span style={{ display: "block", fontSize: 16, lineHeight: 1.45, marginTop: 4 }}>{fix.line}</span>
+          </span>
+          <IconChevron />
+        </Link>
+      ) : null}
+
+      {track ? <Goals t={track} units={units} /> : null}
+
+      <HabitTable title="Last 7 days" first="Habit" rows={score.rows} right={score.now.hasData ? (
+        <Link prefetch={false} href="/score" className="btn2" style={{ height: 48, color: "var(--navy)" }} aria-label={`Week score ${score.now.total} out of 100`}>
+          Score <b className="num" style={{ fontSize: 20, fontWeight: 800 }}>{score.now.total}</b><IconChevron size={18} />
+        </Link>
+      ) : null} />
 
       <div className="prows">
-        <Row href="/progress/coverage" title="Muscle coverage" sub="Which muscles you hit this week, and which you missed" />
-        <Row href="/coach" title="Coach reads" sub="Every read, with the why behind each change" />
+        <Row href="/progress/body" title="Body and Tanita scans" />
+        <Row href="/progress/lifting" title="Strength" />
+        <Row href="/progress/coverage" title="Muscle coverage" />
+        <Row href="/mind" title="Mind" />
+        <Row href="/coach" title="Coach reads" />
       </div>
 
       <AskBox />
@@ -119,14 +68,83 @@ export default async function ProgressPage() {
   );
 }
 
-function Row({ href, title, sub, value, ok }: { href: string; title: string; sub: string; value?: string; ok?: boolean | null }) {
+function Row({ href, title }: { href: string; title: string }) {
   return (
     <Link prefetch={false} href={href as never} className="prow">
-      <span aria-hidden style={{ width: 11, height: 11, borderRadius: "50%", flexShrink: 0, background: ok == null ? "var(--line-strong)" : ok ? GOOD : BAD }} />
-      <span style={{ minWidth: 0 }}><span className="t">{title}</span><span className="s">{sub}</span></span>
-      {value ? <span className="v">{value}</span> : <span className="v" />}
+      <span className="t" style={{ flex: 1 }}>{title}</span>
       <IconChevron className="chev" />
     </Link>
   );
 }
 
+const pctText = (v: number) => `${Math.round(v * 10) / 10}%`;
+
+/** The answer in one word, why in one line, and body fat heading for the goal. */
+function Hero({ t }: { t: OnTrack }) {
+  const { verdict: v, points: p, goalPct } = t;
+  const first = p[0], last = p[p.length - 1];
+  const W = 310, top = 26, bottom = 134;
+  const hi = Math.max(...p.map((x) => x.fatPct)), lo = Math.min(goalPct, ...p.map((x) => x.fatPct));
+  const t0 = Date.parse(first.day), span = Date.parse(last.day) - t0 || 1;
+  const x = (d: string) => 8 + ((Date.parse(d) - t0) / span) * 250;
+  const y = (val: number) => top + ((hi - val) / (hi - lo || 1)) * (bottom - top);
+  const color = v.good == null ? "#fff" : v.good ? "#6fdcb4" : "#ffb3a6";
+  // The latest number sits under its dot, or above it when the line is already close to the goal.
+  const nowY = y(last.fatPct) + 34 > y(goalPct) - 6 ? y(last.fatPct) - 16 : y(last.fatPct) + 34;
+  return (
+    <section className="feature" aria-label="Am I on track?" style={{ gap: 8 }}>
+      <h2 style={{ fontSize: 16, fontWeight: 600, color: "var(--on-navy-muted)" }}>Am I on track?</h2>
+      <p className="disp" style={{ fontSize: 40, lineHeight: 1.1, color }}>{v.title}</p>
+      <p style={{ fontSize: 18, lineHeight: 1.4, fontWeight: 600 }}>{v.line}</p>
+      {p.length >= 2 ? (
+        <>
+          <svg role="img" viewBox={`0 0 ${W} 164`} style={{ width: "100%", height: "auto", marginTop: 12, display: "block" }}
+            aria-label={`Body fat went from ${pctText(first.fatPct)} on ${fmtDate(first.day)} to ${pctText(last.fatPct)} on ${fmtDate(last.day)}. The goal is ${pctText(goalPct)}.`}>
+            <line x1="0" x2={W} y1={y(goalPct)} y2={y(goalPct)} stroke="#f2b89c" strokeWidth="2" strokeDasharray="6 6" />
+            <text x={W} y={y(goalPct) + 22} textAnchor="end" fontSize="16" fontWeight="700" fill="#f2b89c">Goal {pctText(goalPct)}</text>
+            <polyline fill="none" stroke="#5cc0d8" strokeWidth="3.5" strokeLinejoin="round" strokeLinecap="round" points={p.map((s) => `${x(s.day)},${y(s.fatPct)}`).join(" ")} />
+            <circle cx={x(first.day)} cy={y(first.fatPct)} r="5" fill="#5cc0d8" />
+            <text x={x(first.day)} y={y(first.fatPct) - 12} fontSize="16" fontWeight="600" fill="#c3cfe0">{pctText(first.fatPct)}</text>
+            <circle cx={x(last.day)} cy={y(last.fatPct)} r="8" fill="#fff" stroke="#5cc0d8" strokeWidth="4" />
+            <text className="num" x={W} y={nowY} textAnchor="end" fontSize="22" fill="#fff">{pctText(last.fatPct)}</text>
+          </svg>
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 12, fontSize: 15, color: "var(--on-navy-muted)" }}>
+            <span>{fmtDate(first.day)}</span><span style={{ textAlign: "right" }}>{fmtDate(last.day)}</span>
+          </div>
+        </>
+      ) : null}
+    </section>
+  );
+}
+
+function Goals({ t, units }: { t: OnTrack; units: Units }) {
+  const u = unit(units);
+  const rows = [
+    { l: "Body fat", now: pctText(t.now.fatPct), goal: pctText(t.goalPct) },
+    ...(t.now.muscleKg != null ? [{ l: "Muscle", now: `${w(t.now.muscleKg, units)} ${u}`, goal: "Keep it" }] : []),
+    { l: "Weight", now: `${w(t.now.kg, units)} ${u}`, goal: `About ${w(t.goalKg, units)} ${u}` },
+  ];
+  const cell = { padding: "15px 0", borderTop: "1px solid var(--line-strong)" } as const;
+  const head = { padding: "6px 0", fontSize: 15, fontWeight: 600, color: "var(--muted)" } as const;
+  return (
+    <section>
+      <h2 className="sec">Your goals</h2>
+      <table style={{ width: "100%", borderCollapse: "collapse", tableLayout: "fixed", fontSize: 17, marginTop: 6 }}>
+        <thead><tr>
+          <th scope="col" style={{ ...head, width: "28%", textAlign: "left" }}>Measure</th>
+          <th scope="col" style={{ ...head, width: "28%", textAlign: "right" }}>Now</th>
+          <th scope="col" style={{ ...head, textAlign: "right" }}>Goal</th>
+        </tr></thead>
+        <tbody>
+          {rows.map((r, i) => (
+            <tr key={r.l}>
+              <th scope="row" style={{ ...cell, textAlign: "left", fontWeight: 600, ...(i ? {} : { borderTop: 0 }) }}>{r.l}</th>
+              <td className="num" style={{ ...cell, textAlign: "right", fontWeight: 800, ...(i ? {} : { borderTop: 0 }) }}>{r.now}</td>
+              <td style={{ ...cell, textAlign: "right", ...(i ? {} : { borderTop: 0 }) }}>{r.goal}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}

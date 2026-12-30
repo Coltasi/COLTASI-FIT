@@ -49,14 +49,15 @@ export default async function MindPage({ searchParams }: { searchParams: Promise
             })}
           </div>
           {!support && lowDay(todays) ? <p style={{ fontSize: 16 }}>Rough one. Go easy on yourself today: a lighter session still counts.</p> : null}
-          <Link prefetch={false} href="/mind/checkin" className="btn2" style={{ width: "100%" }}>Edit today&apos;s check-in</Link>
+          <Link prefetch={false} href="/checkin" className="btn2" style={{ width: "100%" }}>Edit today&apos;s check-in</Link>
+          <Link prefetch={false} href="/mind/checkin" className="btn2" style={{ width: "100%" }}>Side effects and private notes</Link>
         </section>
       ) : (
         <section className="feature" aria-label="Today's check-in">
           <p className="eyebrow">Today&apos;s check-in</p>
           <p className="feature-title">How are you doing today?</p>
           <p className="cap">Takes about a minute. Your sleep hours come from Garmin.</p>
-          <Link prefetch={false} href="/mind/checkin" className="btn">Start check-in</Link>
+          <Link prefetch={false} href="/checkin" className="btn">Start check-in</Link>
         </section>
       )}
 
