@@ -52,8 +52,8 @@ export default async function SettingsPage() {
         <div className="card clip">
           <PushSettings />
           <div className="row" style={{ minHeight: 56, justifyContent: "space-between" }}>
-            <div><p style={{ fontSize: 16, fontWeight: 600 }}>Daily sleep log</p><p className="cap">Every morning at {profile.sleep_time?.slice(0, 5) ?? "08:45"}</p></div>
-            <PrefToggle field="notify_sleep" on={profile.notify_sleep ?? true} label="Daily sleep log reminder" />
+            <div><p style={{ fontSize: 16, fontWeight: 600 }}>Morning check-in</p><p className="cap">Every morning at {profile.sleep_time?.slice(0, 5) ?? "08:45"}</p></div>
+            <PrefToggle field="notify_sleep" on={profile.notify_sleep ?? true} label="Morning check-in reminder" />
           </div>
           <div className="row" style={{ minHeight: 56, justifyContent: "space-between" }}>
             <div><p style={{ fontSize: 16, fontWeight: 600 }}>Evening check-in</p><p className="cap">Every evening at {profile.evening_time?.slice(0, 5) ?? "21:00"}</p></div>
@@ -68,7 +68,7 @@ export default async function SettingsPage() {
             <PrefToggle field="notify_workout" on={profile.notify_workout} label="Workout day reminder" />
           </div>
         </div>
-        <p className="cap" style={{ marginTop: 8, lineHeight: 1.45 }}>Sleep and weigh-in reminders skip themselves if you have already logged. Workout-day reminders are coming soon.</p>
+        <p className="cap" style={{ marginTop: 8, lineHeight: 1.45 }}>Check-in and weigh-in reminders skip themselves if you have already logged. Workout-day reminders are coming soon.</p>
       </div>
 
       <div>

@@ -55,7 +55,7 @@ export default async function MindPage({ searchParams }: { searchParams: Promise
         <section className="feature" aria-label="Today's check-in">
           <p className="eyebrow">Today&apos;s check-in</p>
           <p className="feature-title">How are you doing today?</p>
-          <p className="cap">Takes about a minute. Sleep comes from your sleep log, so no need to repeat it.</p>
+          <p className="cap">Takes about a minute. Your sleep hours come from Garmin.</p>
           <Link prefetch={false} href="/mind/checkin" className="btn">Start check-in</Link>
         </section>
       )}

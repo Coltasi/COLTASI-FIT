@@ -4,10 +4,9 @@
  * Muscle loss risk comes from the week, never a single day.
  */
 
-export type DayFull = { day: string; kcal: number; protein: number };
+import { proteinHit, kcalOnTarget } from "./rules";
 
-/** Protein counts as hit within 5% of the target (171 g of 180). */
-export const proteinHitAt = (target: number) => target * 0.95;
+export type DayFull = { day: string; kcal: number; protein: number };
 
 const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
 
@@ -20,15 +19,15 @@ export function todayLine(o: {
   const left = Math.round(tK - kcal);
   const late = hour >= 20;
 
-  if (tP && protein < tP) {
+  if (tP && !proteinHit(protein, tP)) {
     const p = Math.round(tP - protein);
     if (late) return `${p} g protein short. Close it with a shake or Greek yogurt before bed.`;
     return `${p} g protein to go. Build your next meal around it.`;
   }
   // No stock "protein's locked in" opener: the macro bar already shows protein hit.
   const lead = "";
-  if (Math.abs(left) <= 150) return `${lead} Calories on target. Clean day.`.trim();
-  if (left < -150) return `${lead} ${fmt(-left)} over. One day doesn't decide anything, the week does.`.trim();
+  if (kcalOnTarget(kcal, tK)) return `${lead} Calories on target. Clean day.`.trim();
+  if (left < 0) return `${lead} ${fmt(-left)} over. One day doesn't decide anything, the week does.`.trim();
   if (late) {
     if (trained) return `${lead} You lifted today, so have a ~${left > 900 ? 400 : 300} kcal carb snack before bed. The rest you can let go.`.trim();
     return `${lead} Rest day, so ${fmt(left)} short is fine. Call it a day.`.trim();
@@ -75,13 +74,13 @@ export function muscleCheck(o: {
   const { fullDays, rateKgWeek, currentKg, lifts, burn, targetKcal: tK, targetProtein: tP } = o;
   if (fullDays.length < 3) return null;
   const avg = fullDays.reduce((s, d) => s + d.kcal, 0) / fullDays.length;
-  const proteinHit = tP ? fullDays.filter((d) => d.protein >= proteinHitAt(tP)).length : 0;
+  const hits = tP ? fullDays.filter((d) => proteinHit(d.protein, tP)).length : 0;
   const pctWeek = rateKgWeek != null && currentKg ? (rateKgWeek / currentKg) * 100 : null;
 
   const fast = pctWeek != null && pctWeek <= -1;
   const slipping = lifts === "slipping";
   const bigGap = burn != null && burn - avg > 1000;
-  const lowProtein = !!tP && proteinHit < Math.ceil(fullDays.length / 2);
+  const lowProtein = !!tP && hits < Math.ceil(fullDays.length / 2);
   const eatAt = tK ? fmt(tK) : null;
 
   let advice: string | null = null;
@@ -89,7 +88,7 @@ export function muscleCheck(o: {
   else if (slipping) advice = `Lifts are slipping. Eat at your ${eatAt ?? ""} target for the next 3 days, carbs around training.`.replace("  ", " ");
   else if (fast) advice = `Dropping more than 1% a week. Add about 300 kcal a day until it slows.`;
   else if (bigGap) advice = `Averaging ${fmt(burn! - avg)} under your burn. Eat closer to ${eatAt ?? "your target"}.`;
-  else if (lowProtein) advice = `Protein hit on only ${proteinHit} of ${fullDays.length} days. Get ${tP} g every day.`;
+  else if (lowProtein) advice = `Protein hit on only ${hits} of ${fullDays.length} days. Get ${tP} g every day.`;
 
   const ok = advice == null;
   return {
@@ -99,7 +98,7 @@ export function muscleCheck(o: {
     avgKcal: Math.round(avg),
     rateKgWeek,
     lifts,
-    proteinHit,
+    proteinHit: hits,
     proteinDays: fullDays.length,
   };
 }

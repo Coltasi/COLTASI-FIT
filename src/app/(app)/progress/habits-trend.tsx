@@ -1,6 +1,7 @@
 import type { Supa } from "@/lib/data";
 import { addDays } from "@/lib/dates";
 import { dayTotals } from "@/lib/energy";
+import { FULL_DAY_KCAL } from "@/lib/rules";
 import { fetchAll } from "@/lib/fetch-all";
 import { HabitsChart, type HabitDay, type HabitKey, type SleepStages } from "./habits-chart";
 
@@ -36,7 +37,7 @@ export async function HabitsTrend({ supabase, today, kcalTarget, proteinTarget, 
     steps: ((steps ?? []) as { day: string; steps: number | string }[]).map((r) => ({ day: r.day, value: Number(r.steps) })),
     // A food day counts once it has a real day's eating logged (1,000 kcal or more), so a forgotten day isn't scored as a win.
     food: dayTotals(food as { day: string; kcal: number; protein_g: number }[])
-      .filter((d) => d.kcal >= 1000)
+      .filter((d) => d.kcal >= FULL_DAY_KCAL)
       .map((d) => ({ day: d.day, value: d.kcal, protein: d.protein, target: kcalTarget })),
   };
   return <HabitsChart data={data} stages={stages} lastDay={last} kcalTarget={kcalTarget} proteinTarget={proteinTarget} initialTab={initialTab} only={only} />;

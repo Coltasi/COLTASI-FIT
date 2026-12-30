@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CoachMark } from "@/components/ui";
 import { IconChevron } from "@/components/icons";
+import { SLEEP_GOAL_H, STEP_GOAL, kcalOnTarget } from "@/lib/rules";
 import { unit, w, type Units } from "@/lib/units";
 
 const GOOD = "#4fc59f", BAD = "#f08a7a", STEP_UP = "var(--lagoon)", STEP_DOWN = "var(--ember)", EMPTY = "rgba(255,255,255,.2)";
@@ -13,8 +14,8 @@ export type RowHref = "/progress/body" | "/progress/lifting" | "/train/history" 
 /** Progress: the Coach's week as one punchy line, then one tappable row per area (picture + number), then the next move. */
 export function CoachReadVisual({ punch, body, units, lifts, liftNote, workouts, sleep, steps, mood, food, next }: {
   punch: string;
-  /** Latest weigh-in and its change over about a week (the headline); muscle change since the last scan in words. */
-  body: { weightKg: number | null; weightChangeKg: number | null; weightDays: number | null; fat: number | null; fatDown: boolean | null; muscle: "up" | "holding" | "down" | null } | null;
+  /** Latest weight and its six-week trend (the headline); muscle change since the last scan in words. */
+  body: { weightKg: number | null; weightRateKg: number | null; fat: number | null; fatDown: boolean | null; muscle: "up" | "holding" | "down" | null } | null;
   units: Units;
   lifts: LiftTile[];
   /** What to do about lifts next time, in words. */
@@ -31,9 +32,8 @@ export function CoachReadVisual({ punch, body, units, lifts, liftNote, workouts,
   const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
   const stepVals = steps.filter((x) => x.v != null).map((x) => x.v as number);
   const aSleep = avg(sleepVals), aMood = avg(moodVals), aSteps = avg(stepVals);
-  const stepTop = Math.max(10000, ...stepVals);
-  // Calories are good inside 85–105% of the target: well under costs muscle, over stalls the cut.
-  const kcalGood = food.avgKcal != null && food.targetKcal ? food.avgKcal >= food.targetKcal * 0.85 && food.avgKcal <= food.targetKcal * 1.05 : null;
+  const stepTop = Math.max(STEP_GOAL, ...stepVals);
+  const kcalGood = food.avgKcal != null && food.targetKcal ? kcalOnTarget(food.avgKcal, food.targetKcal) : null;
 
   return (
     <section className="feature clines" aria-label="Coach this week" style={{ padding: 20, gap: 0, borderRadius: 20 }}>
@@ -52,8 +52,8 @@ export function CoachReadVisual({ punch, body, units, lifts, liftNote, workouts,
           {Array.from({ length: workouts.done }, (_, i) => <span key={i} style={{ width: 16, height: 16, flexShrink: 0, borderRadius: 5, background: GOOD }} />)}
         </span>
       </Line>
-      <Line href="/progress/habits?tab=sleep" label="Sleep" value={aSleep != null ? `${aSleep.toFixed(1)} h` : "–"} tone={aSleep == null ? null : aSleep >= 7}>
-        {aSleep != null ? <Gauge value={aSleep} max={9} target={7} good={aSleep >= 7} /> : <Muted>Log your sleep</Muted>}
+      <Line href="/progress/habits?tab=sleep" label="Sleep" value={aSleep != null ? `${aSleep.toFixed(1)} h` : "–"} tone={aSleep == null ? null : aSleep >= SLEEP_GOAL_H}>
+        {aSleep != null ? <Gauge value={aSleep} max={9} target={SLEEP_GOAL_H} good={aSleep >= SLEEP_GOAL_H} /> : <Muted>No sleep data yet</Muted>}
       </Line>
       <Line href={food.note ? "/food#plate" : "/food?view=week"} label="Food" note={food.note} value={food.avgKcal != null ? `${(Math.round(food.avgKcal / 100) / 10).toFixed(1)}k kcal` : "–"} tone={kcalGood}>
         {food.protein.some((x) => x != null) ? (
@@ -64,11 +64,11 @@ export function CoachReadVisual({ punch, body, units, lifts, liftNote, workouts,
           </span>
         ) : <Muted>Log full days</Muted>}
       </Line>
-      <Line href="/progress/habits?tab=steps" label="Steps" value={aSteps != null ? `${(Math.round(aSteps / 100) / 10).toFixed(1)}k` : "–"} tone={aSteps == null ? null : aSteps >= 10000} colors={[STEP_UP, STEP_DOWN]}>
+      <Line href="/progress/habits?tab=steps" label="Steps" value={aSteps != null ? `${(Math.round(aSteps / 100) / 10).toFixed(1)}k` : "–"} tone={aSteps == null ? null : aSteps >= STEP_GOAL} colors={[STEP_UP, STEP_DOWN]}>
         {stepVals.length ? (
           <span style={{ display: "flex", gap: 4, alignItems: "flex-end", height: 24, paddingRight: 6 }} aria-hidden>
             {steps.map((x) => (
-              <span key={x.d} style={{ width: 10, flexShrink: 0, borderRadius: 3, height: x.v == null ? 4 : `${Math.max(18, (x.v / stepTop) * 100)}%`, background: x.v == null ? EMPTY : x.v >= 10000 ? STEP_UP : STEP_DOWN }} />
+              <span key={x.d} style={{ width: 10, flexShrink: 0, borderRadius: 3, height: x.v == null ? 4 : `${Math.max(18, (x.v / stepTop) * 100)}%`, background: x.v == null ? EMPTY : x.v >= STEP_GOAL ? STEP_UP : STEP_DOWN }} />
             ))}
           </span>
         ) : <Muted>Log your steps</Muted>}
@@ -81,11 +81,11 @@ export function CoachReadVisual({ punch, body, units, lifts, liftNote, workouts,
         </span>
       </Line>
       <Line href="/progress/body" label="Body" value={body?.weightKg != null ? `${w(body.weightKg, units)} ${unit(units)}` : "–"}
-        tone={body?.weightChangeKg == null || body.weightChangeKg === 0 ? null : body.weightChangeKg < 0}
+        tone={!body?.weightRateKg ? null : body.weightRateKg < 0}
         note={[
-          body?.weightChangeKg == null ? null
-            : body.weightChangeKg === 0 ? `No change in ${body.weightDays} days`
-            : `${body.weightChangeKg < 0 ? "Down" : "Up"} ${w(Math.abs(body.weightChangeKg), units)} ${unit(units)} in ${body.weightDays} days`,
+          body?.weightRateKg == null ? null
+            : body.weightRateKg === 0 ? "Weight steady"
+            : `${body.weightRateKg < 0 ? "Losing" : "Gaining"} ${w(Math.abs(body.weightRateKg), units)} ${unit(units)} a week`,
           body?.muscle ? (body.muscle === "up" ? "muscle up" : body.muscle === "down" ? "muscle down" : "muscle holding") : null,
         ].filter(Boolean).join(" · ").replace(/^./, (c) => c.toUpperCase()) || null}>
         {body?.weightKg == null ? <Muted>Log a weigh-in</Muted> : null}

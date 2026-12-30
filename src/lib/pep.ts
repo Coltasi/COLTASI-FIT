@@ -7,6 +7,7 @@
  */
 import { w, unit, type Units } from "./units";
 import { praise } from "./praise";
+import { kcalOnTarget, proteinHit } from "./rules";
 import type { SkipDayReason } from "./skip-day";
 
 export type PepInput = {
@@ -87,7 +88,7 @@ function mainLine(p: PepInput): string {
     return weeks === 1 ? `A full week without alcohol. ${praise(p.today + "dry")}.` : `${weeks} weeks without alcohol. ${praise(p.today + "dry")}. Keep it going.`;
   }
 
-  if (y.logged && tK && tP && y.kcal <= tK * 1.05 && y.protein >= tP * 0.95) return `Calories and protein on target yesterday. ${praise(p.today + "food")}. Do it again today.`;
+  if (y.logged && tK && tP && kcalOnTarget(y.kcal, tK) && proteinHit(y.protein, tP)) return `Calories and protein on target yesterday. ${praise(p.today + "food")}. Do it again today.`;
 
   if (p.roughNight) return "Rough night. Show up anyway and go easy today. That still counts.";
 

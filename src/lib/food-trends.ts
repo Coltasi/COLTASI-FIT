@@ -1,5 +1,5 @@
 import { addDays, weekStartOf } from "@/lib/dates";
-import { proteinHitAt } from "@/lib/food-coach";
+import { kcalOnTarget, proteinHit } from "@/lib/rules";
 import type { Num } from "@/lib/rows";
 
 export type MacroKey = "fat" | "carbs" | "protein";
@@ -60,8 +60,9 @@ export function trendBars(days: MacroDay[], from: string, to: string, step: Step
   });
 }
 
-/** Protein is a floor; calories and fat are ceilings with 5% slack. Carbs aren't scored: under isn't a win or a miss. */
+/** Protein is a floor, calories a range (see lib/rules), fat a ceiling with 5% slack. Carbs aren't scored: under isn't a win or a miss. */
 export function onTarget(k: TrendKey, value: number | null, target: number | null): boolean | null {
   if (value == null || !target || k === "carbs") return null;
-  return k === "protein" ? value >= proteinHitAt(target) : value <= target * 1.05;
+  if (k === "protein") return proteinHit(value, target);
+  return k === "kcal" ? kcalOnTarget(value, target) : value <= target * 1.05;
 }

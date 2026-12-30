@@ -3,6 +3,7 @@
  * Weight and body fat are left out on purpose. Points start above a floor, so an average week isn't a 95.
  */
 import { addDays, weekStartOf } from "./dates";
+import { SLEEP_GOAL_H, STEP_GOAL, kcalRange } from "./rules";
 
 export const ON_TRACK = 80;
 /** Effort ratings (hard / failed) start here; earlier weeks would score unfairly low. */
@@ -57,8 +58,7 @@ export function scoreWeek(d: ScoreInput, from: string): Score {
     byDay.set(f.day, { kcal: t.kcal + f.kcal, protein: t.protein + f.protein });
   }
   const eaten = [...byDay.values()];
-  const lo = d.kcalTarget - 300;
-  const hi = d.kcalTarget + 100;
+  const { lo, hi } = kcalRange(d.kcalTarget);
   // A day with no food logged scores nothing, so skipping the log never helps.
   const protein = eaten.reduce((s, t) => s + ramp(t.protein, (d.proteinTarget * 2) / 3, d.proteinTarget), 0) / 7;
   const kcal = eaten.reduce((s, t) => s + clamp(1 - Math.max(lo - t.kcal, t.kcal - hi, 0) / 300), 0) / 7;
@@ -68,10 +68,10 @@ export function scoreWeek(d: ScoreInput, from: string): Score {
   const parts: Part[] = [
     { label: "Workouts", value: String(workouts), points: workoutMax * ramp(workouts, brk ? 0 : target / 2, target), max: workoutMax },
     ...(hardMax ? [{ label: "Hard sets", value: String(hard), points: hardMax * ramp(hard, 10 * scale, 45 * scale), max: hardMax }] : []),
-    { label: "Sleep", value: sleep.length ? `${mean(sleep).toFixed(1)} h` : "None", points: 20 * mean(sleep.map((h) => ramp(h, 5, 7.5))), max: 20 },
+    { label: "Sleep", value: sleep.length ? `${mean(sleep).toFixed(1)} h` : "None", points: 20 * mean(sleep.map((h) => ramp(h, 5, SLEEP_GOAL_H))), max: 20 },
     { label: "Protein", value: eaten.length ? `${num(mean(eaten.map((t) => t.protein)))} g` : "None", points: 15 * protein, max: 15 },
     { label: "Calories", value: eaten.length ? num(mean(eaten.map((t) => t.kcal))) : "None", points: 15 * kcal, max: 15 },
-    { label: "Steps", value: steps.length ? num(mean(steps)) : "None", points: 10 * mean(steps.map((s) => ramp(s, 5000, 10000))), max: 10 },
+    { label: "Steps", value: steps.length ? num(mean(steps)) : "None", points: 10 * mean(steps.map((s) => ramp(s, 5000, STEP_GOAL))), max: 10 },
   ];
   return {
     total: Math.round(parts.reduce((s, p) => s + p.points, 0)),

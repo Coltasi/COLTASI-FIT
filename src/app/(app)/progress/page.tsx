@@ -6,6 +6,8 @@ import { getActiveBreak } from "@/lib/breaks";
 import { addDays, writeDates } from "@/lib/dates";
 import { dayTotals } from "@/lib/energy";
 import { headline } from "@/lib/points";
+import { trendPoints, trendRate } from "@/lib/coach";
+import { FULL_DAY_KCAL, proteinHit } from "@/lib/rules";
 import { liftChange } from "@/components/coach-plan";
 import type { LiftSignal } from "@/lib/coach-signals";
 import { AskBox } from "../coach/ask-box";
@@ -20,7 +22,7 @@ export default async function ProgressPage() {
   // A rolling last 7 days (today included), so the card is never empty on a Sunday.
   const wk = addDays(today, -6);
   const days = Array.from({ length: 7 }, (_, i) => addDays(wk, i));
-  const [{ count: weekDone }, program, { data: food }, { data: moods }, { data: sleeps }, { data: reads }, { data: stepRows }, { data: bodyScans }, { data: plateRows }, { data: weighs }, brk] = await Promise.all([
+  const [{ count: weekDone }, program, { data: food }, { data: moods }, { data: sleeps }, { data: reads }, { data: stepRows }, { data: bodyScans }, { data: plateRows }, weighs, brk] = await Promise.all([
     supabase.from("sessions").select("id", { count: "exact", head: true }).eq("status", "done").gte("session_date", wk),
     getProgram(supabase),
     supabase.from("food_logs").select("day, kcal, protein_g").gte("day", wk).lt("day", today),
@@ -32,7 +34,8 @@ export default async function ProgressPage() {
     supabase.from("scans").select("scanned_on, body_fat_pct, muscle_mass_kg").or("body_fat_pct.not.is.null,muscle_mass_kg.not.is.null").order("scanned_on", { ascending: false }).limit(2),
     // Nutrition card (Food tab): the same 14 days, for the Coach's one food line on the Food row.
     supabase.from("food_logs").select("id, day, name, kcal, protein_g, carbs_g, fat_g, source").gte("day", addDays(today, -13)).lte("day", today),
-    supabase.from("weigh_ins").select("measured_on, weight_kg").gte("measured_on", addDays(today, -30)).order("measured_on", { ascending: false }),
+    // Weigh-ins and scan weights together: the same points and trend as the Body page.
+    trendPoints(supabase, today),
     getActiveBreak(supabase, today),
   ]);
 
@@ -69,23 +72,21 @@ export default async function ProgressPage() {
   const expected = Math.max(0, Math.min(splitDays - 1, brk?.workouts_per_week ?? Infinity) - sickDays);
   const done = weekDone ?? 0;
   const tK = profile.target_kcal ?? null;
-  const full = dayTotals((food ?? []) as { day: string; kcal: number; protein_g: number }[]).filter((d) => d.kcal >= 1000);
+  const full = dayTotals((food ?? []) as { day: string; kcal: number; protein_g: number }[]).filter((d) => d.kcal >= FULL_DAY_KCAL);
   const fullBy = new Map(full.map((d) => [d.day, d]));
   const tP = profile.protein_g ?? null;
   // One dot per finished day this week: protein hit (green) or missed (red); empty when not a full logged day.
-  const proteinDots = days.filter((d) => d < today).map((d) => { const f = fullBy.get(d); return f && tP ? f.protein >= tP : null; });
+  const proteinDots = days.filter((d) => d < today).map((d) => { const f = fullBy.get(d); return f && tP ? proteinHit(f.protein, tP) : null; });
   const avgKcal = full.length ? full.reduce((t, d) => t + d.kcal, 0) / full.length : null;
   const [s0, s1] = (bodyScans ?? []) as { scanned_on: string; body_fat_pct: number | string | null; muscle_mass_kg: number | string | null }[];
   const num = (v: number | string | null | undefined) => (v == null ? null : Number(v));
   const fat0 = num(s0?.body_fat_pct), fat1 = num(s1?.body_fat_pct), m0 = num(s0?.muscle_mass_kg), m1 = num(s1?.muscle_mass_kg);
-  // Body row leads with weight: the latest weigh-in against the one about a week before it.
-  const wRows = ((weighs ?? []) as { measured_on: string; weight_kg: number | string }[]).map((r) => ({ d: r.measured_on, kg: Number(r.weight_kg) }));
-  const w0 = wRows[0] ?? null;
-  const wPrev = w0 ? (wRows.find((r) => r.d <= addDays(w0.d, -6)) ?? wRows[1] ?? null) : null;
+  // Body row leads with the latest weight, then the six-week trend.
+  const w0 = weighs.reduce<(typeof weighs)[number] | null>((a, p) => (!a || p.measured_on >= a.measured_on ? p : a), null);
+  const rate = trendRate(weighs, today);
   const body = s0 || w0 ? {
-    weightKg: w0?.kg ?? null,
-    weightChangeKg: w0 && wPrev ? Math.round((w0.kg - wPrev.kg) * 10) / 10 : null,
-    weightDays: w0 && wPrev ? Math.round((Date.parse(w0.d) - Date.parse(wPrev.d)) / 86400000) : null,
+    weightKg: w0?.weight_kg ?? null,
+    weightRateKg: rate == null ? null : Math.round(rate * 10) / 10,
     fat: fat0,
     fatDown: fat0 != null && fat1 != null ? fat0 <= fat1 : null,
     // Tanita muscle wobbles a few hundred grams scan to scan: under 0.3 kg counts as holding.

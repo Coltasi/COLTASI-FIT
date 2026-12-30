@@ -11,7 +11,8 @@ import { DayNav } from "./day-nav";
 import { EditFoods } from "./edit-foods";
 import { macroLine } from "@/lib/portion";
 import type { FoodRow } from "@/lib/rows";
-import { todayLine, liftTrend, muscleCheck, proteinHitAt, type DayFull } from "@/lib/food-coach";
+import { todayLine, liftTrend, muscleCheck, type DayFull } from "@/lib/food-coach";
+import { FULL_DAY_KCAL, proteinHit, proteinHitAt } from "@/lib/rules";
 import { trendPoints, trendRate } from "@/lib/coach";
 import { analyzePlate, type PlateRow } from "@/lib/plate";
 import { fetchAll } from "@/lib/fetch-all";
@@ -294,8 +295,6 @@ function sundayOf(iso: string): string {
   return addDays(iso, -new Date(iso + "T12:00:00Z").getUTCDay());
 }
 
-/** A logged day under this is treated as unfinished: shown, but left out of the weekly maths (same bar as the TDEE maths). */
-const FULL_DAY_KCAL = 1000;
 const C_DEFICIT = "#4fc59f", C_OVER = "#e0605a", C_PROTEIN = "#d0612f";
 
 /** The terracotta TDEE block, the same on both tabs: label row, then one big number with its unit beside it. */
@@ -352,9 +351,9 @@ function WeekView({ today, range, totals, energy, proteinTarget, currentKg, goal
   const under = total >= 0;
   const kg = Math.abs(total) / KCAL_PER_KG;
   const rate = energy.rateKgWeek;
-  const hits = proteinTarget ? fullDays.map((x) => x.protein >= proteinHitAt(proteinTarget)) : [];
+  const hits = proteinTarget ? fullDays.map((x) => proteinHit(x.protein, proteinTarget)) : [];
 
-  // Goal projection: only once the TDEE is measured (enough logs and weigh-ins), never a guessed date.
+  // Goal projection: only once there is a real six-week weight trend, never a guessed date.
   let goalTitle = "Goal weight";
   let goalSub: string | null = null;
   let goalVal: string | null = null;
@@ -366,7 +365,7 @@ function WeekView({ today, range, totals, energy, proteinTarget, currentKg, goal
     goalTitle = `Goal ${w(goalKg, units)} ${unit(units)}`;
     const toGo = currentKg == null ? null : currentKg - goalKg;
     if (toGo != null && Math.abs(toGo) < 0.3) { goalSub = "You're there"; goalVal = "Reached"; }
-    else if (energy.source !== "measured" || rate == null || currentKg == null) goalSub = "Projection starts once your TDEE is measured";
+    else if (rate == null || currentKg == null) goalSub = "A few more weigh-ins and your date shows";
     else if (toGo! > 0 === rate < 0 && Math.abs(rate) >= 0.05) {
       const weeks = Math.abs(toGo!) / Math.abs(rate);
       const by = weeks > 104 ? "more than 2 years" : fmtDate(addDays(today, Math.round(weeks * 7)));

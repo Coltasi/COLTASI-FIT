@@ -1,6 +1,7 @@
 import type { Supa } from "@/lib/data";
 import { addDays, daysBetween } from "@/lib/dates";
 import { dayTotals, KCAL_PER_KG } from "@/lib/energy";
+import { FULL_DAY_KCAL } from "@/lib/rules";
 import { fetchAll } from "@/lib/fetch-all";
 
 /** The Garmin burn set against what the scans say happened, so a burn that reads wrong doesn't go unnoticed. */
@@ -20,7 +21,6 @@ const MIN_DAYS = 21;
 const MAX_DAYS = 42;
 /** The newest scan can't be older than this. */
 const FRESH_DAYS = 14;
-const FULL_DAY_KCAL = 1000;
 /** Share of the days that need both a full food log and a Garmin burn. */
 const MIN_COVER = 0.75;
 /** Under this much expected loss there's nothing to compare; over this much gap it's more than water. */

@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { barTouchStyle, useBarTouch } from "@/components/bar-touch";
 import { stepTotalLine } from "@/lib/step-total";
 import { addDays, daysBetween, fmtDay, fmtDate } from "@/lib/dates";
+import { SLEEP_GOAL_H, STEP_GOAL, kcalOnTarget, proteinHit } from "@/lib/rules";
 
 /** One logged day. `target` is that day's goal. */
 export type HabitDay = { day: string; value: number; target?: number | null; protein?: number };
@@ -15,7 +16,7 @@ const RANGES = [{ k: "1w", l: "1W", days: 7 }, { k: "1m", l: "1M", days: 31 }, {
 type RangeKey = (typeof RANGES)[number]["k"];
 const TABS: { k: HabitKey; l: string }[] = [{ k: "sleep", l: "Sleep" }, { k: "steps", l: "Steps" }, { k: "food", l: "Food" }];
 const STORE_KEY = "coltasi.habits.tab";
-const SLEEP_H = 7, STEPS = 10000;
+const SLEEP_H = SLEEP_GOAL_H, STEPS = STEP_GOAL;
 /** Hit / missed colours. Steps use brand blue (10k+) and orange (under); sleep and food stay green / red. */
 const toneFor = (k: HabitKey) => (k === "steps" ? { good: "var(--kingfisher)", bad: "var(--ember)", goodText: "var(--kingfisher-text)", badText: "var(--ember-text)" } : { good: "var(--jade)", bad: "var(--crimson)", goodText: "var(--jade)", badText: "var(--crimson)" });
 
@@ -23,11 +24,11 @@ const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.l
 const n0 = (v: number) => Math.round(v).toLocaleString("en-US");
 const h1 = (v: number) => `${Math.round(v * 10) / 10} h`;
 
-/** Whether a day hit its goal: sleep 7 h+, steps 10,000+, food at or under that day's calorie target. */
+/** Whether a day hit its goal: sleep 7 h+, steps 10,000+, food inside that day's calorie range. */
 function hit(k: HabitKey, d: { value: number; target?: number | null }): boolean | null {
   if (k === "sleep") return d.value >= SLEEP_H;
   if (k === "steps") return d.value >= STEPS;
-  return d.target ? d.value <= d.target * 1.05 : null;
+  return d.target ? kcalOnTarget(d.value, d.target) : null;
 }
 
 /**
@@ -93,7 +94,7 @@ export function HabitsChart({ data, stages = [], lastDay, kcalTarget, proteinTar
   const goalText = tab === "sleep" ? `nights at ${SLEEP_H} h or more` : tab === "steps" ? "days at 10,000 or more" : "days on calorie target";
   const goalShort = tab === "steps" ? "days at 10k" : tab === "food" ? "days on target" : "nights at 7 h";
   const avgLabel = tab === "sleep" ? "avg per night" : tab === "steps" ? "avg a day" : `avg kcal${kcalTarget ? ` / ${n0(kcalTarget)}` : ""}`;
-  const avgGood = avg == null ? null : tab === "food" ? (kcalTarget ? avg <= kcalTarget * 1.05 : null) : hit(tab, { value: avg });
+  const avgGood = avg == null ? null : tab === "food" ? (kcalTarget ? kcalOnTarget(avg, kcalTarget) : null) : hit(tab, { value: avg });
   const lineText = tab === "sleep" ? `${SLEEP_H} hours` : tab === "steps" ? "10,000 steps" : "your calorie target";
 
   return (
@@ -127,7 +128,7 @@ export function HabitsChart({ data, stages = [], lastDay, kcalTarget, proteinTar
         </div>
         {tab === "food" ? (
           <div className="stat">
-            <b style={{ color: avgProtein == null || !proteinTarget ? undefined : avgProtein >= proteinTarget * 0.95 ? "var(--jade)" : "var(--crimson)" }}>{avgProtein == null ? "–" : `${Math.round(avgProtein)} g`}</b>
+            <b style={{ color: avgProtein == null || !proteinTarget ? undefined : proteinHit(avgProtein, proteinTarget) ? "var(--jade)" : "var(--crimson)" }}>{avgProtein == null ? "–" : `${Math.round(avgProtein)} g`}</b>
             <span>avg protein{proteinTarget ? ` / ${proteinTarget} g` : ""}</span>
           </div>
         ) : tab === "steps" ? (

@@ -262,6 +262,6 @@ export function sleepSignal(all: Night[], today: string): SleepSignal {
     call === "ease" ? `Ease off: ${reasons.join(", ")}. Keep the same weights, drop one set per lift, no PR attempts.`
     : call === "push" ? `Good to push: ${ln}${avg} Go for the planned increases.`
     : call === "normal" ? `Train as planned: ${ln}${avg} Hold off on big jumps until you wake rested.`
-    : `No sleep logged for last night. Log it so the Coach can tell you whether to push or ease off.`;
+    : `No sleep data for last night yet. Go by how you feel.`;
   return { lastNight, last3, last7, call, reasons, line: line.replace(/\s+/g, " ").trim() };
 }

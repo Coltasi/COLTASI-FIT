@@ -20,6 +20,7 @@ import { pepTalk } from "@/lib/pep";
 import { breakLabel } from "@/lib/breaks";
 import { getEnergy } from "@/lib/energy";
 import { dayOffStatus, type SkipDayReason } from "@/lib/skip-day";
+import { FULL_DAY_KCAL, SLEEP_GOAL_H, STEP_GOAL, proteinHit } from "@/lib/rules";
 import { changeLine, ON_TRACK } from "@/lib/score";
 import { getScore } from "@/lib/score-data";
 
@@ -53,7 +54,7 @@ export default async function OverviewPage() {
   const scoreP = getScore(supabase, today, { kcal: profile.target_kcal ?? null, protein: profile.protein_g ?? null });
   const [week, { data: read }, { data: sleeps }, { data: weekSessions }, owedAll, { data: lastBefore }, { data: foodRows }] = await Promise.all([
     getWeekState(supabase, today, programP),
-    supabase.from("coach_reads").select("kind, source_id, headline, next_session, lifting, weight, recovery, signals").order("created_at", { ascending: false }).limit(1),
+    supabase.from("coach_reads").select("kind, created_at, signals").order("created_at", { ascending: false }).limit(1),
     supabase.from("sleep_logs").select("night_of, hours, wake_feeling, flags, note").gte("night_of", addDays(today, -7)).order("night_of"),
     supabase.from("sessions").select("session_date").eq("status", "done").gte("session_date", sunday),
     getOwed(supabase, today),
@@ -105,7 +106,7 @@ export default async function OverviewPage() {
     t.kcal += Number(r.kcal); t.protein += Number(r.protein_g ?? 0);
     kcalByDay.set(r.day, t);
   }
-  const loggedDays = [...kcalByDay.values()].filter((t) => t.kcal >= 1000).length;
+  const loggedDays = [...kcalByDay.values()].filter((t) => t.kcal >= FULL_DAY_KCAL).length;
   const y = kcalByDay.get(yest) ?? { kcal: 0, protein: 0 };
   const drinkDay = (lastDrink?.[0] as { day: string } | undefined)?.day ?? null;
   const foodStart = (firstFood?.[0] as { day: string } | undefined)?.day ?? null;
@@ -122,7 +123,7 @@ export default async function OverviewPage() {
     workoutsThisWeek: weekCount,
     daysSinceWorkout: before ? daysBetween(before, today) : null,
     roughNight: !!lastNight && (Number(lastNight.hours) < 6 || ["groggy", "tired", "exhausted"].includes(lastNight.wake_feeling ?? "")),
-    yesterday: { ...y, logged: y.kcal >= 1000 },
+    yesterday: { ...y, logged: y.kcal >= FULL_DAY_KCAL },
     targets: { kcal: profile.target_kcal ?? null, protein: profile.protein_g ?? null },
     dryDays: dryFrom && loggedDays >= 4 ? daysBetween(dryFrom, today) : null,
     bodyFat: { now: scan?.body_fat_pct == null ? null : Number(scan.body_fat_pct), goal: profile.goal_body_fat_pct == null ? null : Number(profile.goal_body_fat_pct) },
@@ -142,8 +143,11 @@ export default async function OverviewPage() {
     ...(weighDay ? [{ done: weighedToday, label: "weigh-in" }] : []),
   ];
   const checkLeft = checkParts.filter((c) => !c.done).map((c) => c.label);
-  // One line from the Coach: the punch from the latest read, else the first pep line.
-  const punchSig = (latest?.signals as { punch?: string | null } | null)?.punch;
+  // One line from the Coach: the punch from today's read, else the first pep line. A read from another day is old news,
+  // and once you've trained, one written before the workout is too.
+  const readDay = latest ? new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date(latest.created_at as string)) : null;
+  const readFits = readDay === today && (!doneToday || latest!.kind === "session");
+  const punchSig = readFits ? (latest!.signals as { punch?: string | null } | null)?.punch : null;
   // A skip today speaks first: the latest read was written before it.
   const skippedNow = !!skip && !week.inProgress && !doneToday;
   const coachLine = skippedNow ? pep[0] : punchSig ?? pep[0];
@@ -156,7 +160,7 @@ export default async function OverviewPage() {
   const steps = stepToday?.steps == null ? null : Number(stepToday.steps);
   const pct = (v: number, max: number) => Math.max(0, Math.min(100, Math.round((v / max) * 100)));
   const bars: { href: string; label: string; value: string; pct: number; color: string }[] = [];
-  if (tProt) bars.push({ href: "/food", label: "Protein", value: `${Math.round(foodProtein)} / ${tProt} g`, pct: pct(foodProtein, tProt), color: foodProtein >= tProt ? "var(--jade)" : "var(--rust)" });
+  if (tProt) bars.push({ href: "/food", label: "Protein", value: `${Math.round(foodProtein)} / ${tProt} g`, pct: pct(foodProtein, tProt), color: proteinHit(foodProtein, tProt) ? "var(--jade)" : "var(--rust)" });
   const kTarget = profile.target_kcal ?? burn;
   if (kTarget) {
     const left = Math.round(kTarget - foodKcal);
@@ -164,11 +168,11 @@ export default async function OverviewPage() {
   }
   const sleepH = lastNight ? Number(lastNight.hours) : null;
   const sleepMin = Math.round((sleepH ?? 0) * 60);
-  bars.push({ href: "/progress/habits?tab=sleep", label: "Sleep", value: sleepH == null ? "Not logged" : `${Math.floor(sleepMin / 60)}h ${String(sleepMin % 60).padStart(2, "0")}m / 7h`, pct: pct(sleepH ?? 0, 7), color: (sleepH ?? 0) >= 7 ? "var(--jade)" : "#5a6f93" });
-  bars.push({ href: "/steps", label: "Steps", value: `${(steps ?? 0).toLocaleString("en-US")} / 10k`, pct: pct(steps ?? 0, 10000), color: (steps ?? 0) >= 10000 ? "var(--jade)" : "#5a6f93" });
+  bars.push({ href: "/progress/habits?tab=sleep", label: "Sleep", value: sleepH == null ? "Not logged" : `${Math.floor(sleepMin / 60)}h ${String(sleepMin % 60).padStart(2, "0")}m / 7h`, pct: pct(sleepH ?? 0, 7), color: (sleepH ?? 0) >= SLEEP_GOAL_H ? "var(--jade)" : "#5a6f93" });
+  bars.push({ href: "/steps", label: "Steps", value: `${(steps ?? 0).toLocaleString("en-US")} / 10k`, pct: pct(steps ?? 0, 10000), color: (steps ?? 0) >= STEP_GOAL ? "var(--jade)" : "#5a6f93" });
 
   const allCheck = checkLeft.filter((c) => c !== "weigh-in").length === 0;
-  const sessionLabel = week.inProgress ? "In progress" : doneToday ? "Done today ✓" : skippedNow ? dayOffStatus(skip!.reason) : day ? `Session ${Math.min(weekCount + 1, 7)} of ${brk ? brk.workouts_per_week : 5}${cardSub ? ` · ${cardSub}` : ""}` : "Rest day";
+  const sessionLabel = week.inProgress ? "In progress" : doneToday ? "Done today ✓" : skippedNow ? dayOffStatus(skip!.reason) : day ? `${brk ? `Workout ${week.breakDone + 1} of ${Math.max(brk.workouts_per_week, week.breakDone + 1)}` : `Workout ${weekCount + 1} this week`}${cardSub ? ` · ${cardSub}` : ""}` : "Rest day";
   const restDay = skippedNow || (!week.inProgress && !doneToday && !day);
   const checkinBtn = evening
     ? { done: eveDone, due: !eveDone, status: eveDone ? "Done" : "Evening", href: "/mind#evening" }

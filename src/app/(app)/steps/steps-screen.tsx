@@ -5,9 +5,10 @@ import { useRouter } from "next/navigation";
 import { addDays, daysBetween, fmtDay, fmtDate } from "@/lib/dates";
 import { enqueue, flushMe } from "@/lib/offline/outbox";
 import { useSync } from "@/lib/offline/use-sync";
+import { STEP_GOAL } from "@/lib/rules";
 import { stepTotalLine } from "@/lib/step-total";
 
-const GOAL = 10000;
+const GOAL = STEP_GOAL;
 const MAIN = [{ k: "1w", l: "1W", days: 7 }, { k: "1m", l: "1M", days: 31 }, { k: "3m", l: "3M", days: 91 }] as const;
 const MORE = [{ k: "6m", l: "6M", days: 183 }, { k: "ytd", l: "YTD", days: null }, { k: "1y", l: "1Y", days: 365 }] as const;
 type RangeKey = (typeof MAIN)[number]["k"] | (typeof MORE)[number]["k"];

@@ -194,12 +194,13 @@ async function buildFor(userId: string, monday: string) {
   const mindRows = (mindQ.data ?? []) as { day: string; mood: number; energy: number; anxiety: number }[];
   const mindWeek = mindRows.filter((m) => m.day >= monday);
   const mindLast = mindRows.filter((m) => m.day < monday);
-  const avgOf = (xs: number[]) => (xs.length ? r1(xs.reduce((a, b) => a + b, 0) / xs.length) : null);
+  // Stored 1 to 10, shown out of 5, the same as the app.
+  const avgOf = (xs: number[]) => (xs.length ? r1(xs.reduce((a, b) => a + b, 0) / xs.length / 2) : null);
   const mind = mindWeek.length ? {
     days: mindWeek.length,
     mood: avgOf(mindWeek.map((m) => m.mood)), energy: avgOf(mindWeek.map((m) => m.energy)), anxiety: avgOf(mindWeek.map((m) => m.anxiety)),
     moodLast: avgOf(mindLast.map((m) => m.mood)),
-    byDay: Array.from({ length: 7 }, (_, i) => mindWeek.find((m) => m.day === addDays(monday, i))?.mood ?? null),
+    byDay: Array.from({ length: 7 }, (_, i) => (mindWeek.find((m) => m.day === addDays(monday, i))?.mood ?? 0) / 2 || null),
   } : null;
 
   // Evening check-in: counts only, never a score. Plus one pattern: mood on training days vs rest days.
@@ -267,7 +268,7 @@ function recommend(d: Awaited<ReturnType<typeof buildFor>>) {
 
   // Sleep
   if (d.logged.length < 4) {
-    recs.push(`You logged sleep on ${d.logged.length} of 7 nights. Log it every morning so the Coach can read your recovery.`);
+    recs.push(`Sleep came through on ${d.logged.length} of 7 nights. Wear your watch to bed so the Coach can read your recovery.`);
   } else if ((d.avgSleep ?? 0) < SLEEP_GOAL || d.shortNights.length >= 2) {
     const days = d.shortNights.map((x) => LONG_DAY[x.i]).slice(0, 2);
     recs.push(`Sleep averaged ${r1(d.avgSleep!)}h. ${days.length ? `The short nights were before ${days.join(" and ")}. Get to bed 30 minutes earlier on those nights.` : "Aim for 7h every night."}`);
@@ -346,12 +347,12 @@ function moodChart(d: Awaited<ReturnType<typeof buildFor>>) {
   const vals = d.mind!.byDay;
   return chartUrl({
     type: "bar",
-    data: { labels: DAY, datasets: [{ label: "Mood", data: vals.map((v) => v ?? 0), backgroundColor: vals.map((v) => (v == null ? "#E5E2DA" : v >= 6 ? "#27836B" : "#B43D3D")), barPercentage: 0.7 }] },
+    data: { labels: DAY, datasets: [{ label: "Mood", data: vals.map((v) => v ?? 0), backgroundColor: vals.map((v) => (v == null ? "#E5E2DA" : v >= 3 ? "#27836B" : "#B43D3D")), barPercentage: 0.7 }] },
     options: {
       legend: { display: false },
       plugins: { datalabels: { display: false } },
       scales: {
-        yAxes: [{ ticks: { min: 0, max: 10, stepSize: 2, fontColor: C.stone, fontSize: 11 }, gridLines: { color: "#EEEEEE", drawBorder: false } }],
+        yAxes: [{ ticks: { min: 0, max: 5, stepSize: 1, fontColor: C.stone, fontSize: 11 }, gridLines: { color: "#EEEEEE", drawBorder: false } }],
         xAxes: [{ ticks: { fontColor: C.slate, fontSize: 11 }, gridLines: { display: false } }],
       },
     },
@@ -373,12 +374,12 @@ function mindBlock(d: Awaited<ReturnType<typeof buildFor>>) {
   return `<tr><td style="padding:20px 20px 0;">
 <div style="font-size:14px;font-weight:700;color:${C.navy};padding:0 4px;">Mind this week</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:4px;"><tr>
-${statCell("Mood", `${m.mood}/10`, md.t, md.c)}
-${statCell("Energy", `${m.energy}/10`, `${m.days} of 7 days`, C.stone)}
-${statCell("Anxiety", `${m.anxiety}/10`, "lower is better", C.stone, "34%")}
+${statCell("Mood", `${m.mood}/5`, md.t, md.c)}
+${statCell("Energy", `${m.energy}/5`, `${m.days} of 7 days`, C.stone)}
+${statCell("Anxiety", `${m.anxiety}/5`, "lower is better", C.stone, "34%")}
 </tr></table>
-<div style="font-size:11px;color:${C.stone};margin-top:6px;padding:0 4px;">Mood by day · green = 6 or more · grey = no check-in</div>
-<img src="${moodChart(d)}" width="512" alt="Mood each day this week, out of 10" style="display:block;width:100%;max-width:512px;height:auto;margin-top:6px;border:0;">
+<div style="font-size:11px;color:${C.stone};margin-top:6px;padding:0 4px;">Mood by day · green = 3 or more · grey = no check-in</div>
+<img src="${moodChart(d)}" width="512" alt="Mood each day this week, out of 5" style="display:block;width:100%;max-width:512px;height:auto;margin-top:6px;border:0;">
 ${evHtml}
 </td></tr>`;
 }
@@ -504,7 +505,7 @@ ${mindBlock(d)}
   const text = [
     `${test ? "[Test] " : ""}Coltasi Fit, week of ${range}`, headline(d), "",
     `Workouts: ${n} (${wDelta.t})`, `Avg sleep: ${d.avgSleep != null ? r1(d.avgSleep) + "h" : "not logged"}`,
-    `Weight: ${wtVal}`, ...(d.mind ? [`Mood: ${d.mind.mood}/10 (energy ${d.mind.energy}, anxiety ${d.mind.anxiety})`] : []), ...eveningLines(d), ...plateLines(d), "", "This week, focus on:", ...recs.map((r, i) => `${i + 1}. ${r}`), "", APP,
+    `Weight: ${wtVal}`, ...(d.mind ? [`Mood: ${d.mind.mood}/5 (energy ${d.mind.energy}, anxiety ${d.mind.anxiety})`] : []), ...eveningLines(d), ...plateLines(d), "", "This week, focus on:", ...recs.map((r, i) => `${i + 1}. ${r}`), "", APP,
   ].join("\n");
   return { html, text, subject: `${test ? "[Test] " : ""}Your week: ${headline(d)}` };
 }

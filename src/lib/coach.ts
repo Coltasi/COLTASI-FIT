@@ -14,6 +14,7 @@ import { praise } from "@/lib/praise";
 import { kg, liftSignal, sleepSignal, splitDue, type DayDue, type LiftSignal, type Night, type Perf, type SleepSignal } from "@/lib/coach-signals";
 import type { FoodRow, HistoryRow, Num, NightRow, WeighRow } from "@/lib/rows";
 import { activeBreak, getBreaks, isHolidayWorkout } from "@/lib/breaks";
+import { FULL_DAY_KCAL, kcalOver, proteinHit } from "@/lib/rules";
 import { avgFive, mindSignal, type MindSignal } from "@/lib/mind";
 
 export const COACH_MODEL = "claude-haiku-4-5-20251001";
@@ -42,7 +43,9 @@ export const TREND_DAYS = 42;
  */
 export function trendRate(points: { measured_on: string; weight_kg: number }[], today: string): number | null {
   const cutoff = new Date(Date.parse(today + "T12:00:00Z") - TREND_DAYS * 86400000).toISOString().slice(0, 10);
-  const recent = points.filter((p) => p.measured_on >= cutoff && Number.isFinite(p.weight_kg)).sort((a, b) => (a.measured_on < b.measured_on ? -1 : 1));
+  // One point per day: a scan and a weigh-in on the same morning are the same weight, not two votes.
+  const byDay = new Map(points.filter((p) => p.measured_on >= cutoff && Number.isFinite(p.weight_kg)).map((p) => [p.measured_on, p]));
+  const recent = [...byDay.values()].sort((a, b) => (a.measured_on < b.measured_on ? -1 : 1));
   if (recent.length < 3 || daysBetween(recent[0].measured_on, recent.at(-1)!.measured_on) < 14) return null;
   return weeklyRate(recent);
 }
@@ -131,9 +134,6 @@ export type Signals = {
   /** Days not lifted from Train in the last 14 days (rest day, other sport, or a skip), newest first, with reason and note. */
   dayOff?: DayOff[];
 };
-
-/** A day with this many calories logged counts as fully logged (same bar as the Food page). */
-const FULL_DAY_KCAL = 1000;
 
 /** Drinks logged the day before a session, plus sleep on drinking nights vs other nights over the last 30 days. */
 async function drinkSignal(supabase: Supa, sessionDate: string): Promise<Signals["drinks"]> {
@@ -304,7 +304,7 @@ export async function gatherSignals(supabase: Supa, kind: ReadKind, sourceId?: s
     const avgKcal = fullDays.length ? Math.round(fullDays.reduce((a, d) => a + d.k, 0) / fullDays.length) : null;
     if (fullDays.length >= 3) fuel = {
       fullDays: fullDays.length,
-      proteinHit: pT ? fullDays.filter((d) => d.p >= pT * 0.95).length : 0,
+      proteinHit: pT ? fullDays.filter((d) => proteinHit(d.p, pT)).length : 0,
       proteinTarget: pT, avgKcal, targetKcal: kT,
       // 20% or more under target on average for the week is enough to put muscle at risk in a cut.
       wellUnder: !!(kT && avgKcal != null && avgKcal < kT * 0.8),
@@ -317,13 +317,16 @@ export async function gatherSignals(supabase: Supa, kind: ReadKind, sourceId?: s
     const [pts, stepRows, { data: scans }, { data: food }] = await Promise.all([
       trendPoints(supabase, today),
       getSteps(supabase, today, 14),
-      supabase.from("scans").select("scanned_on, weight_kg, body_fat_pct, muscle_mass_kg").order("scanned_on", { ascending: false }).limit(60),
+      supabase.from("scans").select("scanned_on, weight_kg, body_fat_pct, fat_mass_kg, muscle_mass_kg").order("scanned_on", { ascending: false }).limit(60),
       supabase.from("food_logs").select("day, kcal, source, drinks").gte("day", daysAgo(today, 7)).lt("day", today),
     ]);
     pts.sort((x, y) => (x.measured_on < y.measured_on ? 1 : -1));
     const rate = trendRate(pts, today);
     const target = prof?.target_rate_kg_week == null ? null : Number(prof.target_rate_kg_week);
-    const behind = onPace(rate, target) === false;
+    // Body fat is the main goal, so fat coming off at pace counts as on track even while the scale is slow.
+    const fatRate = trendRate(((scans ?? []) as { scanned_on: string; fat_mass_kg: Num | null }[]).filter((s) => s.fat_mass_kg != null).map((s) => ({ measured_on: s.scanned_on, weight_kg: Number(s.fat_mass_kg) })), today);
+    const fatOnPace = onPace(fatRate, target) === true;
+    const behind = !fatOnPace && onPace(rate, target) === false;
     const lines: string[] = [];
     if (kind === "scan" && scans?.length) {
       const [a, b] = scans as { scanned_on: string; weight_kg: Num | null; body_fat_pct: Num | null; muscle_mass_kg: Num | null }[];
@@ -353,22 +356,23 @@ export async function gatherSignals(supabase: Supa, kind: ReadKind, sourceId?: s
       if (r.source === "drink") drinkKcal += Number(r.kcal);
     }
     const full = [...byDay].filter(([, k]) => k >= FULL_DAY_KCAL).sort();
-    const over = tK ? full.filter(([, k]) => k > tK * 1.05) : [];
+    const over = tK ? full.filter(([, k]) => kcalOver(k, tK)) : [];
     const dow = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" });
     if (rate != null && target != null) {
       const ss = stepSummary(stepRows, today);
       const stepsFell = ss.avg7 != null && ss.avgPrev7 != null && ss.avg7 < ss.avgPrev7 * 0.85;
       lines.push(`${rate <= 0 ? "Losing" : "Gaining"} ${r1(Math.abs(rate))} kg a week over six weeks, against a ${r1(Math.abs(target))} kg target.` +
-        (!behind ? ` On track. ${praise(today + kind)}, keep it locked in.`
+        (fatOnPace && onPace(rate, target) === false ? ` Fat is ${fatRate! < 0 ? "coming off" : "going on"} at ${r1(Math.abs(fatRate!))} kg a week, so you're on track.`
+          : !behind ? ` On track. ${praise(today + kind)}, keep it locked in.`
           : over.length >= 2 ? ` You were over your calories on ${over.length} of the last ${full.length} full days. No guilt: you can get back on track, just start today.`
           : stepsFell ? ` Steps fell from ${ss.avgPrev7!.toLocaleString("en-US")} to ${ss.avg7!.toLocaleString("en-US")} a day; get those back first.`
-          : full.length >= 4 ? " Your logged calories look on target, so keep going: give it 2 more weeks before cutting calories."
+          : full.length >= 4 ? " Your logged calories look on target, so hold them there."
           : " Log your food every day this week so I can see what's holding it up."));
     } else if (pts.length) lines.push(`Latest weigh-in ${kg(pts[0].weight_kg)}.`);
     if (tK && full.length >= 3) {
       lines.push(over.length
         ? `Over ${tK.toLocaleString("en-US")} kcal on ${over.length} of ${full.length} full days (${over.map(([d]) => dow(d)).join(", ")}).`
-        : `On or under ${tK.toLocaleString("en-US")} kcal on all ${full.length} full days. Good.`);
+        : `No day went more than 100 over your ${tK.toLocaleString("en-US")} kcal. Good.`);
     }
     const cr = mind?.newSupplements.find((x) => x.creatine);
     if (cr) lines.push(`You started creatine on ${fmtDate(cr.since)}: expect 1 to 2 kg of water on the scale for a few weeks. That's not fat, so don't react to it.`);
@@ -603,7 +607,7 @@ export async function askCoach(supabase: Supa, question: string): Promise<string
   const { data: recent } = await supabase.from("sessions").select("title, session_date, status, feel, pain_areas, notes").order("started_at", { ascending: false }).limit(8);
   const { data: food } = await supabase.from("food_logs").select("day, kcal, protein_g, source, drinks").gte("day", daysAgo(signals.today, 7));
   const me = await currentUser(supabase);
-  const { data: prof } = await supabase.from("profiles").select("target_kcal, protein_g, tdee_kcal").eq("id", me?.id ?? "").maybeSingle();
+  const { data: prof } = await supabase.from("profiles").select("target_kcal, protein_g, tdee_kcal, burn_kcal").eq("id", me?.id ?? "").maybeSingle();
   const byDay = new Map<string, { kcal: number; protein_g: number }>();
   for (const r of (food ?? []) as FoodRow[]) {
     const t = byDay.get(r.day) ?? { kcal: 0, protein_g: 0 };
@@ -611,7 +615,7 @@ export async function askCoach(supabase: Supa, question: string): Promise<string
     byDay.set(r.day, t);
   }
   const drinksLast7 = ((food ?? []) as { day: string; source?: string; drinks?: number | null }[]).filter((r) => r.source === "drink").map((r) => ({ day: r.day, drinks: r.drinks ?? 1 }));
-  const foodLast7 = { targets: prof ?? null, days: [...byDay].sort().map(([day, t]) => ({ day, ...t })), drinks: drinksLast7 };
+  const foodLast7 = { targets: prof ? { target_kcal: prof.target_kcal, protein_g: prof.protein_g, burn_kcal: prof.burn_kcal ?? prof.tdee_kcal } : null, days: [...byDay].sort().map(([day, t]) => ({ day, ...t })), drinks: drinksLast7 };
   const { data: scans } = await supabase.from("scans").select("scanned_on, weight_kg, body_fat_pct, fat_mass_kg, muscle_mass_kg, water_pct").order("scanned_on", { ascending: false }).limit(40);
   const tanita = scanHistory((scans ?? []) as ScanRow[]);
   const text = await callClaude({
