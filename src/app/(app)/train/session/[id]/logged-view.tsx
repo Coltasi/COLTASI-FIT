@@ -145,7 +145,7 @@ export function LoggedView({ id, saved, title, date, status, units, lifts, check
               </div>
             ))}
           </div>
-          <p className="cap" style={{ marginTop: 10 }}>Tap a lift to see every set. Compared on weight first, then total reps.</p>
+          <p className="cap" style={{ marginTop: 10 }}>Tap a lift to see every set.{holiday ? "" : " Compared on weight first, then total reps."}</p>
         </section>
       ) : null}
 
