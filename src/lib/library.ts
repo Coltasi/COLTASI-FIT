@@ -18,7 +18,7 @@ const AB = keys([
 const RETIRED = keys([
   "Back Squat", "Clean Front Squat", "Dumbbell Step-Up", "Kettlebell Reverse Lunge", "Banded Push-Ups",
   "Kettlebell Floor Press", "Half-Kneeling Kettlebell Press", "Lying Face Pulls", "Standing Overhead Press",
-  "Hammer Curls", "Kettlebell Curl", "Glute Ham Raise", "Single-Leg Press", "Smith Machine Calf Raises",
+  "Hammer Curls", "Glute Ham Raise", "Single-Leg Press", "Smith Machine Calf Raises",
   "Standing Iso Dumbbell Curls", "Weighted Pull-Ups", "Crow Pose", "Single-Arm Iso DB Press",
   "Shoulder Press + Overhead Superset", "Lying Face Pulls / Skull Crushers",
 ]);
