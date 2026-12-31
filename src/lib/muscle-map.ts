@@ -105,6 +105,8 @@ export const TAGS: Record<string, Tag> = {
   "Chest Flies": t("uchest lchest", "fdelt"),
   "Plank": t("uabs labs", "fdelt serratus glute_max"),
   "Kettlebell Halo": t("fdelt sdelt", "traps_u uabs rdelt"),
+  "Kettlebell High Pull": t("rdelt sdelt traps_m traps_u", "glute_max ham_med ham_lat bi_short brach forearm_f"),
+  "Kettlebell Pullover": t("lats_u lats_m lchest", "tri_long serratus uabs"),
   "Round the World": t("fdelt sdelt", "uabs traps_u"),
   "Kettlebell Overhead March": t("fdelt uabs obl", "hipflex traps_u"),
   "Kettlebell Dead Bug": t("uabs labs", "hipflex obl"),
