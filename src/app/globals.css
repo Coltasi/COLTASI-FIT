@@ -396,3 +396,22 @@ details[open] > summary .chev { transform: rotate(180deg); }
 .logbtn:hover { color: var(--kingfisher-text); filter: brightness(.97); }
 .logbtn.due { background: var(--navy-fill); color: #fff; }
 .logbtn.due:hover { color: #fff; }
+
+/* Check-in floating over Today while it's due. Sits above the round Log button, left of the Coach button, which lifts to line up. */
+.checkfloat {
+  position: fixed; z-index: 21; left: max(16px, calc(50% - 224px)); right: calc(max(16px, calc(50% - 224px)) + 74px);
+  bottom: calc(122px + env(safe-area-inset-bottom)); min-height: 62px; display: flex; align-items: stretch; border-radius: 20px;
+  background: var(--warn-fill); color: #fff; box-shadow: 0 10px 28px rgba(0,0,0,.38); animation: checkRise .45s cubic-bezier(.2,.9,.3,1.15) both;
+}
+.checkfloat-go, .checkfloat-go:hover { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 8px 0 8px 16px; color: #fff; text-decoration: none; }
+.checkfloat-go svg { flex-shrink: 0; }
+.checkfloat-x { width: 48px; flex-shrink: 0; border: 0; background: transparent; color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.ask-fab { bottom: calc(92px + env(safe-area-inset-bottom)); }
+.screen:has(.checkfloat) .ask-fab { bottom: calc(122px + env(safe-area-inset-bottom)); }
+.screen:has(.checkfloat) { padding-bottom: 210px; }
+@keyframes checkRise { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .checkfloat { animation: none; } }
+
+/* Habit trends on Today: a name and seven day squares */
+.habrow { display: grid; grid-template-columns: minmax(0,1fr) repeat(7, 26px); gap: 5px; align-items: center; min-height: 28px; }
+.habday { width: 26px; height: 26px; border-radius: 7px; color: #fff; display: flex; align-items: center; justify-content: center; }

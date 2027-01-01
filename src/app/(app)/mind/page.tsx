@@ -61,9 +61,9 @@ export default async function MindPage({ searchParams }: { searchParams: Promise
         </section>
       )}
 
-      {habits.length ? <HabitsSection habits={habits} today={today} /> : null}
+      <EveningSection day={today} rows={evenings} week={eveningWeek} habits={habits} />
 
-      <EveningSection day={today} rows={evenings} week={eveningWeek} />
+      {habits.length ? <HabitsSection habits={habits} today={today} /> : null}
 
       <StackSection day={today} items={(items ?? []) as StackItem[]} ticks={(ticks ?? []) as { item_id: string; day: string }[]}
         edit={<Link prefetch={false} href="/mind/stack" className="pill">{(items ?? []).some((i) => !i.stopped_on) ? "Edit" : "Add"}</Link>} />

@@ -18,8 +18,8 @@ export function AskBox() {
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} aria-label="Ask Coach" aria-haspopup="dialog"
-        style={{ position: "fixed", right: "max(16px, calc(50% - 224px))", bottom: "calc(92px + env(safe-area-inset-bottom))", width: 62, height: 62, borderRadius: "50%", background: "var(--bg)", border: "3px solid var(--rust)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", zIndex: 20 }}>
+      <button type="button" onClick={() => setOpen(true)} aria-label="Ask Coach" aria-haspopup="dialog" className="ask-fab"
+        style={{ position: "fixed", right: "max(16px, calc(50% - 224px))", width: 62, height: 62, borderRadius: "50%", background: "var(--bg)", border: "3px solid var(--rust)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", zIndex: 20 }}>
         <CoachMark size={38} />
       </button>
       {open ? (

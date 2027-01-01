@@ -114,7 +114,7 @@ export function LogFromPhone() {
           <p className="feature-title">{view.saved ?? (todays ? "You've checked in today" : "How are you doing today?")}</p>
           <button type="button" className={todays ? "btn2" : "btn"} style={{ width: "100%", height: 52 }} onClick={() => go({ v: "checkin" })}>{todays ? "Edit today's check-in" : "Start check-in"}</button>
         </section>
-        <EveningSection day={today} rows={evenings} week={eveningWeek(evenings)} />
+        <EveningSection habits={[]} day={today} rows={evenings} week={eveningWeek(evenings)} />
         <StackSection day={today} items={kit.items} ticks={kit.ticks}
           edit={<button type="button" className="pill" onClick={() => go(stack)}>{items.length ? "Edit" : "Add"}</button>} />
       </main>

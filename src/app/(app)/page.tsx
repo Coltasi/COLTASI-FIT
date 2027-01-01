@@ -1,150 +1,48 @@
 import Link from "next/link";
 import { PageHeader } from "@/components/ui";
 import { AskBox } from "./coach/ask-box";
-import { TodayLog } from "./today-log";
 import { HabitsSection } from "./mind/habits/habits-section";
 import { getHabits } from "./mind/habits/load";
+import { CheckFloat } from "./check-float";
+import { habitsLeft } from "@/lib/habits";
 import { StoicCard } from "./stoic-card";
 import { stoicFor } from "@/lib/stoic";
 import { EVENING_COLS, eveningDone, type EveningRow } from "@/lib/mind";
 import { InstallCard } from "@/components/install-card";
 import { IconChevron } from "@/components/icons";
-import { getContext, getProgram, getWeekState } from "@/lib/data";
-import { addDays, daysBetween, fmtDate } from "@/lib/dates";
-import { isWeighDay } from "@/lib/weigh";
-import { startSession } from "./train/actions";
-import { PhoneStartForm } from "@/components/phone-start";
-import { getOwed, owedFor, SKIP_LABEL } from "@/lib/owed";
-import type { Num, NightRow } from "@/lib/rows";
-import { pepTalk } from "@/lib/pep";
+import { getContext } from "@/lib/data";
+import { fmtDate } from "@/lib/dates";
+import type { Num } from "@/lib/rows";
 import { getOnTrack } from "@/lib/on-track-data";
-import { dayOffStatus, type SkipDayReason } from "@/lib/skip-day";
-import { FULL_DAY_KCAL, STEP_GOAL, proteinHit } from "@/lib/rules";
+import { STEP_GOAL, proteinHit } from "@/lib/rules";
 
-/** Today: Stoic line, the workout with the Coach's line inside it, the check-in while it's due, then today's bars. */
+/** Today: the verdict, the Stoic line, today's bars, then habit trends. The check-in floats on top while it's due. Workouts live on Train. */
 export default async function OverviewPage() {
   const { supabase, today, profile, tz } = await getContext();
-  const programP = getProgram(supabase);
-  // The week strip runs Sunday to Saturday.
-  const sunday = addDays(today, -new Date(today + "T12:00:00Z").getUTCDay());
-  // Start every independent query at once: one round trip to the database instead of four.
-  const stepsP = Promise.all([
+  // Every query at once: one round trip to the database.
+  const [{ data: stepToday }, { data: foodRows }, { data: mindToday }, { count: stackCount }, { count: tickCount }, { data: eveRow }, habits, track] = await Promise.all([
     supabase.from("step_logs").select("steps").eq("day", today).maybeSingle(),
-    getOnTrack(supabase, today, profile),
-  ]);
-  // For the Coach's pep talk: yesterday's food and drink-free days.
-  const pepP = Promise.all([
-    supabase.from("food_logs").select("day, kcal, protein_g").gte("day", addDays(today, -7)).lt("day", today),
-    supabase.from("food_logs").select("day").eq("source", "drink").order("day", { ascending: false }).limit(1),
-    supabase.from("food_logs").select("day").order("day").limit(1),
-    supabase.from("weigh_ins").select("measured_on, weight_kg").order("measured_on", { ascending: false }).limit(1),
-  ]);
-  const mindP = Promise.all([
+    supabase.from("food_logs").select("kcal, protein_g").eq("day", today),
     supabase.from("mind_checkins").select("day").eq("day", today).maybeSingle(),
     supabase.from("stack_items").select("id", { count: "exact", head: true }).is("stopped_on", null),
     supabase.from("stack_ticks").select("item_id", { count: "exact", head: true }).eq("day", today),
-    supabase.from("mind_evenings").select(EVENING_COLS).gt("day", addDays(today, -7)).lte("day", today),
-    supabase.from("skipped_days").select("day_name, reason").eq("day", today).maybeSingle(),
+    supabase.from("mind_evenings").select(EVENING_COLS).eq("day", today).maybeSingle(),
+    getHabits(supabase, today),
+    getOnTrack(supabase, today, profile),
   ]);
-  const habitsP = getHabits(supabase, today);
-  const [week, { data: read }, { data: sleeps }, { data: weekSessions }, owedAll, { data: lastBefore }, { data: foodRows }] = await Promise.all([
-    getWeekState(supabase, today, programP),
-    supabase.from("coach_reads").select("kind, created_at, signals").order("created_at", { ascending: false }).limit(1),
-    supabase.from("sleep_logs").select("night_of, hours, wake_feeling, flags, note").gte("night_of", addDays(today, -7)).order("night_of"),
-    supabase.from("sessions").select("session_date").eq("status", "done").gte("session_date", sunday),
-    getOwed(supabase, today),
-    supabase.from("sessions").select("session_date").eq("status", "done").gte("session_date", addDays(today, -400)).lt("session_date", today).order("session_date", { ascending: false }).limit(1),
-    supabase.from("food_logs").select("kcal, protein_g").eq("day", today),
-  ]);
-  const [{ data: stepToday }, track] = await stepsP;
-  const [{ data: recentFood }, { data: lastDrink }, { data: firstFood }, { data: lastWeigh }] = await pepP;
-  const [{ data: mindToday }, { count: stackCount }, { count: tickCount }, { data: eveRows }, { data: skipRow }] = await mindP;
-  const habits = await habitsP;
-  const skip = skipRow as { day_name: string | null; reason: SkipDayReason } | null;
-  // Evening check-in shows on Today from 17:00 local, and stays for the evening so the Coach's reply shows too.
-  const evenings = (eveRows ?? []) as EveningRow[];
-  const eveToday = evenings.find((e) => e.day === today) ?? null;
   const localHour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", hourCycle: "h23" }).format(new Date()));
-  // After 17:00 the Check-in button on Today opens the evening check-in instead of the morning one.
+  // From 17:00 the evening check-in floats here instead of the morning one. Habits are part of it.
   const evening = localHour >= 17;
-  const eveDone = eveningDone(eveToday);
+  const eveDone = eveningDone(eveRow as EveningRow | null);
+  const habLeft = habitsLeft(habits, today);
   const food = (foodRows ?? []) as { kcal: number; protein_g: Num }[];
   const foodKcal = food.reduce((s, r) => s + Number(r.kcal), 0);
   const foodProtein = food.reduce((s, r) => s + Number(r.protein_g), 0);
-  const night = addDays(today, -1);
-  const nights = (sleeps ?? []) as NightRow[];
-  const lastNight = nights.find((s) => s.night_of === night);
-  const latest = read?.[0];
-  const day = week.nextDay;
-  const brk = week.brk;
-  const weekCount = (weekSessions ?? []).length;
-
-  // A finished session today (custom or kettlebell included) counts as today's workout.
-  const doneToday = !week.inProgress && week.doneToday.length ? week.doneToday : null;
-
-  // Skipped lifts that suit the next workout: the Coach reminds you before you start.
-  const owed = !week.inProgress && !doneToday && day ? owedFor(owedAll, day.name, day.exercises.map((x) => x.name)) : [];
-  const owedNote = owed.length ? (
-    <p style={{ fontSize: 17, lineHeight: 1.45, color: "var(--on-navy)", fontWeight: 600 }}>
-      {owed.length === 1
-        ? `You still owe ${owed[0].name} from ${owed[0].from} (skipped, ${SKIP_LABEL[owed[0].reason]}). Fit it into ${day!.name} today: tap Add once you start.`
-        : `You still owe ${owed.length} skipped lifts: ${owed.map((o) => o.name).join(", ")}. Add them once you start ${day!.name}.`}
-    </p>
-  ) : null;
-
-
-  const yest = addDays(today, -1);
-  const kcalByDay = new Map<string, { kcal: number; protein: number }>();
-  for (const r of (recentFood ?? []) as { day: string; kcal: Num; protein_g: Num }[]) {
-    const t = kcalByDay.get(r.day) ?? { kcal: 0, protein: 0 };
-    t.kcal += Number(r.kcal); t.protein += Number(r.protein_g ?? 0);
-    kcalByDay.set(r.day, t);
-  }
-  const loggedDays = [...kcalByDay.values()].filter((t) => t.kcal >= FULL_DAY_KCAL).length;
-  const y = kcalByDay.get(yest) ?? { kcal: 0, protein: 0 };
-  const drinkDay = (lastDrink?.[0] as { day: string } | undefined)?.day ?? null;
-  const foodStart = (firstFood?.[0] as { day: string } | undefined)?.day ?? null;
-  const dryFrom = drinkDay ? addDays(drinkDay, 1) : foodStart;
-  const before = (lastBefore?.[0] as { session_date: string } | undefined)?.session_date ?? null;
-  const wi = lastWeigh?.[0] as { measured_on: string; weight_kg: Num } | undefined;
-  const pep = pepTalk({
-    today,
-    inProgressTitle: week.inProgress?.title ?? null,
-    doneTodayTitle: doneToday ? doneToday[doneToday.length - 1].title : null,
-    nextDayName: day?.name ?? null,
-    workoutsThisWeek: weekCount,
-    daysSinceWorkout: before ? daysBetween(before, today) : null,
-    roughNight: !!lastNight && (Number(lastNight.hours) < 6 || ["groggy", "tired", "exhausted"].includes(lastNight.wake_feeling ?? "")),
-    yesterday: { ...y, logged: y.kcal >= FULL_DAY_KCAL },
-    targets: { kcal: profile.target_kcal ?? null, protein: profile.protein_g ?? null },
-    dryDays: dryFrom && loggedDays >= 4 ? daysBetween(dryFrom, today) : null,
-    holiday: brk ? { target: brk.workouts_per_week, done: week.breakDone, lastDay: brk.end_date === today } : null,
-    skippedToday: skip ? { reason: skip.reason, day: skip.day_name } : null,
-  });
-
   const tProt = profile.protein_g ?? null;
 
-  // Morning check-in: mood and supplements (sleep hours come from Garmin) in one place, plus the weigh-in on Mon and Thu.
-  const weighDay = isWeighDay(today);
-  const weighedToday = wi?.measured_on === today;
-  const checkParts = [
-    { done: !!mindToday, label: "mood" },
-    { done: (stackCount ?? 0) === 0 || (tickCount ?? 0) >= (stackCount ?? 0), label: "supplements" },
-    ...(weighDay ? [{ done: weighedToday, label: "weigh-in" }] : []),
-  ];
-  const checkLeft = checkParts.filter((c) => !c.done).map((c) => c.label);
-  // One line from the Coach: the punch from today's read, else the first pep line. A read from another day is old news,
-  // and once you've trained, one written before the workout is too.
-  const readDay = latest ? new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date(latest.created_at as string)) : null;
-  const readFits = readDay === today && (!doneToday || latest!.kind === "session");
-  const punchSig = readFits ? (latest!.signals as { punch?: string | null } | null)?.punch : null;
-  // A skip today speaks first: the latest read was written before it.
-  const skippedNow = !!skip && !week.inProgress && !doneToday;
-  const coachLine = skippedNow ? pep : punchSig ?? pep;
+  // Morning check-in: mood and supplements. Sleep comes from Garmin.
+  const checkLeft = [!mindToday ? "mood" : null, (tickCount ?? 0) < (stackCount ?? 0) ? "supplements" : null].filter((c): c is string => !!c);
   const firstName = (profile.display_name ?? "").trim().split(/\s+/)[0] || null;
-  const cardTitle = week.inProgress ? week.inProgress.title : doneToday ? doneToday[doneToday.length - 1].title : day ? day.name : "Rest and recover";
-  const cardSub = day && !week.inProgress && !doneToday ? `${day.exercises.length} lifts` : null;
-
   // Bars: green only once the target is hit, otherwise the bar's own colour.
   const steps = stepToday?.steps == null ? null : Number(stepToday.steps);
   const pct = (v: number, max: number) => Math.max(0, Math.min(100, Math.round((v / max) * 100)));
@@ -157,55 +55,14 @@ export default async function OverviewPage() {
   }
   bars.push({ href: "/steps", label: "Steps", value: `${(steps ?? 0).toLocaleString("en-US")} / ${STEP_GOAL.toLocaleString("en-US")}`, pct: pct(steps ?? 0, STEP_GOAL), color: (steps ?? 0) >= STEP_GOAL ? "var(--jade)" : "var(--kingfisher)" });
 
-  const allCheck = checkLeft.filter((c) => c !== "weigh-in").length === 0;
-  const sessionLabel = week.inProgress ? "In progress" : doneToday ? (brk ? `${week.breakDone} of ${Math.max(brk.workouts_per_week, week.breakDone)} done this week` : "Done today") : skippedNow ? dayOffStatus(skip!.reason) : day ? `${brk ? `Workout ${week.breakDone + 1} of ${Math.max(brk.workouts_per_week, week.breakDone + 1)}` : `Workout ${weekCount + 1} this week`}${cardSub ? ` · ${cardSub}` : ""}` : "Rest day";
-  const restDay = skippedNow || (!week.inProgress && !doneToday && !day);
-  const checkinBtn = evening
-    ? { done: eveDone, due: !eveDone, status: eveDone ? "Done" : "Evening", href: "/mind#evening" }
-    : { done: allCheck, due: !allCheck, status: allCheck ? "Done" : `${checkLeft.filter((c) => c !== "weigh-in").length} left`, href: "/checkin" };
-  const sessionBtn = week.inProgress ? (
-    <Link prefetch={false} href={`/train/session/${week.inProgress.id}`} className="btn" style={{ height: 48, width: "auto", flexShrink: 0, padding: "0 18px", boxShadow: "none" }}>Resume</Link>
-  ) : doneToday ? (
-    <Link prefetch={false} href={`/train/session/${doneToday[doneToday.length - 1].id}`} className="btn" style={{ height: 48, width: "auto", flexShrink: 0, padding: "0 18px", boxShadow: "none" }}>Review</Link>
-  ) : day ? (
-    <PhoneStartForm action={startSession} style={{ flexShrink: 0 }}>
-      <input type="hidden" name="day_id" value={day.id} />
-      <input type="hidden" name="quick" value="1" />
-      <button type="submit" className="btn" style={{ height: 48, width: "auto", padding: "0 20px", boxShadow: "none" }}>Start</button>
-    </PhoneStartForm>
-  ) : null;
+  const cap = (x: string) => x[0].toUpperCase() + x.slice(1);
+  const check = evening
+    ? { due: !eveDone || habLeft > 0, title: "Evening check-in", href: "/mind#evening", status: eveDone ? `${habLeft} habit${habLeft === 1 ? "" : "s"} left` : habLeft ? "How today went, plus habits" : "How today went" }
+    : { due: checkLeft.length > 0, title: "Morning check-in", href: "/checkin", status: `${cap(checkLeft.join(" and ") || "done")}` };
 
   return (
     <main className="screen" style={{ gap: 24 }}>
       <PageHeader gear aboveGap={14} above={fmtDate(today)} title={firstName ? `Hello, ${firstName}` : "Hello"} />
-
-      <StoicCard line={stoicFor(today)} />
-
-      {restDay ? (
-        // Rest day or a skipped day: one slim line with the Coach, no big navy card.
-        <section className="coachcard" aria-label="Today">
-          <span style={{ flex: 1, minWidth: 0 }}>
-            <span className="lab" style={{ display: "block", color: "var(--ember-text)", fontWeight: 800, letterSpacing: ".06em" }}>{sessionLabel.toUpperCase()}</span>
-            <span className="disp" style={{ display: "block", fontSize: 19, fontWeight: 800, lineHeight: 1.25, marginTop: 2 }}>{coachLine}</span>
-          </span>
-        </section>
-      ) : (
-        <section className="feature workout" aria-label="Today's workout" style={{ gap: 12, padding: "14px 14px 16px 18px", borderRadius: 18 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <span style={{ flex: 1, minWidth: 0 }}>
-              <span className="eyebrow" style={{ display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{sessionLabel}</span>
-              <span className="disp" style={{ display: "block", fontSize: 24, fontWeight: 800, lineHeight: 1.15 }}>{cardTitle}</span>
-            </span>
-            {sessionBtn}
-          </div>
-          {/* The Coach's line lives in the workout card: it's almost always about this session. */}
-          <div style={{ paddingTop: 12, borderTop: "1px solid rgba(255,255,255,.3)", color: "#fff" }}>
-            <span style={{ display: "block", fontSize: 14, fontWeight: 800, letterSpacing: ".06em", color: "#ffe9dd" }}>COACH</span>
-            <span style={{ display: "block", fontSize: 17, fontWeight: 700, lineHeight: 1.35, marginTop: 2 }}>{coachLine}</span>
-          </div>
-          {owedNote && !week.inProgress && !doneToday ? owedNote : null}
-        </section>
-      )}
 
       {/* The answer only. The score and the numbers behind it live on Progress. */}
       {track ? (
@@ -220,9 +77,9 @@ export default async function OverviewPage() {
         </Link>
       ) : null}
 
-      <InstallCard />
+      <StoicCard line={stoicFor(today)} />
 
-      {checkinBtn.due ? <TodayLog checkin={checkinBtn} /> : null}
+      <InstallCard />
 
       <section aria-label="Today so far" style={{ display: "grid", gap: 8 }}>
         {bars.map((b) => (
@@ -238,6 +95,7 @@ export default async function OverviewPage() {
 
       {habits.length ? <HabitsSection habits={habits} today={today} compact /> : null}
 
+      {check.due ? <CheckFloat key={check.title} id={`${today}:${evening ? "evening" : "morning"}`} href={check.href} title={check.title} status={check.status} evening={evening} /> : null}
       <AskBox />
     </main>
   );

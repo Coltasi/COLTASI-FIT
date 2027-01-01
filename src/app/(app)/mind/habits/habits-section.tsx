@@ -1,12 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { IconChevron } from "@/components/icons";
-import { useEffect, useState, useTransition } from "react";
+import { IconCheck, IconX } from "@/components/icons";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { addDays, daysBetween, fmtDate, weekStartOf } from "@/lib/dates";
-import { logHabit } from "./actions";
 
 export type Habit = { id: string; name: string; kind: "build" | "cut"; line: string | null; source: "breathwork" | "journaling" | null; created_on: string; done: Record<string, boolean> };
 
@@ -31,14 +30,10 @@ function weekScore(h: Habit, start: string, today: string) {
   return { yes, of, ratio, tone: ratio >= 0.7 ? GOOD : ratio >= 0.4 ? MID : BAD };
 }
 
-/** compact is the Today screen's card: the line and today's answers, with trends left on Mind. */
+/** Habit trends. Logging happens once, in the evening check-in. compact is Today's card: the line and the last 7 days; Mind has 8 weeks. */
 export function HabitsSection({ habits, today, compact = false }: { habits: Habit[]; today: string; compact?: boolean }) {
-  const [day, setDay] = useState(today);
-  const [open, setOpen] = useState(false);
-  const [local, setLocal] = useState<Record<string, boolean>>({});
   const [picked, setPicked] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
-  const [, start] = useTransition();
   const router = useRouter();
   // Only worth asking Garmin while today or yesterday has no breathwork yet.
   const watched = habits.some((h) => h.source === "breathwork" && !(h.done[today] && h.done[addDays(today, -1)]));
@@ -57,56 +52,31 @@ export function HabitsSection({ habits, today, compact = false }: { habits: Habi
     });
   }, [watched, router]);
 
-  const rows = habits.map((h) => {
-    const done = { ...h.done };
-    for (const [k, v] of Object.entries(local)) {
-      const [id, d] = k.split("|");
-      if (id === h.id) done[d] = v;
-    }
-    return { ...h, done };
-  });
   // One line a day, in turn: the habit's line holds one per row.
   const lines = habits.find((h) => h.line)?.line?.split("\n").filter(Boolean) ?? [];
   const line = lines[daysBetween("2026-12-27", today) % lines.length];
   const weeks = Array.from({ length: WEEKS }, (_, i) => addDays(weekStartOf(today), -7 * (WEEKS - 1 - i)));
 
   // The line shows at the top and has nothing to tick.
-  const shownRows = rows.filter((h) => !h.line);
+  const shownRows = habits.filter((h) => !h.line);
   const daily = shownRows.filter((h) => h.kind === "build");
   const vices = shownRows.filter((h) => h.kind === "cut");
 
-  // Done means every habit has a yes or no today; breathwork has to come in from the watch.
-  const left = shownRows.filter((h) => (h.source === "breathwork" ? h.done[today] !== true : !(today in h.done))).length;
-
-  const answer = (id: string, done: boolean) => {
-    const key = `${id}|${day}`;
-    const forDay = day;
-    setError(null);
-    setLocal((x) => ({ ...x, [key]: done }));
-    start(async () => {
-      const r = await logHabit(id, forDay, done).catch(() => ({ error: "Couldn't save. Check your signal and try again." }));
-      if (r.error) {
-        setError(r.error);
-        setLocal((x) => Object.fromEntries(Object.entries(x).filter(([k]) => k !== key)));
-      }
-    });
-  };
-
-  /** Green is the good answer: yes for a habit to build, no for one to cut. */
-  const yesNo = (h: Habit) => (
-    <span style={{ display: "flex", gap: 6, flexShrink: 0 }}>
-      {([true, false] as const).map((v) => {
-        const on = h.done[day] === v;
-        const tone = v === (h.kind === "build") ? GOOD : BAD;
+  // Today's card: one square a day, a tick for a good day and a cross for a bad one.
+  const week = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
+  const weekRow = (h: Habit) => (
+    <div key={h.id} className="habrow">
+      <span style={{ fontSize: 17, fontWeight: 700, minWidth: 0, overflowWrap: "anywhere" }}>{h.name}</span>
+      {week.map((d) => {
+        const good = d in h.done ? h.done[d] === (h.kind === "build") : null;
         return (
-          <button key={String(v)} type="button" aria-pressed={on} aria-label={`${h.name}: ${v ? "Yes" : "No"}`} onClick={() => answer(h.id, v)}
-            style={{ minWidth: 60, minHeight: 48, borderRadius: 12, font: "inherit", fontSize: 16, fontWeight: 700, cursor: "pointer",
-              border: `1px solid ${on ? tone.fg : "var(--line-strong)"}`, background: on ? tone.fg : "var(--surface)", color: on ? "#fff" : "var(--navy)" }}>
-            {v ? "Yes" : "No"}
-          </button>
+          <span key={d} role="img" aria-label={`${fmtDate(d)}: ${good == null ? "no answer" : h.done[d] ? "yes" : "no"}`} className="habday"
+            style={{ background: good == null ? "var(--track)" : good ? "var(--good-fill)" : "var(--bad-fill)" }}>
+            {good == null ? null : good ? <IconCheck size={14} /> : <IconX size={12} />}
+          </span>
         );
       })}
-    </span>
+    </div>
   );
 
   const trend = (h: Habit) => {
@@ -146,59 +116,30 @@ export function HabitsSection({ habits, today, compact = false }: { habits: Habi
         </section>
       ) : null}
 
-      <section className="card" style={{ padding: 0, overflow: "hidden" }}>
-        {compact ? (
-          // On Today the line and the way into the answers are one teal block, set against the orange workout card.
-          <div style={{ background: TEAL, color: "#fff", padding: "16px 16px 14px", display: "grid", gap: 14 }}>
-            {line ? <div>{lineText}</div> : null}
-            <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)}
-              style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 48, padding: "0 12px 0 14px", border: 0, borderRadius: 12, background: "#fff", color: TEAL, font: "inherit", fontSize: 17, fontWeight: 800, textAlign: "left", cursor: "pointer" }}>
-              <span style={{ flex: 1 }}>Habits</span>
-              <span>{left ? `${left} left` : "Done \u2713"}</span>
-              <span aria-hidden style={{ display: "flex", transform: open ? "rotate(90deg)" : "none" }}><IconChevron /></span>
-            </button>
-          </div>
-        ) : null}
-        <div style={{ padding: compact && !open ? 0 : 16, display: "grid", gap: 14 }}>
-        {compact ? null : <p className="sec">Habits</p>}
-        {compact && !open ? null : (
-        <>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-          {([[today, "Today"], [addDays(today, -1), "Yesterday"]] as const).map(([d, l]) => (
-            <button key={d} type="button" className={`chip${day === d ? " on" : ""}`} aria-pressed={day === d} onClick={() => setDay(d)}>{l}</button>
-          ))}
-        </div>
-        {daily.map((h) => (
-          <div key={h.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, minHeight: 48 }}>
-            <span style={{ fontSize: 17, fontWeight: 700 }}>{h.name}</span>
-            {h.source === "breathwork" ? (
-              <span className={`tag ${h.done[day] ? "jade" : "neutral"}`}>{h.done[day] ? "Done, from Garmin" : "Not on Garmin yet"}</span>
-            ) : yesNo(h)}
-          </div>
-        ))}
-        {vices.length ? (
-          <details>
-            <summary style={{ minHeight: 48, display: "list-item", paddingTop: 10, fontSize: 17, fontWeight: 700, cursor: "pointer" }}>Vices</summary>
-            <div style={{ display: "grid", gap: 14, paddingTop: 8 }}>
-              {vices.map((h) => (
-                <div key={h.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-                  <span style={{ fontSize: 17, fontWeight: 700 }}>{h.name}</span>
-                  {yesNo(h)}
-                </div>
-              ))}
+      {compact ? (
+        <section className="card" aria-label="Habits" style={{ padding: 0, overflow: "hidden" }}>
+          {line ? <div style={{ background: TEAL, color: "#fff", padding: "16px 16px 18px" }}>{lineText}</div> : null}
+          <div style={{ padding: 16, display: "grid", gap: 12 }}>
+            <div className="habrow">
+              <span className="sec">Habits</span>
+              {week.map((d) => <span key={d} aria-hidden style={{ textAlign: "center", fontSize: 15, fontWeight: d === today ? 800 : 600, color: d === today ? "var(--navy)" : "var(--muted)" }}>{"SMTWTFS"[new Date(d + "T12:00:00Z").getUTCDay()]}</span>)}
             </div>
-          </details>
-        ) : null}
-        {error ? <p className="err">{error}</p> : null}
-        {compact ? <Link prefetch={false} href="/mind" className="ghost">See trends</Link> : null}
-        </>
-        )}
-        </div>
-      </section>
+            {daily.map(weekRow)}
+            {vices.length ? (
+              <details>
+                <summary style={{ minHeight: 48, display: "list-item", paddingTop: 10, fontSize: 17, fontWeight: 700, cursor: "pointer" }}>Vices</summary>
+                <div style={{ display: "grid", gap: 12, paddingTop: 8 }}>{vices.map(weekRow)}</div>
+              </details>
+            ) : null}
+            {error ? <p className="err">{error}</p> : null}
+            <Link prefetch={false} href="/mind" className="ghost">See 8 weeks</Link>
+          </div>
+        </section>
+      ) : null}
 
       {compact ? null : (
       <section className="card" style={{ padding: 16, display: "grid", gap: 18 }}>
-        <p className="sec">Trends, last 8 weeks</p>
+        <p className="sec">Habits, last 8 weeks</p>
         {daily.map(trend)}
         {vices.length ? (
           <details>
@@ -206,6 +147,7 @@ export function HabitsSection({ habits, today, compact = false }: { habits: Habi
             <div style={{ display: "grid", gap: 18, paddingTop: 8 }}>{vices.map(trend)}</div>
           </details>
         ) : null}
+        {error ? <p className="err">{error}</p> : null}
         <p className="cap">Taller and greener is better. For cut-back habits, that means fewer yes days.</p>
       </section>
       )}

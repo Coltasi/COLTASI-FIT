@@ -7,16 +7,20 @@ import { enqueue } from "@/lib/offline/outbox";
 import { useSync } from "@/lib/offline/use-sync";
 import { REFLECT_EVENT, runReflects, wantReflect } from "@/lib/offline/me";
 import { SupportCard } from "./support-card";
+import { habitsLeft } from "@/lib/habits";
+import { HabitAnswers, useHabitAnswers } from "./habits/habit-answers";
+import type { Habit } from "./habits/habits-section";
 
 /** Chosen answer: terracotta, same as a ticked supplement. */
 const ON = { background: "var(--rust)", color: "#fff" } as const;
 
 /**
- * Evening check-in: four questions, each a four-step answer, each with an optional note.
+ * Evening check-in: four questions, each a four-step answer, each with an optional note, then the day's habits.
  * Taps save on their own. Once all four are answered the Coach reads them (and the week) and replies here.
  */
-function EveningCard({ day, row, week, past, onSwitch }: { day: string; row: EveningRow | null; week: EveningWeek; past?: boolean; onSwitch?: () => void }) {
+function EveningCard({ day, row, week, habits, past, onSwitch }: { day: string; row: EveningRow | null; week: EveningWeek; habits: Habit[]; past?: boolean; onSwitch?: () => void }) {
   const sync = useSync();
+  const hab = useHabitAnswers(habits, day);
   const base: EveningRow = row ?? { day, enjoyed: null, connected: null, spoke_up: null, stress: null };
   const [tapped, setTapped] = useState<Partial<EveningRow>>({});
   // What the page was built with, then anything still waiting on the phone, then what was just tapped.
@@ -68,7 +72,7 @@ function EveningCard({ day, row, week, past, onSwitch }: { day: string; row: Eve
           <p className="sec">{past ? "Yesterday evening" : "Evening check-in"}</p>
           <p className="cap" style={{ fontWeight: 700, color: past ? "var(--ember-text)" : undefined }}>{past ? fmtDay(day) : `Today, ${fmtDay(day)}`}</p>
         </div>
-        {done ? <span className="tag jade">Done</span> : null}
+        {done && !hab.left ? <span className="tag jade">Done</span> : null}
       </div>
       {onSwitch ? <button type="button" className="pill" onClick={onSwitch} style={{ justifySelf: "start" }}>{past ? "Back to today" : "Missed yesterday?"}</button> : null}
 
@@ -96,30 +100,32 @@ function EveningCard({ day, row, week, past, onSwitch }: { day: string; row: Eve
           </div>
         </div>
       ) : done ? null : (
-        <p className="cap">Answer all four and the Coach will read them, notes included.</p>
+        <p className="cap">Answer all four questions and the Coach will read them, notes included.</p>
       )}
       {done && !coach && !reading && !sync.online && !worrying ? <p className="cap">Saved on your phone. The Coach reads it once you&apos;re back online.</p> : null}
+
+      <HabitAnswers rows={hab.rows} day={day} error={hab.error} answer={hab.answer} />
     </section>
   );
 }
 
 /** Today's evening check-in, with a way back to yesterday's if it was left unfinished. */
-export function EveningSection({ day, rows, week }: { day: string; rows: EveningRow[]; week: EveningWeek }) {
+export function EveningSection({ day, rows, week, habits }: { day: string; rows: EveningRow[]; week: EveningWeek; habits: Habit[] }) {
   const yesterday = addDays(day, -1);
   const todayRow = rows.find((e) => e.day === day) ?? null;
   const yesterdayRow = rows.find((e) => e.day === yesterday) ?? null;
   const [showPast, setShowPast] = useState(false);
-  const offer = showPast || !eveningDone(yesterdayRow);
+  const offer = showPast || !eveningDone(yesterdayRow) || habitsLeft(habits, yesterday) > 0;
   // Both stay mounted once opened, so switching back and forth keeps what was just tapped.
   const [opened, setOpened] = useState(false);
   return (
     <>
       <div hidden={showPast}>
-        <EveningCard key={day} day={day} row={todayRow} week={week} onSwitch={offer ? () => { setOpened(true); setShowPast(true); } : undefined} />
+        <EveningCard key={day} day={day} row={todayRow} week={week} habits={habits} onSwitch={offer ? () => { setOpened(true); setShowPast(true); } : undefined} />
       </div>
       {opened ? (
         <div hidden={!showPast}>
-          <EveningCard key={yesterday} day={yesterday} row={yesterdayRow} week={week} past onSwitch={() => setShowPast(false)} />
+          <EveningCard key={yesterday} day={yesterday} row={yesterdayRow} week={week} habits={habits} past onSwitch={() => setShowPast(false)} />
         </div>
       ) : null}
     </>
