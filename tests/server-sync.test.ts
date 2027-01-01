@@ -89,6 +89,15 @@ describe("fiber and eating out", () => {
     await send([300, { a: "food", entry: { ...entry, source: "out", place: " Can Pepe ", fiber_g: 8 }, savedId: null, amount: null, save: null }]);
     expect(writes()[0].payload).toMatchObject({ source: "out", place: "Can Pepe", fiber_g: 8 });
   });
+  it("saves a dish with its ingredients", async () => {
+    await send([302, { a: "food", entry: { ...entry, source: "manual" }, savedId: null, amount: null, save: { id: id(52), label, amount: 1, recipe: [{ name: "Oats", label, amount: 40, savedId: null }] } }]);
+    expect(writes().find((c) => c.table === "saved_foods")!.payload).toMatchObject({ recipe: [{ name: "Oats", amount: 40 }] });
+  });
+  it("saves a new food without logging it", async () => {
+    await send([303, { a: "savedPut", id: id(53), name: "Baking powder", label: { ...label, fiber_g: 0 }, amount: 11, at: entry.at }]);
+    expect(writes().map((c) => c.table)).toEqual(["saved_foods"]);
+    expect(writes()[0].payload).toMatchObject({ id: id(53), name: "Baking powder", fiber_g: 0, last_amount: 11 });
+  });
   it("never wipes a saved food's fiber when an older app sends the label", async () => {
     await send([301, { a: "food", entry: { ...entry, source: "saved" }, savedId: null, amount: 1, save: { id: id(51), label, amount: 1 } }]);
     expect(writes().find((c) => c.table === "saved_foods")!.payload).not.toHaveProperty("fiber_g");

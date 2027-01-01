@@ -57,8 +57,10 @@ export function draftAmount(d: Draft) {
 
 const fmt = (n: number) => String(Math.round(n * 10) / 10);
 
-export function Portion({ draft: d, onChange, saveIt, onSaveIt, busy, onSubmit }: {
+export function Portion({ draft: d, onChange, saveIt, onSaveIt, busy, onSubmit, forDish }: {
   draft: Draft; onChange: (d: Draft) => void; saveIt: boolean; onSaveIt: (v: boolean) => void; busy: boolean; onSubmit: () => void;
+  /** The food is going into a dish, not being eaten on its own. */
+  forDish?: boolean;
 }) {
   const set = (patch: Partial<Draft>) => onChange({ ...d, ...patch });
   const label = draftLabel(d);
@@ -128,7 +130,7 @@ export function Portion({ draft: d, onChange, saveIt, onSaveIt, busy, onSubmit }
       )}
 
       <div style={{ display: "grid", gap: 8 }}>
-        <span className="flab" style={{ margin: 0 }}>How much did you have?</span>
+        <span className="flab" style={{ margin: 0 }}>{forDish ? "How much went in?" : "How much did you have?"}</span>
         {grams ? (
           <label style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <input className="fld" inputMode="decimal" aria-label={unit === "ml" ? "Millilitres had" : "Grams eaten"} placeholder={unit === "ml" ? "Amount" : "Weight"} value={d.amount} onChange={(e) => set({ amount: e.target.value })} style={{ width: 120 }} />
@@ -154,13 +156,13 @@ export function Portion({ draft: d, onChange, saveIt, onSaveIt, busy, onSubmit }
         {eaten ? (
           <>
             <p style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "baseline" }}>
-              <span className="ln">You had {grams ? `${fmt(amount!)} ${unit}` : `${fractionLabel(amount!)} ${amount! > 1 ? "packs" : "pack"}`}</span>
+              <span className="ln">{forDish ? "In the dish:" : "You had"} {grams ? `${fmt(amount!)} ${unit}` : `${fractionLabel(amount!)} ${amount! > 1 ? "packs" : "pack"}`}</span>
               <span className="num" style={{ fontSize: 20, fontWeight: 800 }}>{eaten.kcal} kcal</span>
             </p>
             <p className="cap" style={{ marginTop: 2 }}>{macroLine(eaten)}</p>
           </>
         ) : (
-          <p className="cap">{label ? "Enter how much you had to see the totals." : "Fill in the calories to see the totals."}</p>
+          <p className="cap">{label ? `Enter how much ${forDish ? "went in" : "you had"} to see the totals.` : "Fill in the calories to see the totals."}</p>
         )}
       </div>
 
@@ -171,7 +173,7 @@ export function Portion({ draft: d, onChange, saveIt, onSaveIt, busy, onSubmit }
         </label>
       )}
       <button type="button" className="btn" style={{ height: 50, boxShadow: "none" }} disabled={busy} onClick={onSubmit}>
-        {busy ? "Logging…" : "Log it"}
+        {busy ? "Logging…" : forDish ? "Add to dish" : "Log it"}
       </button>
     </div>
   );

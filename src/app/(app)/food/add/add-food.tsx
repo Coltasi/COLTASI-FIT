@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { IconGlass, IconCamera, IconFood, IconImage, IconPen, IconSearch, IconX } from "@/components/icons";
+import { IconGlass, IconCamera, IconFood, IconImage, IconPen, IconScale, IconSearch, IconX } from "@/components/icons";
 import { estimateFood } from "../actions";
 import { enqueue, flushFood, uuid } from "@/lib/offline/outbox";
 import { refreshFood, useFoodKit } from "@/lib/offline/food";
@@ -16,26 +16,15 @@ import { HeldPhotos } from "../held-photos";
 import { HeldMeals } from "../held-meals";
 import { EatingOut, type OutEntry } from "./eating-out";
 import { Portion, type Draft, draftLabel, draftAmount, labelKey } from "./portion";
+import { Dish, dishFrom, emptyDish, storedDish, type DishDraft, type DishLog } from "./dish";
+import { shrinkToDataUrl, withTimeout } from "./photo";
+import type { Ingredient } from "@/lib/dish";
 import { portionText, scale, type Label } from "@/lib/portion";
 
 export type Saved = SavedFood;
 
-/** A photo read that takes longer than this is treated as no signal. */
-const READ_TIMEOUT_MS = 30_000;
-const withTimeout = <T,>(p: Promise<T>) => Promise.race([p, new Promise<never>((_, no) => setTimeout(() => no(new Error("timeout")), READ_TIMEOUT_MS))]);
 const str = (n: number | null | undefined) => (n == null ? "" : String(n));
 const blank: Draft = { name: "", kcal: "", protein: "", carbs: "", fat: "", fiber: "", per: "100g", packG: "", amount: "", source: "manual" };
-
-/** Shrinks a phone photo to at most `max` px on the long side and returns a JPEG data URL. */
-async function shrinkToDataUrl(file: File, max = 1024): Promise<string> {
-  const bmp = await createImageBitmap(file);
-  const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
-  const c = document.createElement("canvas");
-  c.width = Math.round(bmp.width * scale);
-  c.height = Math.round(bmp.height * scale);
-  c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
-  return c.toDataURL("image/jpeg", 0.8);
-}
 
 /** `onDone`: set by the on-phone screen, which closes this itself instead of going to another page. */
 export function AddFood({ day, back, saved: fromServer, onDone }: { day: string; back: string; saved: Saved[]; onDone?: () => void }) {
@@ -53,6 +42,10 @@ export function AddFood({ day, back, saved: fromServer, onDone }: { day: string;
   const [err, setErr] = useState<string | null>(null);
   const [photo, setPhoto] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
+  // Building a dish from several foods takes over the screen, like the entry panel does.
+  const [dish, setDish] = useState<DishDraft | null>(null);
+  const [unfinished, setUnfinished] = useState<DishDraft | null>(null);
+  useEffect(() => { const t = setTimeout(() => setUnfinished(storedDish()), 0); return () => clearTimeout(t); }, []);
   const [saveIt, setSaveIt] = useState(true);
   const [manage, setManage] = useState(false);
   // One box for everything: typing filters saved foods, and the same words feed Estimate when nothing matches.
@@ -74,13 +67,14 @@ export function AddFood({ day, back, saved: fromServer, onDone }: { day: string;
   // The entry panel takes over the screen, so it opens at the top without scrolling to find it.
   // Closing it puts you back where you were. Nothing else here moves the page.
   const returnY = useRef(0);
-  const open = !!draft || out;
+  const open = !!draft || out || !!dish;
   const wasOpen = useRef(false);
   useLayoutEffect(() => {
     if (open === wasOpen.current) return;
     wasOpen.current = open;
     window.scrollTo(0, open ? 0 : returnY.current);
   }, [open]);
+  const openDish = (d: DishDraft) => { if (!open) returnY.current = window.scrollY; setErr(null); setDraft(null); setDish(d); };
   const openDraft = (d: Draft) => { returnY.current = window.scrollY; setDraft(d); };
 
   const openOut = () => { returnY.current = window.scrollY; setErr(null); setHeld(null); setOut(true); };
@@ -117,7 +111,7 @@ export function AddFood({ day, back, saved: fromServer, onDone }: { day: string;
   };
 
   /** Saves on the phone first; the outbox sends it. */
-  async function put(entry: Omit<FoodEntry, "id" | "day" | "at">, rest: { savedId: string | null; amount: number | null; save: { label: Label; amount: number } | null }) {
+  async function put(entry: Omit<FoodEntry, "id" | "day" | "at">, rest: { savedId: string | null; amount: number | null; save: { label: Label; amount: number; recipe?: Ingredient[] } | null }) {
     const bad = numbersProblem(entry) ?? (rest.save ? numbersProblem(rest.save.label, "The label") : null);
     if (bad) return bad;
     try {
@@ -136,6 +130,23 @@ export function AddFood({ day, back, saved: fromServer, onDone }: { day: string;
     if (!problem) logged(e.name, e.kcal, e.protein_g);
     return problem;
   }
+
+  async function logDish(d: DishLog) {
+    const problem = await put({ name: d.name, ...d.macros, portion: d.portion, source: "manual" },
+      { savedId: null, amount: null, save: d.save ? { label: d.label, amount: d.amount, recipe: d.recipe } : null });
+    if (problem) return problem;
+    setDish(null); setUnfinished(null);
+    logged(d.name, d.macros.kcal, d.macros.protein_g);
+    return null;
+  }
+
+  /** Opens a saved dish to make it again. An unfinished one is only replaced if you say so. */
+  function remake(s: Saved) {
+    const left = storedDish();
+    if (left && !confirm(`Replace your unfinished ${left.name.trim() || "dish"}?`)) return;
+    openDish(dishFrom(s, saved));
+  }
+  const recipeOf = draft?.savedId ? saved.find((s) => s.id === draft.savedId && s.recipe?.length) : undefined;
 
   async function tapSaved(s: Saved) {
     if (manage) {
@@ -225,6 +236,11 @@ export function AddFood({ day, back, saved: fromServer, onDone }: { day: string;
     logged(draft.name.trim(), m.kcal, m.protein_g);
   }
 
+  if (dish) {
+    return <Dish start={dish} saved={saved} online={online} onLog={logDish}
+      onClose={() => { setUnfinished(storedDish()); setDish(null); }} />;
+  }
+
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       {open ? null : <div style={{ position: "relative" }}>
@@ -253,9 +269,14 @@ export function AddFood({ day, back, saved: fromServer, onDone }: { day: string;
               <IconPen size={18} />Type it in
             </button>
           </div>
-          <button type="button" disabled={!!busy} onClick={openOut} style={{ ...blueBtn, width: "100%" }}>
-            <IconFood size={20} />Eating out
-          </button>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 10 }}>
+            <button type="button" disabled={!!busy} onClick={openOut} style={blueBtn}>
+              <IconFood size={20} />Eating out
+            </button>
+            <button type="button" disabled={!!busy} onClick={() => openDish(unfinished ?? emptyDish())} style={blueBtn}>
+              <IconScale size={20} />{unfinished ? "Finish dish" : "Build a dish"}
+            </button>
+          </div>
         </div>
       ) : null}
       <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { onPhoto(e.target.files?.[0]); e.target.value = ""; }} />
@@ -305,6 +326,7 @@ export function AddFood({ day, back, saved: fromServer, onDone }: { day: string;
       ) : null}
       {draft ? (
         <>
+          {recipeOf ? <button type="button" disabled={busy === "log"} onClick={() => remake(recipeOf)} style={{ ...blueBtn, width: "100%" }}>Change the ingredients</button> : null}
           <Portion draft={draft} onChange={setDraft} saveIt={saveIt} onSaveIt={setSaveIt} busy={busy === "log"} onSubmit={submit} />
           {err ? <p className="err" role="alert">{err}</p> : null}
           <button type="button" className="btn2" disabled={busy === "log"} onClick={() => { setDraft(null); setErr(null); setPhoto(null); }} style={{ height: 50, width: "100%" }}>

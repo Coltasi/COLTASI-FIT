@@ -1,3 +1,4 @@
+import type { Ingredient } from "@/lib/dish";
 import type { SEx } from "@/app/(app)/train/session/[id]/lift";
 import type { Candidate, LastTime } from "@/lib/data";
 import type { Owed, SkipReason } from "@/lib/owed";
@@ -93,12 +94,14 @@ export type FoodEdit = { id: string; name: string; kcal: number; protein_g: numb
 
 export type FoodOp =
   /** `savedId`: logged from this saved food. `save`: create or refresh a saved food with this label. */
-  | { a: "food"; entry: FoodEntry; savedId: string | null; amount: number | null; save: { id: string; label: Label; amount: number } | null }
+  | { a: "food"; entry: FoodEntry; savedId: string | null; amount: number | null; save: { id: string; label: Label; amount: number; recipe?: Ingredient[] } | null }
   | { a: "foodDrink"; id: string; day: string; kind: DrinkKind; count: number; at: string }
   | { a: "foodEdit"; edits: FoodEdit[] }
-  | { a: "savedDelete"; savedId: string };
+  | { a: "savedDelete"; savedId: string }
+  /** Saves a food without logging it: a new one added while building a dish. */
+  | { a: "savedPut"; id: string; name: string; label: Label; amount: number; at: string };
 
-export const isFoodOp = (op: Op): op is FoodOp => op.a === "food" || op.a === "foodDrink" || op.a === "foodEdit" || op.a === "savedDelete";
+export const isFoodOp = (op: Op): op is FoodOp => op.a === "food" || op.a === "foodDrink" || op.a === "foodEdit" || op.a === "savedDelete" || op.a === "savedPut";
 
 export type QueuedOp = { opId: string; op: Op; createdAt: number; seq?: number };
 

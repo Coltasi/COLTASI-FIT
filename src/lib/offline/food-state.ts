@@ -1,9 +1,12 @@
 import { DRINKS, drinkName } from "@/lib/drinks";
+import type { Ingredient } from "@/lib/dish";
 import type { Label } from "@/lib/portion";
 import { latestMeals, type PastMeal } from "@/lib/eating-out";
 import type { FoodEntry, FoodOp } from "./types";
 
-export type SavedFood = { id: string; name: string; label: Label; lastAmount: number | null };
+export type SavedFood = { id: string; name: string; label: Label; lastAmount: number | null;
+  /** What went into it, for a dish built in the app. */
+  recipe?: Ingredient[] | null };
 /** The food screens' data as kept on the phone: saved foods, recent days and targets. */
 export type FoodKit = {
   /** First day whose entries are all here. */
@@ -30,6 +33,11 @@ export function applyFoodOp(kit: FoodKit, op: FoodOp): FoodKit {
   const add = (e: FoodEntry, savedId: string | null) => [...kit.entries.filter((x) => x.id !== e.id), { ...e, savedId }];
   if (op.a === "foodDrink") return { ...kit, entries: add(drinkEntry(op), null) };
   if (op.a === "savedDelete") return { ...kit, saved: kit.saved.filter((s) => s.id !== op.savedId) };
+  if (op.a === "savedPut") {
+    const old = kit.saved.find((s) => same(s.name, op.name));
+    const row: SavedFood = { id: old?.id ?? op.id, name: op.name, label: op.label, lastAmount: op.amount, recipe: old?.recipe ?? null };
+    return { ...kit, saved: [row, ...kit.saved.filter((s) => s.id !== row.id)] };
+  }
   if (op.a === "foodEdit") {
     const by = new Map(op.edits.map((e) => [e.id, e]));
     const outs = kit.outs?.flatMap((m) => {
@@ -51,7 +59,7 @@ export function applyFoodOp(kit: FoodKit, op: FoodOp): FoodKit {
   let savedId = op.savedId;
   if (op.save) {
     const old = saved.find((s) => same(s.name, op.entry.name));
-    const row: SavedFood = { id: old?.id ?? op.save.id, name: op.entry.name, label: op.save.label, lastAmount: op.save.amount };
+    const row: SavedFood = { id: old?.id ?? op.save.id, name: op.entry.name, label: op.save.label, lastAmount: op.save.amount, recipe: op.save.recipe ?? old?.recipe ?? null };
     saved = [row, ...saved.filter((s) => s.id !== row.id)];
     savedId = row.id;
   } else if (savedId) {

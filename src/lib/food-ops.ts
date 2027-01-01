@@ -3,6 +3,7 @@ import type { createClient } from "@/lib/supabase/server";
 import { addDays, todayIn } from "@/lib/dates";
 import { BadOp } from "@/lib/train-ops";
 import { clampKcal, clampP, okAmount, okG, optG } from "@/lib/food-shared";
+import { cleanRecipe } from "@/lib/dish";
 import { isDrinkKind } from "@/lib/drinks";
 import { drinkEntry } from "@/lib/offline/food-state";
 import type { FoodEntry, FoodOp } from "@/lib/offline/types";
@@ -49,6 +50,8 @@ async function logOne(c: Ctx, op: Extract<FoodOp, { a: "food" }>) {
       base_g: okG(l.baseG), pack_g: okG(l.packG), unit: l.unit === "ml" ? "ml" : "g", last_amount: okAmount(op.save.amount), last_used: used,
       // Left alone when an older version of the app, which doesn't know about fiber, sends the label.
       ...(l.fiber_g !== undefined ? { fiber_g: optG(l.fiber_g) } : {}),
+      // Only a dish sends one. Left out otherwise, so logging it from its label never wipes its ingredients.
+      ...(op.save.recipe ? { recipe: cleanRecipe(op.save.recipe) } : {}),
     };
     // Same name already saved: refresh it with the latest label instead of adding a duplicate.
     const { data: old, error } = await byName(c, name);
@@ -79,6 +82,24 @@ async function logOne(c: Ctx, op: Extract<FoodOp, { a: "food" }>) {
   await insertEntry(c, op.entry, savedId);
 }
 
+/** Saves a food without logging it. */
+async function putSaved(c: Ctx, op: Extract<FoodOp, { a: "savedPut" }>) {
+  const name = String(op.name ?? "").trim().slice(0, 80);
+  if (!name || !op.label) throw new BadOp("no name");
+  if (!isUuid(op.id)) throw new BadOp("bad id");
+  const l = op.label;
+  const row = {
+    name, kcal: clampKcal(l.kcal), protein_g: clampP(l.protein_g), carbs_g: optG(l.carbs_g), fat_g: optG(l.fat_g),
+    base_g: okG(l.baseG), pack_g: okG(l.packG), unit: l.unit === "ml" ? "ml" : "g", last_amount: okAmount(op.amount), last_used: isoOr(op.at),
+    ...(l.fiber_g !== undefined ? { fiber_g: optG(l.fiber_g) } : {}),
+  };
+  const { data: old, error } = await byName(c, name);
+  fail(error);
+  fail((old
+    ? await c.supabase.from("saved_foods").update(row).eq("id", old.id)
+    : await c.supabase.from("saved_foods").upsert({ id: op.id, ...row }, { onConflict: "id" })).error);
+}
+
 export async function runFoodOp(c: Ctx, op: FoodOp): Promise<void> {
   if (op.a === "food") return logOne(c, op);
   if (op.a === "foodDrink") {
@@ -86,6 +107,7 @@ export async function runFoodOp(c: Ctx, op: FoodOp): Promise<void> {
     if (!isDrinkKind(op.kind) || !(n >= 1 && n <= 20)) throw new BadOp("bad drink");
     return insertEntry(c, drinkEntry({ ...op, count: n }), null, n);
   }
+  if (op.a === "savedPut") return putSaved(c, op);
   if (op.a === "savedDelete") {
     if (isUuid(op.savedId)) fail((await c.supabase.from("saved_foods").delete().eq("id", op.savedId)).error);
     return;
