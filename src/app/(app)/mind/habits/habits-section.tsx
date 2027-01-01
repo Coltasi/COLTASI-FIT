@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { IconCheck, IconX } from "@/components/icons";
+import { IconCheck, IconChevron, IconX } from "@/components/icons";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -119,9 +119,11 @@ export function HabitsSection({ habits, today, compact = false }: { habits: Habi
       {compact ? (
         <section className="card" aria-label="Habits" style={{ padding: 0, overflow: "hidden" }}>
           {line ? <div style={{ background: TEAL, color: "#fff", padding: "16px 16px 18px" }}>{lineText}</div> : null}
-          <div style={{ padding: 16, display: "grid", gap: 12 }}>
+          <details className="habdrop">
+            <summary><span className="sec" style={{ flex: 1 }}>Habits</span><span aria-hidden className="habchev"><IconChevron /></span></summary>
+            <div style={{ padding: "0 16px 16px", display: "grid", gap: 12 }}>
             <div className="habrow">
-              <span className="sec">Habits</span>
+              <span className="cap">Last 7 days</span>
               {week.map((d) => <span key={d} aria-hidden style={{ textAlign: "center", fontSize: 15, fontWeight: d === today ? 800 : 600, color: d === today ? "var(--navy)" : "var(--muted)" }}>{"SMTWTFS"[new Date(d + "T12:00:00Z").getUTCDay()]}</span>)}
             </div>
             {daily.map(weekRow)}
@@ -134,6 +136,7 @@ export function HabitsSection({ habits, today, compact = false }: { habits: Habi
             {error ? <p className="err">{error}</p> : null}
             <Link prefetch={false} href="/mind" className="ghost">See 8 weeks</Link>
           </div>
+          </details>
         </section>
       ) : null}
 

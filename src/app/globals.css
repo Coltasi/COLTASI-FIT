@@ -415,3 +415,8 @@ details[open] > summary .chev { transform: rotate(180deg); }
 /* Habit trends on Today: a name and seven day squares */
 .habrow { display: grid; grid-template-columns: minmax(0,1fr) repeat(7, 26px); gap: 5px; align-items: center; min-height: 28px; }
 .habday { width: 26px; height: 26px; border-radius: 7px; color: #fff; display: flex; align-items: center; justify-content: center; }
+.habdrop > summary { list-style: none; display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 0 16px; cursor: pointer; }
+.habdrop > summary::-webkit-details-marker { display: none; }
+.habchev { display: flex; transition: transform .2s; }
+.habdrop[open] .habchev { transform: rotate(90deg); }
+@media (max-width: 400px) { .habrow { grid-template-columns: minmax(0,1fr) repeat(7, 22px); gap: 4px; } .habday { width: 22px; height: 22px; } }
