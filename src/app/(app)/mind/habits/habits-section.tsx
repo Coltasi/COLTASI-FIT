@@ -66,11 +66,13 @@ export function HabitsSection({ habits, today, compact = false }: { habits: Habi
   const week = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
   const weekRow = (h: Habit) => (
     <div key={h.id} className="habrow">
-      <span style={{ fontSize: 17, fontWeight: 700, minWidth: 0, overflowWrap: "anywhere" }}>{h.name}</span>
+      <span className="habname">{h.name}</span>
       {week.map((d) => {
-        const good = d in h.done ? h.done[d] === (h.kind === "build") : null;
+        // A habit to build that wasn't logged on a finished day didn't happen: a cross. Today stays open, and an unanswered vice stays blank.
+        const missed = h.kind === "build" && !(d in h.done) && d < today && (!!h.source || d >= h.created_on);
+        const good = d in h.done ? h.done[d] === (h.kind === "build") : missed ? false : null;
         return (
-          <span key={d} role="img" aria-label={`${fmtDate(d)}: ${good == null ? "no answer" : h.done[d] ? "yes" : "no"}`} className="habday"
+          <span key={d} role="img" aria-label={`${fmtDate(d)}: ${d in h.done ? (h.done[d] ? "yes" : "no") : missed ? "not logged" : "no answer"}`} className="habday"
             style={{ background: good == null ? "var(--track)" : good ? "var(--good-fill)" : "var(--bad-fill)" }}>
             {good == null ? null : good ? <IconCheck size={14} /> : <IconX size={12} />}
           </span>

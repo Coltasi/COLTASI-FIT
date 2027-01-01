@@ -419,4 +419,5 @@ details[open] > summary .chev { transform: rotate(180deg); }
 .habdrop > summary::-webkit-details-marker { display: none; }
 .habchev { display: flex; transition: transform .2s; }
 .habdrop[open] .habchev { transform: rotate(90deg); }
-@media (max-width: 400px) { .habrow { grid-template-columns: minmax(0,1fr) repeat(7, 22px); gap: 4px; } .habday { width: 22px; height: 22px; } }
+.habname { font-size: 17px; font-weight: 700; min-width: 0; overflow-wrap: break-word; }
+@media (max-width: 400px) { .habrow { grid-template-columns: minmax(0,1fr) repeat(7, 22px); gap: 3px; } .habday { width: 22px; height: 22px; } .habname { font-size: 16px; letter-spacing: -.01em; } }
