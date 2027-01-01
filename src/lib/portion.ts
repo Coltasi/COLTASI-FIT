@@ -1,9 +1,11 @@
 /** Nutrition on a label (or an estimate), for `baseG` grams, or for one pack/serving when baseG is null. */
-export type Label = { kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; baseG: number | null; packG: number | null;
+export type Label = { kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; fiber_g?: number | null; baseG: number | null; packG: number | null;
   /** What baseG/packG and the amount eaten are measured in. Missing = grams. */
   unit?: Unit };
 export type Unit = "g" | "ml";
-export type Macros = { kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null };
+export type Macros = { kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null;
+  /** Missing or null = not known, which is not the same as 0. */
+  fiber_g?: number | null };
 
 /** Quick picks: parts of a pack (or a serving), in the order they're shown. */
 export const FRACTIONS: { v: number; l: string }[] = [
@@ -20,6 +22,7 @@ export function scale(label: Label, amount: number): Macros {
     protein_g: r1(label.protein_g * f),
     carbs_g: label.carbs_g == null ? null : r1(label.carbs_g * f),
     fat_g: label.fat_g == null ? null : r1(label.fat_g * f),
+    fiber_g: label.fiber_g == null ? null : r1(label.fiber_g * f),
   };
 }
 

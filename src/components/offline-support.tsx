@@ -7,6 +7,7 @@ import { refreshKit } from "@/lib/offline/kit";
 import { isFoodOp, isMeOp, opSetId } from "@/lib/offline/types";
 import { refreshFood } from "@/lib/offline/food";
 import { readPhotos } from "@/lib/offline/food-photos";
+import { estimateMeals } from "@/lib/offline/food-meals";
 import { refreshMe, runReflects } from "@/lib/offline/me";
 
 const SYNCED_SHOW_MS = 3000;
@@ -41,6 +42,7 @@ export function OfflineSupport() {
       void refreshMe();
       void runReflects();
       void readPhotos();
+      void estimateMeals();
     };
     const goOnline = () => { router.refresh(); warm(); };
     const synced = () => {
@@ -59,9 +61,9 @@ export function OfflineSupport() {
         if (/^\/food(?!\/live)/.test(window.location.pathname)) router.refresh();
       }
     };
-    const visible = () => { if (document.visibilityState === "visible") void readPhotos(); };
+    const visible = () => { if (document.visibilityState === "visible") { void readPhotos(); void estimateMeals(); } };
     document.addEventListener("visibilitychange", visible);
-    const retry = window.setInterval(() => void readPhotos(), 60_000);
+    const retry = window.setInterval(() => { void readPhotos(); void estimateMeals(); }, 60_000);
     // Let the current screen finish loading before warming the others.
     const t = window.setTimeout(warm, 3000);
     window.addEventListener("online", goOnline);

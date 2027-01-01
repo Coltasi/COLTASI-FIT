@@ -123,6 +123,16 @@ const FOODS = {
   phobroth: ["Spiced pho broth", 20, 1.5, 3, 0.3],
 } satisfies Record<string, [string, number, number, number, number]>;
 
+/** Typical fiber per 100 g as eaten. Anything not listed has next to none. */
+const FIBER: Partial<Record<keyof typeof FOODS, number>> = {
+  tofu: 1, rice: 0.4, potatoes: 2, mash: 1.5, sweetpot: 3.3, pasta: 1.8, noodles: 1.2, couscous: 1.4, quinoa: 2.8, lentils: 7.9, chickpeas: 7.6, beans: 6.3, blackbeans: 8.7,
+  tortilla: 6, pitta: 6, bread: 3, broccoli: 3, greens: 3.2, asparagus: 2, spinach: 2.4, peppers: 1.8, stirveg: 2.5, salad: 1.5, tomcuc: 1, slaw: 2.2, mushrooms: 1.5,
+  tomsauce: 1.5, passata: 1.4, curry: 1.2, salsa: 1.5, pesto: 1.5, avocado: 6.7, hummus: 5.5, oats: 10, whey: 1, berries: 4, banana: 2.6, apple: 2.4, granola: 7, almonds: 11, pb: 6,
+  gnocchi: 2, orzo: 1.8, bulgur: 4.5, udon: 1, ricenoodles: 0.9, naan: 2.2, corntortilla: 6, bun: 2.5, pizzabase: 2.5, polenta: 1, squash: 2.5, aubergine: 2.8, pakchoi: 1, edamame: 5,
+  kimchi: 2, cucumber: 0.6, mango: 1.5, guac: 5.5, tzatziki: 0.4, chimichurri: 1.5, romesco: 3, gochujang: 1.5, peanut: 2.5, greencurry: 0.8, tikka: 1.5, miso: 1, hoisin: 1.5, bbq: 0.5,
+  marinara: 1.5, olives: 3, pickled: 1.2,
+};
+
 /** Foods measured in millilitres, not grams. */
 const LIQUIDS = new Set<keyof typeof FOODS>(["chickbroth", "beefbroth", "bonebroth", "vegbroth", "misobroth", "phobroth"]);
 
@@ -223,7 +233,7 @@ const BREAKFAST: Dish[] = [
 
 function toFood(key: keyof typeof FOODS, amount: number): IdeaFood {
   const [name, kcal, protein_g, carbs_g, fat_g] = FOODS[key];
-  return { name, short: WORD[key] ?? key, amount, unit: LIQUIDS.has(key) ? "ml" : "g", savedId: null, per: { kcal, protein_g, carbs_g, fat_g, base: 100 } };
+  return { name, short: WORD[key] ?? key, amount, unit: LIQUIDS.has(key) ? "ml" : "g", savedId: null, per: { kcal, protein_g, carbs_g, fat_g, fiber_g: FIBER[key] ?? 0, base: 100 } };
 }
 
 /** Fish, poultry and so on, so two cuts of the same thing don't count as variety. */

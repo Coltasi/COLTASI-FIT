@@ -45,7 +45,7 @@ async function readOne(p: HeldPhoto): Promise<boolean> {
   if (!(await kvGet(key(p.id)))) return true;
   const fail = async (problem: string) => { await kvSet(key(p.id), { ...p, tries: p.tries + 1, problem }); changed(); return true; };
   if (!r || "error" in r) return fail("Couldn't read this photo.");
-  const m = scale({ kcal: r.kcal, protein_g: r.protein_g, carbs_g: r.carbs_g, fat_g: r.fat_g, baseG: 100, packG: null }, p.grams);
+  const m = scale({ kcal: r.kcal, protein_g: r.protein_g, carbs_g: r.carbs_g, fat_g: r.fat_g, fiber_g: r.fiber_g, baseG: 100, packG: null }, p.grams);
   if (numbersProblem(m)) return fail("The numbers came out too big. Check the grams.");
   const name = (p.name || r.name).slice(0, 80);
   await enqueue({

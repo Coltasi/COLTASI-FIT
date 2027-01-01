@@ -20,6 +20,8 @@ function fakeDb() {
       const q: Record<string, unknown> = {
         eq: (k: string, v: unknown) => { call.filters[k] = v; return q; },
         is: (k: string, v: unknown) => { call.filters[k] = v; return q; },
+        ilike: (k: string, v: unknown) => { call.filters[k] = v; return q; },
+        limit: () => q,
         maybeSingle: async () => result(),
         then: (done: (r: unknown) => unknown) => Promise.resolve(result()).then(done),
       };
@@ -77,5 +79,18 @@ describe("server sync", () => {
   it("drops a malformed change instead of letting it block the queue", async () => {
     const res = await send([107, set(2, { setId: "nope" })], [108, set(3)]);
     expect(res.results).toMatchObject([{ rejected: "bad id" }, { ok: true }]);
+  });
+});
+
+describe("fiber and eating out", () => {
+  const entry = { id: id(50), day: new Date().toISOString().slice(0, 10), name: "Dinner", kcal: 1100, protein_g: 64, carbs_g: 77, fat_g: 58, portion: null, at: new Date().toISOString() };
+  const label = { kcal: 100, protein_g: 1, carbs_g: 1, fat_g: 1, baseG: 100, packG: null };
+  it("saves where a meal was and its fiber", async () => {
+    await send([300, { a: "food", entry: { ...entry, source: "out", place: " Can Pepe ", fiber_g: 8 }, savedId: null, amount: null, save: null }]);
+    expect(writes()[0].payload).toMatchObject({ source: "out", place: "Can Pepe", fiber_g: 8 });
+  });
+  it("never wipes a saved food's fiber when an older app sends the label", async () => {
+    await send([301, { a: "food", entry: { ...entry, source: "saved" }, savedId: null, amount: 1, save: { id: id(51), label, amount: 1 } }]);
+    expect(writes().find((c) => c.table === "saved_foods")!.payload).not.toHaveProperty("fiber_g");
   });
 });

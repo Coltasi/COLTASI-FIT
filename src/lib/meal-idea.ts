@@ -2,7 +2,7 @@
 export type IdeaFood = {
   name: string; short: string; amount: number; unit: "g" | "ml" | "serving";
   savedId: string | null;
-  per: { kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; base: number };
+  per: { kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; fiber_g?: number | null; base: number };
 };
 export type Macros = { kcal: number; fat: number; carbs: number; protein: number };
 /**

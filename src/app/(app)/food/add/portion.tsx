@@ -5,6 +5,8 @@ import { FRACTIONS, fractionLabel, kcalMismatch, macroLine, scale, type Label, t
 /** A food being logged: the label's numbers (as typed) and how much of it was eaten. */
 export type Draft = {
   name: string; kcal: string; protein: string; carbs: string; fat: string;
+  /** Missing on entries started in an older version of the app. */
+  fiber?: string;
   /** "100g": numbers are per 100 g (or `baseG` g) and you eat grams. "pack": numbers are for one pack or serving. */
   per: "100g" | "pack";
   /** Grams the numbers are for in "100g" mode, when a saved food uses something other than 100. */
@@ -38,6 +40,7 @@ export function draftLabel(d: Draft): Label | null {
   const pack = num(d.packG);
   return {
     kcal, protein_g: num(d.protein) ?? 0, carbs_g: num(d.carbs), fat_g: num(d.fat),
+    ...(d.fiber === undefined ? {} : { fiber_g: num(d.fiber) }),
     baseG: d.per === "100g" ? (d.baseG ?? 100) : null,
     packG: pack && pack > 0 ? pack : null,
     unit: d.unit ?? "g",
@@ -45,7 +48,7 @@ export function draftLabel(d: Draft): Label | null {
 }
 
 /** The parts of a draft that make up the food itself (not how much was eaten). */
-export const labelKey = (d: Draft) => JSON.stringify([d.name.trim(), d.kcal, d.protein, d.carbs, d.fat, d.per, d.baseG ?? null, d.packG, d.unit ?? "g"]);
+export const labelKey = (d: Draft) => JSON.stringify([d.name.trim(), d.kcal, d.protein, d.carbs, d.fat, d.per, d.baseG ?? null, d.packG, d.unit ?? "g", d.fiber ?? ""]);
 
 export function draftAmount(d: Draft) {
   const a = num(d.amount);
@@ -109,6 +112,7 @@ export function Portion({ draft: d, onChange, saveIt, onSaveIt, busy, onSubmit }
               <Num label="Energy" unit="kcal" value={d.kcal} onChange={(v) => set({ kcal: v })} numeric />
               <Num label="Fat" unit="g" value={d.fat} onChange={(v) => set({ fat: v })} />
               <Num label="Carbohydrate" unit="g" value={d.carbs} onChange={(v) => set({ carbs: v })} />
+              <Num label="Fiber (if listed)" unit="g" value={d.fiber ?? ""} onChange={(v) => set({ fiber: v })} />
               <Num label="Protein" unit="g" value={d.protein} onChange={(v) => set({ protein: v })} />
             </div>
             {label && kcalMismatch(label) != null ? (

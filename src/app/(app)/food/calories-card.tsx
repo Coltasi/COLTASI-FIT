@@ -1,19 +1,21 @@
 import { IconCheck } from "@/components/icons";
+import { fiberTarget } from "@/lib/food-shared";
 
 const BAD = "#f08a7a";
 type Targets = { kcal: number | null; protein: number | null; carbs: number | null; fat: number | null };
 
 /** The day's calories and macros. Drawn by the Food tab and by its on-phone copy. */
-export function CaloriesCard({ kcal, protein, carbs, fat, targets, coachLine }: {
-  kcal: number; protein: number; carbs: number; fat: number; targets: Targets; coachLine?: string | null;
+export function CaloriesCard({ kcal, protein, carbs, fat, fiber, noFiber, targets, coachLine }: {
+  kcal: number; protein: number; carbs: number; fat: number; fiber: number; /** Foods that day with no fiber number. */ noFiber: number; targets: Targets; coachLine?: string | null;
 }) {
   const tK = targets.kcal;
   const kcalLeft = tK != null ? Math.round(tK - kcal) : null;
   const logged = Math.round(kcal).toLocaleString("en-US");
-  // EU label order: fat, carbs, protein.
+  // EU label order: fat, carbs, fiber, protein.
   const macros = [
     { name: "Fat", eaten: fat, target: targets.fat, bar: "#f2ebd7" },
     { name: "Carbs", eaten: carbs, target: targets.carbs, bar: "var(--kingfisher)" },
+    { name: "Fiber", eaten: fiber, target: fiberTarget(tK), bar: "#8fd3e3" },
     { name: "Protein", eaten: protein, target: targets.protein, bar: "var(--ember)" },
   ];
   return (
@@ -35,8 +37,9 @@ export function CaloriesCard({ kcal, protein, carbs, fat, targets, coachLine }: 
       <div style={{ display: "grid", gap: 12, paddingTop: 4 }}>
         {macros.map((m) => {
           const left = m.target != null ? Math.round(m.target - m.eaten) : null;
-          // Protein is a floor: reaching it is a win, never "over".
-          const hit = m.name === "Protein" && left != null && left <= 0;
+          // Protein and fiber are floors: reaching them is a win, never "over".
+          const floor = m.name === "Protein" || m.name === "Fiber";
+          const hit = floor && left != null && left <= 0;
           const pct = m.target ? Math.min(100, (m.eaten / m.target) * 100) : 0;
           return (
             <div key={m.name}>
@@ -47,8 +50,11 @@ export function CaloriesCard({ kcal, protein, carbs, fat, targets, coachLine }: 
                 </span>
               </div>
               <div style={{ height: 10, borderRadius: 999, background: "var(--navy-2)", overflow: "hidden" }}>
-                <div style={{ width: `${pct}%`, height: "100%", borderRadius: 999, background: hit ? "var(--jade)" : left != null && left < 0 && m.name !== "Protein" ? BAD : m.bar }} />
+                <div style={{ width: `${pct}%`, height: "100%", borderRadius: 999, background: hit ? "var(--jade)" : left != null && left < 0 && !floor ? BAD : m.bar }} />
               </div>
+              {m.name === "Fiber" && noFiber ? (
+                <p style={{ fontSize: 15, color: "var(--on-navy-muted)", marginTop: 6 }}>Missing for {noFiber} {noFiber === 1 ? "food" : "foods"}, so it may be higher.</p>
+              ) : null}
             </div>
           );
         })}

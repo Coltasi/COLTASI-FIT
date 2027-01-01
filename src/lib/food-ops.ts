@@ -11,7 +11,7 @@ import type { FoodEntry, FoodOp } from "@/lib/offline/types";
 type Supa = Awaited<ReturnType<typeof createClient>>;
 type Ctx = { supabase: Supa; userId: string; tz: string };
 
-const SOURCES = ["manual", "saved", "barcode", "photo", "text", "drink"];
+const SOURCES = ["manual", "saved", "barcode", "photo", "text", "drink", "out"];
 const fail = (e: { message: string } | null | undefined) => { if (e) throw new Error(e.message); };
 const isoOr = (v: unknown) => (typeof v === "string" && !Number.isNaN(Date.parse(v)) && Date.parse(v) <= Date.now() + 5 * 60_000 ? new Date(v).toISOString() : new Date().toISOString());
 
@@ -27,9 +27,10 @@ async function insertEntry(c: Ctx, e: FoodEntry, savedId: string | null, drinks:
   const name = String(e.name ?? "").trim().slice(0, 80);
   if (!name) throw new BadOp("no name");
   fail((await c.supabase.from("food_logs").upsert({
-    id: e.id, day: okDay(e.day, c.tz), name, kcal: clampKcal(e.kcal), protein_g: clampP(e.protein_g), carbs_g: optG(e.carbs_g), fat_g: optG(e.fat_g),
+    id: e.id, day: okDay(e.day, c.tz), name, kcal: clampKcal(e.kcal), protein_g: clampP(e.protein_g), carbs_g: optG(e.carbs_g), fat_g: optG(e.fat_g), fiber_g: optG(e.fiber_g),
     portion: e.portion?.slice(0, 24) || null, source: SOURCES.includes(e.source) ? e.source : "manual", saved_food_id: savedId, created_at: isoOr(e.at),
     ...(drinks ? { drinks } : {}),
+    ...(e.source === "out" && e.place?.trim() ? { place: e.place.trim().slice(0, 60) } : {}),
   }, { onConflict: "id", ignoreDuplicates: true })).error);
 }
 
@@ -46,6 +47,8 @@ async function logOne(c: Ctx, op: Extract<FoodOp, { a: "food" }>) {
     const row = {
       name, kcal: clampKcal(l.kcal), protein_g: clampP(l.protein_g), carbs_g: optG(l.carbs_g), fat_g: optG(l.fat_g),
       base_g: okG(l.baseG), pack_g: okG(l.packG), unit: l.unit === "ml" ? "ml" : "g", last_amount: okAmount(op.save.amount), last_used: used,
+      // Left alone when an older version of the app, which doesn't know about fiber, sends the label.
+      ...(l.fiber_g !== undefined ? { fiber_g: optG(l.fiber_g) } : {}),
     };
     // Same name already saved: refresh it with the latest label instead of adding a duplicate.
     const { data: old, error } = await byName(c, name);
@@ -94,6 +97,7 @@ export async function runFoodOp(c: Ctx, op: FoodOp): Promise<void> {
     if (!name) throw new BadOp("no name");
     fail((await c.supabase.from("food_logs").update({
       name, kcal: clampKcal(e.kcal), protein_g: clampP(e.protein_g), carbs_g: optG(e.carbs_g), fat_g: optG(e.fat_g), day: okDay(e.day, c.tz),
+      ...(e.fiber_g !== undefined ? { fiber_g: optG(e.fiber_g) } : {}),
       ...(e.portion !== undefined ? { portion: e.portion?.slice(0, 24) || null } : {}),
     }).eq("id", e.id)).error);
   }

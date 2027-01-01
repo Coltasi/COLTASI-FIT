@@ -22,6 +22,8 @@ import { MealIdea } from "./meal-idea";
 import { CaloriesCard } from "./calories-card";
 import { PhoneWhenOffline } from "./phone-when-offline";
 import { HeldPhotos } from "./held-photos";
+import { HeldMeals } from "./held-meals";
+import { EstimateTag } from "./estimate-tag";
 import { BurnCard } from "./burn-card";
 import { getBurnCheck } from "@/lib/burn-check";
 
@@ -41,23 +43,26 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
     supabase.from("food_logs").select("id, day, name, kcal, protein_g, carbs_g, fat_g, source").gte("day", addDays(today, -13)).lte("day", today),
   ]);
   const [{ data: rows }, energy, week] = await Promise.all([
-    supabase.from("food_logs").select("id, name, kcal, protein_g, carbs_g, fat_g, portion, source, saved_food_id, saved_foods(kcal, protein_g, carbs_g, fat_g, base_g)").eq("day", day).order("created_at"),
+    supabase.from("food_logs").select("id, name, kcal, protein_g, carbs_g, fat_g, fiber_g, place, portion, source, saved_food_id, saved_foods(kcal, protein_g, carbs_g, fat_g, fiber_g, base_g)").eq("day", day).order("created_at"),
     getEnergy(supabase, today, profile.sex, profile.target_rate_kg_week == null ? null : Number(profile.target_rate_kg_week), profile.burn_kcal ?? null),
     // Paged: a few months of food is more rows than one request returns. A failed load leaves the rest of the page working.
     fetchAll<MacroRow>((a, b) => supabase.from("food_logs").select("day, kcal, protein_g, carbs_g, fat_g").gte("day", rangeStart < checkFrom ? rangeStart : checkFrom).lte("day", today).order("id").range(a, b)).catch((): MacroRow[] => []),
   ]);
   const [track, { data: doneToday }, { data: plateRows }] = await checkP;
-  const items = (rows ?? []) as unknown as { id: string; name: string; kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; portion: string | null; source: string; saved_foods: { kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; base_g: number | null } | null }[];
+  const items = (rows ?? []) as unknown as { id: string; name: string; kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; fiber_g: number | null; place: string | null; portion: string | null; source: string; saved_foods: { kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; fiber_g: number | null; base_g: number | null } | null }[];
   const kcal = items.reduce((s, r) => s + Number(r.kcal), 0);
   const protein = items.reduce((s, r) => s + Number(r.protein_g), 0);
   const carbs = items.reduce((s, r) => s + Number(r.carbs_g ?? 0), 0);
   const fat = items.reduce((s, r) => s + Number(r.fat_g ?? 0), 0);
+  const fiber = items.reduce((s, r) => s + Number(r.fiber_g ?? 0), 0);
+  const noFiber = items.filter((r) => r.fiber_g == null && Number(r.kcal) > 0).length;
+  const guessed = items.reduce((s, r) => s + (r.source === "out" ? Number(r.kcal) : 0), 0);
   const tK = profile.target_kcal ?? null, tP = profile.protein_g ?? null;
   const totals = new Map(dayTotals(week as FoodRow[]).map((d) => [d.day, d]));
 
   // Coach: one line for today.
   const hour = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone: tz }).format(new Date()));
-  const coachLine = day === today ? todayLine({ hour, trained: (doneToday ?? []).length > 0, kcal, targetKcal: tK, protein, targetProtein: tP }) : null;
+  const coachLine = day === today ? todayLine({ hour, trained: (doneToday ?? []).length > 0, kcal, targetKcal: tK, protein, targetProtein: tP, guessed }) : null;
   const plate = analyzePlate((plateRows ?? []) as PlateRow[], { today, targetKcal: tK, targetProtein: tP });
 
   const yesterday = addDays(today, -1);
@@ -89,6 +94,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
                 <Link key={r.id} prefetch={false} href={q({ edit: "1", item: r.id })} className="li" aria-label={`Edit ${r.name}`} style={{ textDecoration: "none", color: "inherit" }}>
                   <div style={{ flexGrow: 1, minWidth: 0 }}>
                     <p className="t" style={{ fontSize: 17, lineHeight: 1.3 }}>{r.name}</p>
+                    {r.source === "out" ? <EstimateTag place={r.place} /> : null}
                     <p className="s">{r.portion ? `${r.portion} · ` : ""}{macroLine(r)}</p>
                   </div>
                   <p className="v">{Number(r.kcal).toLocaleString("en-US")} kcal</p>
@@ -157,6 +163,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
 
       <PhoneWhenOffline to={day === today ? "/food/live" : `/food/live?day=${day}`} />
       {edit ? null : <HeldPhotos day={day} />}
+      {edit ? null : <HeldMeals day={day} />}
 
       {edit ? (
         <>
@@ -187,7 +194,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
         <IconPlus size={22} />Add food
       </Link>
 
-      <CaloriesCard kcal={kcal} protein={protein} carbs={carbs} fat={fat} targets={{ kcal: tK, protein: tP, carbs: profile.carbs_g ?? null, fat: profile.fat_g ?? null }} coachLine={coachLine} />
+      <CaloriesCard kcal={kcal} protein={protein} carbs={carbs} fat={fat} fiber={fiber} noFiber={noFiber} targets={{ kcal: tK, protein: tP, carbs: profile.carbs_g ?? null, fat: profile.fat_g ?? null }} coachLine={coachLine} />
 
       {day === today ? <MealIdea /> : null}
 

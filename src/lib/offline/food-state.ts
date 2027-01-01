@@ -1,5 +1,6 @@
 import { DRINKS, drinkName } from "@/lib/drinks";
 import type { Label } from "@/lib/portion";
+import { latestMeals, type PastMeal } from "@/lib/eating-out";
 import type { FoodEntry, FoodOp } from "./types";
 
 export type SavedFood = { id: string; name: string; label: Label; lastAmount: number | null };
@@ -9,13 +10,15 @@ export type FoodKit = {
   from: string;
   saved: SavedFood[];
   entries: (FoodEntry & { savedId: string | null })[];
+  /** Meals eaten out at a named place, to log again. Missing on copies saved by older versions. */
+  outs?: PastMeal[];
   targets: { kcal: number | null; protein: number | null; carbs: number | null; fat: number | null };
 };
 
 export const drinkEntry = (op: Extract<FoodOp, { a: "foodDrink" }>): FoodEntry => {
   const d = DRINKS[op.kind];
   return {
-    id: op.id, day: op.day, name: drinkName(op.kind, op.count), kcal: d.kcal * op.count, protein_g: 0, carbs_g: Math.min(500, d.carbs * op.count), fat_g: 0,
+    id: op.id, day: op.day, name: drinkName(op.kind, op.count), kcal: d.kcal * op.count, protein_g: 0, carbs_g: Math.min(500, d.carbs * op.count), fat_g: 0, fiber_g: 0,
     portion: `${op.count} × ${d.label.toLowerCase()}`.slice(0, 24), source: "drink", at: op.at,
   };
 };
@@ -29,13 +32,18 @@ export function applyFoodOp(kit: FoodKit, op: FoodOp): FoodKit {
   if (op.a === "savedDelete") return { ...kit, saved: kit.saved.filter((s) => s.id !== op.savedId) };
   if (op.a === "foodEdit") {
     const by = new Map(op.edits.map((e) => [e.id, e]));
+    const outs = kit.outs?.flatMap((m) => {
+      const e = by.get(m.id);
+      if (!e) return [m];
+      return e.remove ? [] : [{ ...m, name: e.name, kcal: e.kcal, protein_g: e.protein_g, carbs_g: e.carbs_g ?? 0, fat_g: e.fat_g ?? 0, fiber_g: e.fiber_g === undefined ? m.fiber_g : e.fiber_g }];
+    });
     return {
-      ...kit,
+      ...kit, ...(outs ? { outs } : {}),
       entries: kit.entries.flatMap((x) => {
         const e = by.get(x.id);
         if (!e) return [x];
         if (e.remove) return [];
-        return [{ ...x, name: e.name, kcal: e.kcal, protein_g: e.protein_g, carbs_g: e.carbs_g, fat_g: e.fat_g, day: e.day, ...(e.portion !== undefined ? { portion: e.portion } : {}) }];
+        return [{ ...x, name: e.name, kcal: e.kcal, protein_g: e.protein_g, carbs_g: e.carbs_g, fat_g: e.fat_g, day: e.day, ...(e.fiber_g !== undefined ? { fiber_g: e.fiber_g } : {}), ...(e.portion !== undefined ? { portion: e.portion } : {}) }];
       }),
     };
   }
@@ -50,5 +58,9 @@ export function applyFoodOp(kit: FoodKit, op: FoodOp): FoodKit {
     const hit = saved.find((s) => s.id === savedId);
     if (hit) saved = [{ ...hit, lastAmount: op.amount ?? hit.lastAmount }, ...saved.filter((s) => s.id !== savedId)];
   }
-  return { ...kit, saved, entries: add(op.entry, savedId) };
+  const e = op.entry;
+  const outs = e.source === "out" && e.place
+    ? latestMeals([{ id: e.id, place: e.place, name: e.name, at: e.at, kcal: e.kcal, protein_g: e.protein_g, carbs_g: e.carbs_g ?? 0, fat_g: e.fat_g ?? 0, fiber_g: e.fiber_g ?? null }, ...(kit.outs ?? []).filter((m) => m.id !== e.id)])
+    : kit.outs;
+  return { ...kit, saved, ...(outs ? { outs } : {}), entries: add(e, savedId) };
 }

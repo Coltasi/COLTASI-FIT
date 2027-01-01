@@ -11,11 +11,11 @@ const n = (v: string) => { const x = Number(v.replace(",", ".").trim()); return 
 const r1 = (x: number) => Math.round(x * 10) / 10;
 
 type Item = {
-  id: string; name: string; kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; portion: string | null;
-  saved_foods?: { kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; base_g: number | null; unit?: string | null } | null;
+  id: string; name: string; kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; fiber_g?: number | null; portion: string | null;
+  saved_foods?: { kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; fiber_g?: number | null; base_g: number | null; unit?: string | null } | null;
 };
 /** "g": edit the grams and the per-100 g label (EU order); totals follow. "total": the entry has no weight, edit its totals. */
-type Row = { id: string; name: string; mode: "g" | "total"; unit: "g" | "ml"; grams: string; kcal: string; fat: string; carbs: string; protein: string; day: string; remove: boolean };
+type Row = { id: string; name: string; mode: "g" | "total"; unit: "g" | "ml"; grams: string; kcal: string; fat: string; carbs: string; fiber: string; protein: string; day: string; remove: boolean };
 
 const GRAMS = /^(\d+(?:[.,]\d+)?)\s*(g|ml)$/;
 
@@ -31,16 +31,16 @@ function toRow(r: Item, day: string): Row {
     const per = (v: number | null, sv: number | null | undefined) =>
       base && sv != null ? (Number(sv) * 100) / base : v == null ? null : (Number(v) * 100) / grams;
     return { id: r.id, name: r.name, mode: "g", unit, grams: g1(grams), day, remove: false,
-      kcal: g1(Math.round(per(r.kcal, sf?.kcal) ?? 0)), fat: g1(per(r.fat_g, sf?.fat_g)), carbs: g1(per(r.carbs_g, sf?.carbs_g)), protein: g1(per(r.protein_g, sf?.protein_g)) };
+      kcal: g1(Math.round(per(r.kcal, sf?.kcal) ?? 0)), fat: g1(per(r.fat_g, sf?.fat_g)), carbs: g1(per(r.carbs_g, sf?.carbs_g)), fiber: g1(per(r.fiber_g ?? null, sf?.fiber_g)), protein: g1(per(r.protein_g, sf?.protein_g)) };
   }
-  return { id: r.id, name: r.name, mode: "total", unit: "g", grams: "", day, remove: false, kcal: String(r.kcal), fat: g1(r.fat_g), carbs: g1(r.carbs_g), protein: g1(r.protein_g) };
+  return { id: r.id, name: r.name, mode: "total", unit: "g", grams: "", day, remove: false, kcal: String(r.kcal), fat: g1(r.fat_g), carbs: g1(r.carbs_g), fiber: g1(r.fiber_g ?? null), protein: g1(r.protein_g) };
 }
 
 /** What the row adds up to: per 100 g × grams, or the totals as typed. */
 function totals(r: Row) {
   const f = r.mode === "g" ? (n(r.grams) ?? 0) / 100 : 1;
-  const kcal = n(r.kcal), fat = n(r.fat), carbs = n(r.carbs), protein = n(r.protein);
-  return { kcal: kcal == null ? NaN : Math.round(kcal * f), fat_g: fat == null ? null : r1(fat * f), carbs_g: carbs == null ? null : r1(carbs * f), protein_g: r1((protein ?? 0) * f) };
+  const kcal = n(r.kcal), fat = n(r.fat), carbs = n(r.carbs), fiber = n(r.fiber), protein = n(r.protein);
+  return { kcal: kcal == null ? NaN : Math.round(kcal * f), fat_g: fat == null ? null : r1(fat * f), carbs_g: carbs == null ? null : r1(carbs * f), fiber_g: fiber == null ? null : r1(fiber * f), protein_g: r1((protein ?? 0) * f) };
 }
 
 /** Edit one entry (or a whole day): grams and label for weighed food, totals otherwise; move it to another day or remove it. */
@@ -59,7 +59,7 @@ export function EditFoods({ items, day, today, min, exitHref, onExit }: { items:
     for (const r of changed) if (!r.remove && r.mode === "g" && !(n(r.grams) && n(r.grams)! > 0)) { setErr(`${r.name}: enter the ${r.unit === "ml" ? "millilitres" : "grams"}.`); return; }
     const edits: FoodEdit[] = changed.map((r) => {
       const t = totals(r);
-      return { id: r.id, name: r.name, kcal: t.kcal, protein_g: t.protein_g, carbs_g: t.carbs_g, fat_g: t.fat_g, day: r.day, remove: r.remove,
+      return { id: r.id, name: r.name, kcal: t.kcal, protein_g: t.protein_g, carbs_g: t.carbs_g, fat_g: t.fat_g, fiber_g: t.fiber_g, day: r.day, remove: r.remove,
         ...(r.mode === "g" ? { portion: `${Math.round(n(r.grams)!)} ${r.unit}` } : {}) };
     });
     for (const e of edits) {
@@ -83,7 +83,7 @@ export function EditFoods({ items, day, today, min, exitHref, onExit }: { items:
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       {rows.map((r, i) => {
         const t = totals(r);
-        const fld = (label: string, unit: string, key: "kcal" | "fat" | "carbs" | "protein", numeric = false) => (
+        const fld = (label: string, unit: string, key: "kcal" | "fat" | "carbs" | "fiber" | "protein", numeric = false) => (
           <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, minHeight: 52 }}>
             <span style={{ fontSize: 17, fontWeight: 700, color: "var(--navy)" }}>{label}</span>
             <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -114,7 +114,7 @@ export function EditFoods({ items, day, today, min, exitHref, onExit }: { items:
                 <div style={{ display: "grid", gap: 8 }}>
                   <span className="flab" style={{ margin: 0 }}>{r.mode === "g" ? `Per 100 ${r.unit}, as on the label` : "Totals for this entry"}</span>
                   <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                    {fld("Energy", "kcal", "kcal", true)}{fld("Fat", "g", "fat")}{fld("Carbohydrate", "g", "carbs")}{fld("Protein", "g", "protein")}
+                    {fld("Energy", "kcal", "kcal", true)}{fld("Fat", "g", "fat")}{fld("Carbohydrate", "g", "carbs")}{fld("Fiber", "g", "fiber")}{fld("Protein", "g", "protein")}
                   </div>
                 </div>
                 {r.mode === "g" ? (

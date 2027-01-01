@@ -84,10 +84,12 @@ export type Op =
 
 /** One food-log row as the phone made it. `id` is made on the phone so a retry can't add it twice. */
 export type FoodEntry = {
-  id: string; day: string; name: string; kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null;
-  portion: string | null; source: "manual" | "saved" | "barcode" | "photo" | "text" | "drink"; at: string;
+  id: string; day: string; name: string; kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; fiber_g?: number | null;
+  portion: string | null; source: "manual" | "saved" | "barcode" | "photo" | "text" | "drink" | "out"; at: string;
+  /** Where a meal eaten out was (source "out"). */
+  place?: string | null;
 };
-export type FoodEdit = { id: string; name: string; kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; day: string; remove?: boolean; portion?: string | null };
+export type FoodEdit = { id: string; name: string; kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; fiber_g?: number | null; day: string; remove?: boolean; portion?: string | null };
 
 export type FoodOp =
   /** `savedId`: logged from this saved food. `save`: create or refresh a saved food with this label. */

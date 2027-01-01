@@ -10,6 +10,8 @@ const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
 /** Today's one Coach line on the Food card. null when there's nothing useful to say yet. */
 export function todayLine(o: {
   hour: number; trained: boolean; kcal: number; targetKcal: number | null; protein: number; targetProtein: number | null;
+  /** Calories today that came from Eating out estimates. */
+  guessed?: number;
 }): string | null {
   const { hour, trained, kcal, targetKcal: tK, protein, targetProtein: tP } = o;
   if (!tK || kcal <= 0) return null;
@@ -24,6 +26,8 @@ export function todayLine(o: {
   // No stock "protein's locked in" opener: the macro bar already shows protein hit.
   const lead = "";
   if (kcalOnTarget(kcal, tK)) return `${lead} Calories on target. Clean day.`.trim();
+  // A guessed meal can easily be a quarter out, so it can't put the day over by itself.
+  if (left < 0 && -left <= (o.guessed ?? 0) * 0.25) return `${lead} About on target. One meal was an estimate, so treat the number as rough.`.trim();
   if (left < 0) return `${lead} ${fmt(-left)} over. One day doesn't decide anything, the week does.`.trim();
   if (late) {
     if (trained) return `${lead} You lifted today, so have a ~${left > 900 ? 400 : 300} kcal carb snack before bed. The rest you can let go.`.trim();

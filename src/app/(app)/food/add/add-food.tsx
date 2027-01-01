@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { IconGlass, IconCamera, IconImage, IconPen, IconSearch, IconX } from "@/components/icons";
+import { IconGlass, IconCamera, IconFood, IconImage, IconPen, IconSearch, IconX } from "@/components/icons";
 import { estimateFood } from "../actions";
 import { enqueue, flushFood, uuid } from "@/lib/offline/outbox";
 import { refreshFood, useFoodKit } from "@/lib/offline/food";
@@ -13,6 +13,8 @@ import type { SavedFood } from "@/lib/offline/food-state";
 import type { FoodEntry } from "@/lib/offline/types";
 import { numbersProblem } from "@/lib/food-shared";
 import { HeldPhotos } from "../held-photos";
+import { HeldMeals } from "../held-meals";
+import { EatingOut, type OutEntry } from "./eating-out";
 import { Portion, type Draft, draftLabel, draftAmount, labelKey } from "./portion";
 import { portionText, scale, type Label } from "@/lib/portion";
 
@@ -22,7 +24,7 @@ export type Saved = SavedFood;
 const READ_TIMEOUT_MS = 30_000;
 const withTimeout = <T,>(p: Promise<T>) => Promise.race([p, new Promise<never>((_, no) => setTimeout(() => no(new Error("timeout")), READ_TIMEOUT_MS))]);
 const str = (n: number | null | undefined) => (n == null ? "" : String(n));
-const blank: Draft = { name: "", kcal: "", protein: "", carbs: "", fat: "", per: "100g", packG: "", amount: "", source: "manual" };
+const blank: Draft = { name: "", kcal: "", protein: "", carbs: "", fat: "", fiber: "", per: "100g", packG: "", amount: "", source: "manual" };
 
 /** Shrinks a phone photo to at most `max` px on the long side and returns a JPEG data URL. */
 async function shrinkToDataUrl(file: File, max = 1024): Promise<string> {
@@ -45,6 +47,8 @@ export function AddFood({ day, back, saved: fromServer, onDone }: { day: string;
   useEffect(() => { void refreshFood(); }, []);
   // A photo taken with no signal, waiting for its grams.
   const [held, setHeld] = useState<{ photo: string; grams: string; name: string } | null>(null);
+  // The Eating out form takes over the screen, like the entry panel.
+  const [out, setOut] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [photo, setPhoto] = useState<string | null>(null);
@@ -70,7 +74,7 @@ export function AddFood({ day, back, saved: fromServer, onDone }: { day: string;
   // The entry panel takes over the screen, so it opens at the top without scrolling to find it.
   // Closing it puts you back where you were. Nothing else here moves the page.
   const returnY = useRef(0);
-  const open = !!draft;
+  const open = !!draft || out;
   const wasOpen = useRef(false);
   useLayoutEffect(() => {
     if (open === wasOpen.current) return;
@@ -78,6 +82,8 @@ export function AddFood({ day, back, saved: fromServer, onDone }: { day: string;
     window.scrollTo(0, open ? 0 : returnY.current);
   }, [open]);
   const openDraft = (d: Draft) => { returnY.current = window.scrollY; setDraft(d); };
+
+  const openOut = () => { returnY.current = window.scrollY; setErr(null); setHeld(null); setOut(true); };
 
   // Keep an unfinished entry if you leave the screen (or the phone reloads it) before tapping Log it.
   const draftKey = `coltasi-food-draft-${day}`;
@@ -101,7 +107,7 @@ export function AddFood({ day, back, saved: fromServer, onDone }: { day: string;
 
   const logged = (name: string, kcal: number, protein: number) => {
     setAdded((a) => [...a, { name, kcal, protein }]);
-    setDraft(null); setQ(""); setPhoto(null); setSaveIt(true); setErr(null);
+    setDraft(null); setOut(false); setQ(""); setPhoto(null); setSaveIt(true); setErr(null);
   };
   const finish = async () => {
     if (onDone) { onDone(); return; }
@@ -125,6 +131,12 @@ export function AddFood({ day, back, saved: fromServer, onDone }: { day: string;
     }
   }
 
+  async function logOut(e: OutEntry) {
+    const problem = await put({ ...e, source: "out" }, { savedId: null, amount: null, save: null });
+    if (!problem) logged(e.name, e.kcal, e.protein_g);
+    return problem;
+  }
+
   async function tapSaved(s: Saved) {
     if (manage) {
       if (!confirm(`Remove ${s.name} from saved foods?`)) return;
@@ -133,7 +145,7 @@ export function AddFood({ day, back, saved: fromServer, onDone }: { day: string;
     }
     const l = s.label;
     setErr(null);
-    const d: Draft = { name: s.name, kcal: str(l.kcal), protein: str(l.protein_g), carbs: str(l.carbs_g), fat: str(l.fat_g), per: l.baseG ? "100g" : "pack",
+    const d: Draft = { name: s.name, kcal: str(l.kcal), protein: str(l.protein_g), carbs: str(l.carbs_g), fat: str(l.fat_g), ...(l.fiber_g === undefined ? {} : { fiber: str(l.fiber_g) }), per: l.baseG ? "100g" : "pack",
       baseG: l.baseG, unit: l.unit ?? "g", packG: str(l.packG), amount: str(s.lastAmount ?? (l.baseG ?? 1)), source: "saved", savedId: s.id };
     openDraft({ ...d, orig: labelKey(d) });
   }
@@ -187,9 +199,9 @@ export function AddFood({ day, back, saved: fromServer, onDone }: { day: string;
   }
 
   /** Estimates come back per 100 g. From a photo you weigh it, so grams start empty; from a description we use the guess. */
-  function fromEstimate(e: { name: string; kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; grams: number | null; note?: string | null; fromLabel?: boolean }, source: "photo" | "text"): Draft {
+  function fromEstimate(e: { name: string; kcal: number; protein_g: number; carbs_g: number | null; fat_g: number | null; fiber_g: number | null; grams: number | null; note?: string | null; fromLabel?: boolean }, source: "photo" | "text"): Draft {
     setSaveIt(true);
-    return { name: e.name, kcal: str(e.kcal), protein: str(e.protein_g), carbs: str(e.carbs_g), fat: str(e.fat_g), per: "100g", baseG: 100, packG: "",
+    return { name: e.name, kcal: str(e.kcal), protein: str(e.protein_g), carbs: str(e.carbs_g), fat: str(e.fat_g), fiber: str(e.fiber_g), per: "100g", baseG: 100, packG: "",
       amount: source === "text" ? str(e.grams) : "", source, note: e.note, fromLabel: e.fromLabel, guessG: e.grams };
   }
 
@@ -215,7 +227,7 @@ export function AddFood({ day, back, saved: fromServer, onDone }: { day: string;
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-      {draft ? null : <div style={{ position: "relative" }}>
+      {open ? null : <div style={{ position: "relative" }}>
         <span aria-hidden="true" style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "var(--ember-text)", display: "flex" }}><IconSearch size={20} /></span>
         <input className="fld" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search or describe a meal" aria-label="Search saved foods or describe a meal"
           onKeyDown={(e) => { if (e.key === "Enter" && q.trim() && !shown.length) { e.preventDefault(); onDescribe(); } }}
@@ -228,7 +240,7 @@ export function AddFood({ day, back, saved: fromServer, onDone }: { day: string;
         ) : null}
       </div>}
 
-      {!draft && !q.trim() ? (
+      {!open && !q.trim() ? (
         <div style={{ display: "grid", gap: 10 }}>
           <button type="button" className="btn" disabled={!!busy} onClick={() => cameraRef.current?.click()} style={{ height: 56, width: "100%", gap: 10 }}>
             <IconCamera size={22} />Take a photo
@@ -241,6 +253,9 @@ export function AddFood({ day, back, saved: fromServer, onDone }: { day: string;
               <IconPen size={18} />Type it in
             </button>
           </div>
+          <button type="button" disabled={!!busy} onClick={openOut} style={{ ...blueBtn, width: "100%" }}>
+            <IconFood size={20} />Eating out
+          </button>
         </div>
       ) : null}
       <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { onPhoto(e.target.files?.[0]); e.target.value = ""; }} />
@@ -251,7 +266,7 @@ export function AddFood({ day, back, saved: fromServer, onDone }: { day: string;
           <span style={{ fontSize: 15, fontWeight: 600 }}>Estimating…</span>
         </div>
       ) : null}
-      {err && !draft ? <p className="err">{err}</p> : null}
+      {err && !open ? <p className="err">{err}</p> : null}
 
       {held ? (
         <div className="card" style={{ padding: 16, display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14, border: "2px solid var(--kingfisher)" }}>
@@ -273,7 +288,15 @@ export function AddFood({ day, back, saved: fromServer, onDone }: { day: string;
           </div>
         </div>
       ) : null}
-      {!draft && !held ? <HeldPhotos day={day} /> : null}
+      {!open && !held ? <HeldPhotos day={day} /> : null}
+      {!open && !held ? <HeldMeals day={day} /> : null}
+
+      {out ? (
+        <>
+          <EatingOut day={day} kit={kit} online={online} onLog={logOut} onHeld={() => setOut(false)} />
+          <button type="button" className="btn2" onClick={() => setOut(false)} style={{ height: 50, width: "100%" }}>Cancel</button>
+        </>
+      ) : null}
 
       {!onDone && draft && draft.source === "manual" && !draft.name ? (
         <Link prefetch={false} href={`/food/add/drink${day ? `?day=${day}` : ""}`} style={{ ...blueBtn, textDecoration: "none" }}>
@@ -290,7 +313,7 @@ export function AddFood({ day, back, saved: fromServer, onDone }: { day: string;
         </>
       ) : null}
 
-      {draft || (q.trim() && !shown.length) ? null : <section className="card" aria-label="Saved foods" style={{ padding: 0 }}>
+      {open || (q.trim() && !shown.length) ? null : <section className="card" aria-label="Saved foods" style={{ padding: 0 }}>
         <div style={{ padding: "16px 16px 0", display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
           <h2 className="sec">{q.trim() ? "Matching saved foods" : "Saved foods"}</h2>
         </div>
@@ -335,7 +358,7 @@ export function AddFood({ day, back, saved: fromServer, onDone }: { day: string;
         </div>
       </section>}
 
-      {!draft && online && q.trim() ? (
+      {!open && online && q.trim() ? (
         <button type="button" disabled={!!busy} onClick={onDescribe}
           style={shown.length
             ? { ...blueBtn, width: "100%", background: "transparent", border: "2px solid var(--tint-blue)", justifyContent: "flex-start", padding: "0 16px" }
@@ -344,7 +367,7 @@ export function AddFood({ day, back, saved: fromServer, onDone }: { day: string;
         </button>
       ) : null}
 
-      {added.length && !draft ? (
+      {added.length && !open ? (
         <div className="dock">
           <div role="status" aria-live="polite" className="card" style={{ padding: 8, display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 6, border: "2px solid var(--kingfisher)" }}>
             <p style={{ display: "flex", gap: 10, fontSize: 16, fontWeight: 600, color: "var(--navy)", padding: "2px 8px 0" }}>

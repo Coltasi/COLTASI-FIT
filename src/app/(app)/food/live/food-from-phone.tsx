@@ -11,6 +11,8 @@ import { enqueue, uuid } from "@/lib/offline/outbox";
 import { numbersProblem } from "@/lib/food-shared";
 import { CaloriesCard } from "../calories-card";
 import { HeldPhotos } from "../held-photos";
+import { HeldMeals } from "../held-meals";
+import { EstimateTag } from "../estimate-tag";
 import { EditFoods } from "../edit-foods";
 import { AddFood } from "../add/add-food";
 import { DrinkForm } from "../add/drink/drink-form";
@@ -82,7 +84,7 @@ export function FoodFromPhone() {
   if (view.v === "edit") {
     const items = rows.filter((r) => r.id === view.id).map((r) => {
       const s = kit.saved.find((x) => x.id === r.savedId);
-      return { ...r, saved_foods: s ? { kcal: s.label.kcal, protein_g: s.label.protein_g, carbs_g: s.label.carbs_g, fat_g: s.label.fat_g, base_g: s.label.baseG } : null };
+      return { ...r, saved_foods: s ? { kcal: s.label.kcal, protein_g: s.label.protein_g, carbs_g: s.label.carbs_g, fat_g: s.label.fat_g, fiber_g: s.label.fiber_g ?? null, base_g: s.label.baseG } : null };
     });
     return <main className="screen">{header("Edit")}<EditFoods key={view.id} items={items} day={day} today={today} min={min} exitHref="/food" onExit={home} /></main>;
   }
@@ -100,8 +102,9 @@ export function FoodFromPhone() {
       <button type="button" className="btn" style={{ height: 60, borderRadius: 16, fontSize: 18 }} onClick={() => setView({ v: "add" })}><IconPlus size={22} />Add food</button>
 
       <HeldPhotos day={day} onType={(photo) => setView({ v: "type", photo })} />
+      <HeldMeals day={day} />
 
-      <CaloriesCard kcal={sum((r) => r.kcal)} protein={sum((r) => r.protein_g)} carbs={sum((r) => r.carbs_g ?? 0)} fat={sum((r) => r.fat_g ?? 0)} targets={kit.targets} />
+      <CaloriesCard kcal={sum((r) => r.kcal)} protein={sum((r) => r.protein_g)} carbs={sum((r) => r.carbs_g ?? 0)} fat={sum((r) => r.fat_g ?? 0)} fiber={sum((r) => r.fiber_g ?? 0)} noFiber={rows.filter((r) => r.fiber_g == null && r.kcal > 0).length} targets={kit.targets} />
 
       <section className="card" aria-label="Food log" style={{ padding: "16px 20px" }}>
         <h2 className="sec">Food log</h2>
@@ -112,6 +115,7 @@ export function FoodFromPhone() {
                 style={{ width: "100%", background: "none", border: 0, textAlign: "left", font: "inherit", color: "inherit", cursor: "pointer", gap: 10 }}>
                 <span style={{ flexGrow: 1, minWidth: 0 }}>
                   <span className="t" style={{ display: "block", fontSize: 17, lineHeight: 1.3 }}>{r.name}</span>
+                  {r.source === "out" ? <EstimateTag place={r.place} /> : null}
                   <span className="s" style={{ display: "block" }}>{r.portion ? `${r.portion} · ` : ""}{macroLine(r)}</span>
                   {queued.has(r.id) ? <Waiting /> : null}
                 </span>
@@ -141,7 +145,7 @@ function Waiting() {
 
 /** A held photo you'd rather fill in yourself: same form as Add food, with the grams already in. */
 function TypePhoto({ photo, onDone }: { photo: HeldPhoto; onDone: () => void }) {
-  const [draft, setDraft] = useState<Draft>({ name: photo.name, kcal: "", protein: "", carbs: "", fat: "", per: "100g", packG: "", amount: String(photo.grams), source: "manual" });
+  const [draft, setDraft] = useState<Draft>({ name: photo.name, kcal: "", protein: "", carbs: "", fat: "", fiber: "", per: "100g", packG: "", amount: String(photo.grams), source: "manual" });
   const [saveIt, setSaveIt] = useState(true);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
