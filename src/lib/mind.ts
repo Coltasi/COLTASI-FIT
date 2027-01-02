@@ -86,13 +86,6 @@ export const eveningDone = (r: EveningRow | null | undefined) => !!r && EVENING_
 /** A note that suggests self-harm: the Coach steps back and shows support instead. */
 export const eveningNeedsSupport = (r: EveningRow | null | undefined) =>
   !!r && EVENING_Q.some((x) => { const n = r[`${x.k}_note` as const]; return n != null && CRISIS.test(n); });
-/** Week counts for the evening card: days with a 3 or 4 on each question. */
-export function eveningWeek(rows: EveningRow[]) {
-  const good = (k: EveningKey) => rows.filter((r) => (r[k] ?? 0) >= 3).length;
-  return { logged: rows.length, enjoyed: good("enjoyed"), connected: good("connected"), spoke_up: good("spoke_up"), stress: good("stress") };
-}
-export type EveningWeek = ReturnType<typeof eveningWeek>;
-
 /** What the Coach knows from Mind. Morning notes and medication names never leave the app this way; evening answers and notes do, because you asked the Coach to read them. */
 export type MindSignal = {
   checkIns7: number;

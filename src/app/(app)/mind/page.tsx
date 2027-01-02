@@ -2,8 +2,8 @@ import Link from "next/link";
 import { BackHeader } from "@/components/ui";
 import { getContext } from "@/lib/data";
 import { addDays, fmtLong } from "@/lib/dates";
-import { needsSupport, lowDay, tone, EVENING_COLS, eveningWeek as weekOf, type CheckInRow, type EveningRow, type ScaleKey, type StackItem, toFive } from "@/lib/mind";
-import { EveningSection } from "./evening-card";
+import { needsSupport, lowDay, tone, EVENING_COLS, type CheckInRow, type EveningRow, type ScaleKey, type StackItem, toFive } from "@/lib/mind";
+import { EveningSummary } from "./evening-card";
 import { MindChart, type MindDay } from "./mind-chart";
 import { HabitsSection } from "./habits/habits-section";
 import { getHabits } from "./habits/load";
@@ -21,7 +21,6 @@ export default async function MindPage({ searchParams }: { searchParams: Promise
     getHabits(supabase, today),
   ]);
   const evenings = (eves ?? []) as EveningRow[];
-  const eveningWeek = weekOf(evenings);
   const checkIns = (rows ?? []) as CheckInRow[];
   const todays = checkIns.find((c) => c.day === today) ?? null;
   const support = sp.support === "1" || needsSupport(todays);
@@ -61,7 +60,8 @@ export default async function MindPage({ searchParams }: { searchParams: Promise
         </section>
       )}
 
-      <EveningSection day={today} rows={evenings} week={eveningWeek} habits={habits} />
+      <EveningSummary day={today} rows={evenings} habits={habits}
+        action={(label, done) => <Link prefetch={false} href="/checkin/evening" className={done ? "ghost" : "btn"}>{label}</Link>} />
 
       {habits.length ? <HabitsSection habits={habits} today={today} /> : null}
 

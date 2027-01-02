@@ -57,7 +57,7 @@ export default async function OverviewPage() {
 
   const cap = (x: string) => x[0].toUpperCase() + x.slice(1);
   const check = evening
-    ? { due: !eveDone || habLeft > 0, title: "Evening check-in", href: "/mind#evening", status: eveDone ? `${habLeft} habit${habLeft === 1 ? "" : "s"} left` : habLeft ? "Your day and habits" : "How today went" }
+    ? { due: !eveDone || habLeft > 0, title: "Evening check-in", href: "/checkin/evening", status: eveDone ? `${habLeft} habit${habLeft === 1 ? "" : "s"} left` : habLeft ? "Your day and habits" : "How today went" }
     : { due: checkLeft.length > 0, title: "Morning check-in", href: "/checkin", status: cap(checkLeft.join(" and ") || "done") };
 
   return (

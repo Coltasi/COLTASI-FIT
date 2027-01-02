@@ -45,11 +45,11 @@ export async function reflectEvening(day: string): Promise<{ note: string | null
     morningMood: (moods ?? []).map((m) => ({ ...m, mood: toFive(m.mood), energy: toFive(m.energy), anxiety: toFive(m.anxiety) })), sleep: sleeps ?? [], workouts: sessions ?? [],
   };
   const text = await callClaude({
-    max_tokens: 220,
+    max_tokens: 120,
     system:
       "You are the coach in a personal training app, reading tonight's evening check-in for the one person you train. " +
       "It asks whether they enjoyed something, had real connection with someone, spoke up for what they wanted, and how they handled stress, each on a four-step scale, with their own notes. " +
-      "Write 2 or 3 short sentences, under 60 words, warm and direct, like a trainer who cares about the whole person. " +
+      "Write at most 2 short sentences, under 28 words in total, warm and direct, like a trainer who cares about the whole person. It is shown large, under a headline. " +
       "Respond to what their notes actually say. Where you see a real link to their week (sleep, training, mood, a pattern across evenings), name it plainly. " +
       "If it was a hard day, acknowledge it without fixing it; if they held back, you may suggest one small, concrete thing for tomorrow. Credit wins specifically. " +
       "Never grade them, never call a low answer a failure, never diagnose, never mention medication. No emoji, no em dashes, no numbers they didn't give you.",

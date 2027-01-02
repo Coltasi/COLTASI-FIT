@@ -41,7 +41,7 @@
 //
 // Bump CACHE_VERSION whenever this file's caching behavior changes, so old
 // caches get cleaned up on activate.
-const CACHE_VERSION = "v12";
+const CACHE_VERSION = "v13";
 const STATIC_CACHE = `coltasi-static-${CACHE_VERSION}`;
 const PAGE_CACHE = `coltasi-pages-${CACHE_VERSION}`;
 const OFFLINE_URL = "/offline.html";
@@ -231,7 +231,7 @@ function foodView(url, drink) {
 }
 
 // Check-ins, Mind, sleep, steps and weigh-ins with signal; the phone's copy (/log/live) without it.
-const LOG_VIEWS = { "/checkin": "morning", "/mind": "mind", "/mind/checkin": "checkin", "/mind/stack": "stack", "/sleep": "sleep", "/steps": "steps", "/progress/body": "weigh" };
+const LOG_VIEWS = { "/checkin": "morning", "/checkin/evening": "evening", "/mind": "mind", "/mind/checkin": "checkin", "/mind/stack": "stack", "/sleep": "sleep", "/steps": "steps", "/progress/body": "weigh" };
 const STACK_ITEM = /^\/mind\/stack\/(new|[0-9a-f-]{36})$/i;
 
 function logView(url) {

@@ -30,7 +30,7 @@ const LOG: LogItem[] = [
   { key: "workout", href: "/train", title: "Workout", icon: <IconKettlebell size={20} /> },
   { key: "weigh", href: "/progress/body#weigh-in", title: "Weigh-in", icon: <IconScale size={20} /> },
   { key: "morning", href: "/checkin", title: "Morning", icon: <IconSun size={20} /> },
-  { key: "evening", href: "/mind#evening", title: "Evening", icon: <IconMoon size={20} /> },
+  { key: "evening", href: "/checkin/evening", title: "Evening", icon: <IconMoon size={20} /> },
   { key: "tanita", href: "/progress/scan", title: "Tanita", icon: <IconCamera size={20} /> },
   { key: "steps", href: "/steps", title: "Steps", icon: <IconShoe size={20} /> },
 ];

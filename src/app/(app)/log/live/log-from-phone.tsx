@@ -4,14 +4,16 @@ import { useEffect, useState, type ReactNode } from "react";
 import { IconBack, IconMoon, IconScale, IconShoe, IconSun } from "@/components/icons";
 import { StackBadge } from "@/components/stack-badge";
 import { addDays, fmtDay, fmtDate } from "@/lib/dates";
-import { TIMING_LABEL, doseText, eveningWeek, needsSupport, type StackItem } from "@/lib/mind";
+import { TIMING_LABEL, doseText, needsSupport, type StackItem } from "@/lib/mind";
 import { isWeighDay } from "@/lib/weigh";
 import { w } from "@/lib/units";
 import { phoneToday, refreshMe, useMeKit } from "@/lib/offline/me";
 import type { MeKit } from "@/lib/offline/me-state";
-import { MorningForm } from "../../checkin/morning-form";
+import { MorningCheck } from "../../checkin/morning-check";
+import { EveningCheck } from "../../checkin/evening-check";
+import { stepStreak } from "@/lib/check-call";
 import { CheckInForm } from "../../mind/checkin/checkin-form";
-import { EveningSection } from "../../mind/evening-card";
+import { EveningSummary } from "../../mind/evening-card";
 import { type TickItem } from "../../mind/stack-ticks";
 import { StackSection } from "../../mind/stack-section";
 import { SupportCard } from "../../mind/support-card";
@@ -21,7 +23,7 @@ import { SleepForm } from "../../sleep/sleep-form";
 import { StepsScreen } from "../../steps/steps-screen";
 import { WeighInForm } from "../../progress/weigh-in-form";
 
-const VIEWS = ["home", "morning", "mind", "checkin", "stack", "item", "sleep", "steps", "weigh"] as const;
+const VIEWS = ["home", "morning", "evening", "mind", "checkin", "stack", "item", "sleep", "steps", "weigh"] as const;
 type View = { v: (typeof VIEWS)[number]; id?: string; support?: boolean; saved?: string };
 
 const ticks = (k: MeKit, day: string): TickItem[] => {
@@ -90,13 +92,14 @@ export function LogFromPhone() {
   const checked = (support: boolean) => go({ v: "mind", support, saved: "Checked in. Saved." });
 
   if (view.v === "morning") {
+    return <MorningCheck key={today} tabs today={today} nights={kit.sleep.filter((s) => s.night_of < today)} checks={kit.checkins} stack={ticks(kit, today)} onClose={() => go(home)} />;
+  }
+  if (view.v === "evening") {
+    // The phone has steps and answers, but not workouts, food or habits: those wait for signal.
+    const walked = new Map(kit.steps.map((s) => [s.day, s.steps]));
     return (
-      <main className="screen" style={{ gap: 16 }}>
-        {header("Morning check-in", home, "Back", fmtDay(today))}
-        <MorningForm key={today} night={night} today={today}
-          sleep={lastNight ? { wake_feeling: lastNight.wake_feeling } : null}
-          mind={todays} last={todays ?? kit.checkins.at(-1) ?? null} stack={ticks(kit, today)} onDone={checked} dock="dock" />
-      </main>
+      <EveningCheck key={today} tabs trainedKnown={false} streak={stepStreak(walked, today)} proteinHit={false} habits={[]} onClose={() => go(home)}
+        days={Array.from({ length: 7 }, (_, i) => addDays(today, i - 6)).map((d) => ({ day: d, steps: walked.get(d) ?? null, trained: null, row: kit.evenings.find((e) => e.day === d) ?? null }))} />
     );
   }
   if (view.v === "checkin") {
@@ -114,7 +117,8 @@ export function LogFromPhone() {
           <p className="feature-title">{view.saved ?? (todays ? "You've checked in today" : "How are you doing today?")}</p>
           <button type="button" className={todays ? "btn2" : "btn"} style={{ width: "100%", height: 52 }} onClick={() => go({ v: "checkin" })}>{todays ? "Edit today's check-in" : "Start check-in"}</button>
         </section>
-        <EveningSection habits={[]} day={today} rows={evenings} week={eveningWeek(evenings)} />
+        <EveningSummary day={today} rows={evenings} habits={[]}
+          action={(label, done) => <button type="button" className={done ? "ghost" : "btn"} onClick={() => go({ v: "evening" })}>{label}</button>} />
         <StackSection day={today} items={kit.items} ticks={kit.ticks}
           edit={<button type="button" className="pill" onClick={() => go(stack)}>{items.length ? "Edit" : "Add"}</button>} />
       </main>
@@ -192,6 +196,7 @@ export function LogFromPhone() {
       <h1 className="sec">Log</h1>
       <div className="logrow">
         {tile("morning", "Morning", <IconSun size={20} />, !todays)}
+        {tile("evening", "Evening", <IconMoon size={20} />, false)}
         {tile("mind", "Mind", <IconMoon size={20} />, false)}
         {tile("sleep", "Sleep", <IconMoon size={20} />, false)}
         {tile("weigh", "Weigh-in", <IconScale size={20} />, isWeighDay(today) && !kit.weighIns.some((x) => x.day === today))}

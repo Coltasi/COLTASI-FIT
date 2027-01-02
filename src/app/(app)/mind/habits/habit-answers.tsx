@@ -26,7 +26,7 @@ export function useHabitAnswers(habits: Habit[], day: string) {
 }
 
 /** The habits part of the evening check-in: the only place habits are logged. */
-export function HabitAnswers({ rows, day, error, answer }: { rows: Habit[]; day: string; error: string | null; answer: (id: string, done: boolean) => void }) {
+export function HabitAnswers({ rows, day, error, answer, bare }: { bare?: boolean; rows: Habit[]; day: string; error: string | null; answer: (id: string, done: boolean) => void }) {
   if (!rows.length) return null;
   const vices = rows.filter((h) => h.kind === "cut");
   const vicesLeft = habitsLeft(vices, day);
@@ -50,8 +50,8 @@ export function HabitAnswers({ rows, day, error, answer }: { rows: Habit[]; day:
     </div>
   );
   return (
-    <div style={{ display: "grid", gap: 12, borderTop: "1px solid var(--line-strong)", paddingTop: 18 }}>
-      <p className="sec">Habits</p>
+    <div style={{ display: "grid", gap: 10, ...(bare ? {} : { borderTop: "1px solid var(--line-strong)", paddingTop: 18 }) }}>
+      {bare ? null : <p className="sec">Habits</p>}
       {rows.filter((h) => h.kind === "build").map(row)}
       {vices.length ? (
         <details>

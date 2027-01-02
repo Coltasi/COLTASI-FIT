@@ -421,3 +421,59 @@ details[open] > summary .chev { transform: rotate(180deg); }
 .habdrop[open] .habchev { transform: rotate(90deg); }
 .habname { font-size: 17px; font-weight: 700; min-width: 0; overflow-wrap: break-word; }
 @media (max-width: 400px) { .habrow { grid-template-columns: minmax(0,1fr) repeat(7, 22px); gap: 3px; } .habday { width: 22px; height: 22px; } .habname { font-size: 16px; letter-spacing: -.01em; } }
+
+/* Check-ins: your own numbers on top, one question at a time in the strip below. Morning is always warm and evening always
+   navy, whatever the app's theme, so the app's own colour names are set again here for everything inside. */
+.ck {
+  max-width: 480px; margin: 0 auto; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; background: var(--bg); color: var(--navy);
+}
+.ck.tabs { min-height: calc(100dvh - 80px - env(safe-area-inset-bottom)); padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
+.ck.am {
+  color-scheme: light; --ck-top: #f4d6c4; --ck-ink: #17315a; --ck-bar: #e3ab8d; --ck-hot: #b44824; --ck-dot: #17315a; --ck-btn: rgba(23,49,90,.12);
+  --bg: #f6f3ec; --surface: #fff; --navy: #17315a; --muted: #5d656c; --line: #e2e1da; --line-strong: #d6d8d0; --check-line: #c9ccc4; --tint-neutral: #ebe8e0;
+  --rust: #b44824; --ember-text: #a9431f; --bad-text: #a33434; --cream: #f3e9e1; --cream-line: #ead8cb;
+}
+.ck.pm {
+  color-scheme: dark; --ck-top: #17315a; --ck-ink: #fff; --ck-bar: #3c6398; --ck-hot: #5cc0d8; --ck-dot: #ec8a57; --ck-btn: rgba(255,255,255,.15);
+  --bg: #0e1726; --surface: #18233a; --navy: #eef1f6; --muted: #a5afc0; --line: #26344d; --line-strong: #2e3d58; --check-line: #3a4a66; --tint-neutral: #223049;
+  --rust: #c4532c; --ember-text: #f09a6c; --bad-text: #f59c95; --cream: #2c231f; --cream-line: #3a2e27;
+}
+.ck-top { flex: 1; display: flex; flex-direction: column; background: var(--ck-top); color: var(--ck-ink); padding: calc(14px + env(safe-area-inset-top)) 22px 14px; }
+.ck-bar { display: flex; align-items: center; gap: 10px; min-height: 48px; font-size: 16px; font-weight: 700; }
+.ck-bar > p { flex: 1; min-width: 0; }
+.ck-x { width: 48px; height: 48px; border: 0; border-radius: 50%; background: var(--ck-btn); color: inherit; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; }
+.ck-other { min-height: 48px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--ck-btn); color: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.ck h1 { font-family: "Manrope Variable", Manrope, system-ui, sans-serif; font-weight: 800; font-size: clamp(42px, 14.5vw, 64px); line-height: 1.04; letter-spacing: -.045em; margin-top: 6px; }
+.ck h1.s { font-size: clamp(34px, 10.5vw, 46px); }
+.ck-line { text-wrap: balance; font-size: 18px; font-weight: 700; line-height: 1.35; margin-top: 6px; min-height: 2.7em; }
+.ck-chart { flex: 1; min-height: 190px; position: relative; }
+.ck-chart svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ck-chart rect[role] { outline: none; }
+.ck-chart rect[role]:focus-visible { stroke: var(--ck-ink); stroke-width: 2px; }
+.ck-chart text { font-size: 15px; fill: var(--ck-ink); }
+.ck-key { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 15px; font-weight: 700; margin-top: 8px; }
+.ck-key span { display: flex; align-items: center; gap: 7px; }
+.ck-key i { width: 14px; height: 14px; }
+.ck[data-room="mid"] .ck-chart { min-height: 110px; }
+.ck[data-room="mid"] .ck-key, .ck[data-room="none"] .ck-key, .ck[data-room="none"] .ck-chart { display: none; }
+.ck-low { background: var(--bg); padding: 18px 20px calc(22px + env(safe-area-inset-bottom)); display: grid; gap: 12px; }
+.ck-ask { display: grid; gap: 12px; animation: ckUp .24s ease-out both; }
+.ck-q { display: flex; align-items: center; gap: 10px; min-height: 48px; }
+.ck-q h2 { flex: 1; min-width: 0; font-family: "Manrope Variable", Manrope, system-ui, sans-serif; font-weight: 800; font-size: 23px; line-height: 1.2; letter-spacing: -.02em; }
+.ck-q > span { font-size: 16px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.ck-back { width: 48px; height: 48px; flex-shrink: 0; border: 0; border-radius: 13px; background: var(--tint-neutral); color: inherit; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.ck-seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); gap: 4px; padding: 5px; border-radius: 15px; background: var(--tint-neutral); }
+.ck-seg button { min-height: 58px; padding: 0 2px; border: 0; border-radius: 11px; background: transparent; color: inherit; font-size: 16px; font-weight: 700; line-height: 1.1; cursor: pointer; }
+.ck-seg.num button { font-size: 20px; }
+.ck-seg button[aria-checked="true"] { background: var(--rust); color: #fff; }
+.ck-seg.five { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: repeat(6, minmax(0,1fr)); }
+.ck-seg.five button { grid-column: span 2; min-height: 52px; }
+.ck-seg.five button:nth-child(n+4) { grid-column: span 3; }
+.ck-ends { display: flex; justify-content: space-between; font-size: 15px; color: var(--muted); margin-top: -4px; }
+.ck-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ck-low .btn, .ck-low .ghost { height: 54px; width: 100%; }
+.ck-note { height: auto; min-height: 72px; padding: 12px 14px; resize: none; line-height: 1.4; }
+.ck-pop { transform-box: fill-box; transform-origin: center; animation: ckPop .4s cubic-bezier(.2,.9,.3,1.2) both; }
+@keyframes ckPop { 0% { transform: scale(.3); opacity: 0; } 60% { transform: scale(1.3); } 100% { transform: none; opacity: 1; } }
+@keyframes ckUp { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .ck-pop, .ck-ask { animation: none; } }
