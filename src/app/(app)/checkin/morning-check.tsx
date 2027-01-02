@@ -14,7 +14,7 @@ import { SupportCard } from "../mind/support-card";
 import { Ask, CheckShell, Choices, LAND_MS, type ChartDay } from "./check-shell";
 
 const WAKE = [["energetic", "Energetic"], ["rested", "Rested"], ["groggy", "Groggy"], ["tired", "Tired"], ["exhausted", "Exhausted"]].map(([v, l]) => ({ v, l }));
-const BODY: { v: Body; l: string }[] = [{ v: "good", l: "All good" }, { v: "sore", l: "Sore" }, { v: "sick", l: "Sick" }];
+const BODY: { v: Body; l: string }[] = [{ v: "good", l: "All good" }, { v: "sore", l: "Sore" }, { v: "sick", l: "Sick" }, { v: "other", l: "Other" }];
 const ONE_TO_FIVE = [1, 2, 3, 4, 5].map((v) => ({ v, l: String(v) }));
 type Step = "wake" | "mood" | "energy" | "body" | "stack" | "done";
 
@@ -36,7 +36,7 @@ export function MorningCheck({ today, nights, checks, stack, tabs, onClose }: {
   const [wake, setWake] = useState<string | null>(row?.wake_feeling ?? null);
   const [mood, setMood] = useState<number | null>(mind?.mood ?? null);
   const [energy, setEnergy] = useState<number | null>(mind?.energy ?? null);
-  const [body, setBody] = useState<Body | null>(mind ? (mind.sick ? "sick" : mind.pain_areas?.length ? "sore" : "good") : null);
+  const [body, setBody] = useState<Body | null>(mind ? (mind.sick ? "sick" : mind.pain_areas?.length ? "sore" : mind.body_note ? "other" : "good") : null);
   const [note, setNote] = useState(() => mind?.body_note ?? (mind?.pain_areas ?? []).filter((p) => p !== "other").map((p) => PAIN_LABEL[p as keyof typeof PAIN_LABEL]).join(", "));
   const [pick, setPick] = useState(false);
   const [took, setTook] = useState(() => stack.every((i) => i.done));
@@ -52,12 +52,12 @@ export function MorningCheck({ today, nights, checks, stack, tabs, onClose }: {
   const soon = (from: Step) => { if (timer.current) clearTimeout(timer.current); timer.current = setTimeout(() => go(next(from)), LAND_MS); };
 
   const depression = mind?.depression ?? last?.depression ?? 2;
-  const support = needsSupport({ notes: mind?.notes ?? null, depression });
+  const support = needsSupport({ notes: [mind?.notes, body && body !== "good" ? note : null].filter(Boolean).join("\n") || null, depression });
 
   /** Saves the whole check-in, once everything it needs is answered. */
   const commit = async (b: Body | null = body) => {
     if (!dirty.current || mood == null || energy == null || !b) return true;
-    const sick = b === "sick", found = b === "good" ? [] : painAreasFrom(note, sick);
+    const sick = b === "sick", found = b === "sore" || sick ? painAreasFrom(note, sick) : [];
     const pains = b === "sore" && !found.length ? (["other"] as typeof found) : found;
     try {
       void holdWake(night, row ? null : wake);
@@ -136,8 +136,8 @@ export function MorningCheck({ today, nights, checks, stack, tabs, onClose }: {
           <Choices label="Anything off?" options={BODY} value={body} onPick={pickBody} />
           {body && body !== "good" ? (
             <>
-              <textarea className="fld ck-note" rows={2} maxLength={NOTE_MAX} value={note} aria-label="What's bothering you?" placeholder="What's bothering you? Optional" onChange={(e) => { dirty.current = true; setNote(e.target.value); }} />
-              <button type="button" className="btn" onClick={() => void commit().then((ok) => { if (ok) go(next("body")); })}>Next</button>
+              <textarea className="fld ck-note" rows={2} maxLength={NOTE_MAX} value={note} aria-label={body === "other" ? "What's going on?" : "What's bothering you?"} placeholder={body === "other" ? "What's going on? The Coach reads this" : "What's bothering you? Optional"} onChange={(e) => { dirty.current = true; setNote(e.target.value); }} />
+              <button type="button" className="btn" disabled={body === "other" && !note.trim()} onClick={() => void commit().then((ok) => { if (ok) go(next("body")); })}>{body === "other" && !note.trim() ? "Add a few words" : "Next"}</button>
             </>
           ) : null}
         </Ask>

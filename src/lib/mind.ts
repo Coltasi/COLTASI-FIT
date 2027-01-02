@@ -105,7 +105,7 @@ const avg = (xs: number[]) => (xs.length ? Math.round((xs.reduce((a, b) => a + b
 
 export async function mindSignal(supabase: Supa, today: string): Promise<MindSignal | null> {
   const [{ data: rows }, { data: items }, { data: eves }] = await Promise.all([
-    supabase.from("mind_checkins").select("day, mood, energy, anxiety, depression, notes").gte("day", addDays(today, -13)).lte("day", today).order("day", { ascending: false }),
+    supabase.from("mind_checkins").select("day, mood, energy, anxiety, depression, notes, body_note").gte("day", addDays(today, -13)).lte("day", today).order("day", { ascending: false }),
     supabase.from("stack_items").select("name, kind, started_on, stopped_on").eq("kind", "supplement").gte("started_on", addDays(today, -21)).is("stopped_on", null),
     // Fails soft: if the evening table isn't there yet, the Coach just doesn't see it.
     supabase.from("mind_evenings").select(EVENING_COLS).gt("day", addDays(today, -7)).lte("day", today).order("day", { ascending: false }),
@@ -118,7 +118,7 @@ export async function mindSignal(supabase: Supa, today: string): Promise<MindSig
     notes: Object.fromEntries(EVENING_Q.map((x) => [x.k, e[`${x.k}_note` as const] ?? ""]).filter(([, n]) => n)) as Record<string, string>,
   })) : null;
   const eveSupport = ev.some((e) => e.day >= addDays(today, -1) && eveningNeedsSupport(e));
-  const cs = (rows ?? []) as (Pick<CheckInRow, "day" | "mood" | "energy" | "anxiety" | "depression" | "notes">)[];
+  const cs = (rows ?? []) as (Pick<CheckInRow, "day" | "mood" | "energy" | "anxiety" | "depression" | "notes" | "body_note">)[];
   const newSupplements = ((items ?? []) as { name: string; started_on: string }[])
     .map((i) => ({ name: i.name, since: i.started_on, creatine: /creatin/i.test(i.name) }));
   if (!cs.length && !newSupplements.length && !evening) return null;
@@ -132,7 +132,7 @@ export async function mindSignal(supabase: Supa, today: string): Promise<MindSig
     moodAvg7: avg(wk.map((c) => c.mood)), moodAvgPrev7: avg(prev.map((c) => c.mood)),
     energyAvg7: avg(wk.map((c) => c.energy)), anxietyAvg7: avg(wk.map((c) => c.anxiety)),
     lowStreak,
-    support: (!!latest && latest.day >= addDays(today, -1) && needsSupport(latest)) || eveSupport,
+    support: (!!latest && latest.day >= addDays(today, -1) && (needsSupport(latest) || needsSupport({ notes: latest.body_note ?? null, depression: latest.depression }))) || eveSupport,
     newSupplements,
     evening,
   };

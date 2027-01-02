@@ -29,7 +29,8 @@ export function morningOpen(nights: Night[], today: string): Call {
   return { ...base, line: `${a >= 60 ? `${Math.floor(a / 60)}h ` : ""}${a % 60}m ${diff < 0 ? "less" : "more"} than your usual` };
 }
 
-export type Body = "good" | "sore" | "sick";
+/** "other" is life, not the body: a bad night with a sick child, travel, a rough week. */
+export type Body = "good" | "sore" | "sick" | "other";
 
 /** Morning ends on one call for the day. Uses the Coach's own sleep rule, so the two never disagree. */
 export function morningCall(o: { nights: Night[]; today: string; wake: string | null; body: Body; mood: number; support?: boolean }): Call {
@@ -41,6 +42,7 @@ export function morningCall(o: { nights: Night[]; today: string; wake: string | 
   const badWake = ["groggy", "tired", "exhausted"].includes(o.wake ?? "");
   const why = short ? "Short night." : s.last3.under6 >= 2 ? "Short nights lately." : badWake ? "You woke up flat." : s.call === "ease" ? "Broken sleep." : null;
   if (o.body === "sore") return { eyebrow, title: "Go easy today", line: `${why ? `${why} ` : ""}Train around what hurts, or rest.` };
+  if (o.body === "other") return { eyebrow, title: "Go easy today", line: `${why ? `${why} ` : ""}You've got a lot going on. Rest counts.` };
   if (s.call === "ease" || badWake) return { eyebrow, title: "Go easy today", line: `${why} Keep it light, or rest.` };
   if (s.call === "push" && o.mood >= 3) return { eyebrow, title: "Good to push", line: "You slept well and woke up ready." };
   return { eyebrow, title: "Train as planned", line: o.mood <= 2 ? "Low mood today. Just showing up is enough." : "Nothing in the way today." };

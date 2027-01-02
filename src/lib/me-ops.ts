@@ -75,12 +75,13 @@ export async function runMeOp(c: Ctx, op: MeOp): Promise<void> {
       const sick = !!op.mind.sick;
       const pains = [...new Set((op.mind.pain_areas ?? []).map(String))].filter((p) => (PAIN_AREAS as string[]).includes(p));
       // Side effects and notes belong to the Mind check-in: left as they are.
+      // Kept without sickness or pain too: then it's about life, like a night up with someone ill.
+      const note = String(op.mind.body_note ?? "").trim().slice(0, NOTE_MAX) || null;
       fail((await supabase.from("mind_checkins").upsert({
-        day, ...row, sick, pain_areas: pains,
-        body_note: sick || pains.length ? (String(op.mind.body_note ?? "").trim().slice(0, NOTE_MAX) || null) : null,
+        day, ...row, sick, pain_areas: pains, body_note: note,
       }, { onConflict: "user_id,day" })).error);
-      // Sick or sore: refresh the Coach so it reacts.
-      if (sick || pains.length) coachLater(c);
+      // Sick, sore or something going on: refresh the Coach so it reacts.
+      if (sick || pains.length || note) coachLater(c);
       return;
     }
     case "wake": {

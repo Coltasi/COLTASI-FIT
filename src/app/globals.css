@@ -455,6 +455,7 @@ details[open] > summary .chev { transform: rotate(180deg); }
 .ck-key span { display: flex; align-items: center; gap: 7px; }
 .ck-key i { width: 14px; height: 14px; }
 .ck[data-room="mid"] .ck-chart { min-height: 110px; }
+.ck[data-room="mid"] .ck-line { min-height: 0; }
 .ck[data-room="mid"] .ck-key, .ck[data-room="none"] .ck-key, .ck[data-room="none"] .ck-chart { display: none; }
 .ck-low { background: var(--bg); padding: 18px 20px calc(22px + env(safe-area-inset-bottom)); display: grid; gap: 12px; }
 .ck-ask { display: grid; gap: 12px; animation: ckUp .24s ease-out both; }

@@ -38,7 +38,7 @@ describe("morning headline", () => {
     expect(morningOpen([n("2027-01-01", 7.5)], T).line).toBe("Asleep");
   });
   it("never tells you to push when the Coach's sleep rule says ease", () => {
-    for (const nights of [short, good]) for (const wake of ["energetic", "rested", "groggy", "tired", "exhausted", null]) for (const body of ["good", "sore", "sick"] as const) for (const mood of [1, 3, 5]) {
+    for (const nights of [short, good]) for (const wake of ["energetic", "rested", "groggy", "tired", "exhausted", null]) for (const body of ["good", "sore", "sick", "other"] as const) for (const mood of [1, 3, 5]) {
       const c = morningCall({ nights, today: T, wake, body, mood });
       const s = sleepSignal(nights.map((x) => (x.night_of === "2027-01-01" && wake ? { ...x, wake_feeling: wake } : x)), T);
       if (s.call === "ease" || body !== "good") expect(c.title).not.toMatch(/push|planned/i);
@@ -96,6 +96,20 @@ describe("morning screen", () => {
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "left knee" } });
     await press("Next");
     expect(h.ops[1]).toMatchObject({ mind: { pain_areas: ["knee"], body_note: "left knee" } });
+  });
+  it("keeps something else going on as a note, never as pain", async () => {
+    render(<MorningCheck today={T} nights={short} checks={[]} stack={[]} />);
+    tap("Tired"); await wait(); tap("3"); await wait(); tap("3"); await wait(); tap("Other"); await wait();
+    expect(screen.getByRole("button", { name: "Add a few words" })).toHaveProperty("disabled", true);
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Up all night, my back hurts to think about it" } });
+    await press("Next");
+    expect(h.ops[0]).toMatchObject({ mind: { sick: false, pain_areas: [], body_note: "Up all night, my back hurts to think about it" } });
+    expect(screen.getByText("Short night. You've got a lot going on. Rest counts.")).toBeTruthy();
+  });
+  it("opens an earlier Other note as Other", async () => {
+    render(<MorningCheck today={T} nights={good} checks={[check(T, { body_note: "Travelling", sick: false, pain_areas: [] })]} stack={[]} />);
+    await press("Change my answers"); tap("Rested"); await wait(); tap("4"); await wait(); tap("4"); await wait();
+    expect(screen.getByRole("radio", { name: "Other" }).getAttribute("aria-checked")).toBe("true");
   });
   it("opens finished, saves nothing untouched, and keeps an older in-between score", async () => {
     render(<MorningCheck today={T} nights={good} checks={[check(T, { mood: 7, journaling: true })]} stack={[]} />);
